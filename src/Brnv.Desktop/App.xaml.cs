@@ -119,11 +119,11 @@ public partial class App : System.Windows.Application
     }
     private IEnumerable<(string Key, string Glyph, Action Run)> QuickActions() => new (string, string, Action)[]
     {
-        ("Open", "\uE8A5", Open), ("New", "\uE710", () => { Open(); window?.CreateShortcut(); }),
-        ("Statistics", "\uE9D9", () => { Open(); window?.ShowPage("Statistics"); }), ("-", "", () => { }),
-        (settings.Enabled ? "Pause" : "Resume", settings.Enabled ? "\uE769" : "\uE768", Toggle),
-        ("Settings", "\uE713", () => { Open(); window?.ShowPage("Settings"); }),
-        ("ChromeExtension", "\uE774", OpenExtension), ("-", "", () => { }), ("Exit", "\uE8BB", ExitApplication)
+        ("Open", "Library", Open), ("New", "Plus", () => { Open(); window?.CreateShortcut(); }),
+        ("Statistics", "Chart", () => { Open(); window?.ShowPage("Statistics"); }), ("-", "", () => { }),
+        (settings.Enabled ? "Pause" : "Resume", settings.Enabled ? "Pause" : "Play", Toggle),
+        ("Settings", "Settings", () => { Open(); window?.ShowPage("Settings"); }),
+        ("ChromeExtension", "Globe", OpenExtension), ("-", "", () => { }), ("Exit", "Close", ExitApplication)
     };
     public void ShowQuickMenu(FrameworkElement? target = null)
     {
@@ -133,7 +133,7 @@ public partial class App : System.Windows.Application
         trayMenu = menu;
         void Item(string key, string glyph, Action action)
         {
-            var item = new System.Windows.Controls.MenuItem { Header = Localization.Current[key], Icon = new System.Windows.Controls.TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 16 } };
+            var item = new System.Windows.Controls.MenuItem { Header = Localization.Current[key], Icon = Icon.Create(glyph, 18) };
             item.Click += (_, _) => { try { action(); } catch { Notify("Error"); } }; menu.Items.Add(item);
         }
         foreach (var action in QuickActions())

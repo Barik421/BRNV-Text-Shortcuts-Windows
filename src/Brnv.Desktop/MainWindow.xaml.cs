@@ -40,16 +40,16 @@ public partial class MainWindow : Window
     {
         Heading.Text = L[vm.Section];
         Subtitle.Text = L[vm.Section switch { "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
-        ThemeGlyph.Text = app.IsDarkTheme ? "\uE706" : "\uE708";
+        ThemeGlyph.Kind = app.IsDarkTheme ? "Sun" : "Moon";
     }
     private void Toggle(object sender, RoutedEventArgs e) => app.Toggle();
     private void ChangeTheme(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu();
-        foreach (var (key, glyph) in new[] { ("Light", "\uE706"), ("Dark", "\uE708"), ("System", "\uE770") })
+        foreach (var (key, glyph) in new[] { ("Light", "Sun"), ("Dark", "Moon"), ("System", "Monitor") })
         {
             var item = new MenuItem { Header = L[key], IsCheckable = true, IsChecked = vm.Preferences.Theme == key };
-            item.Icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets") };
+            item.Icon = Brnv.Desktop.Icon.Create(glyph);
             item.Click += (_, _) => Run(() => { app.SetTheme(key); UpdateLabels(); if (vm.Section == "Settings" && settingsDraft != null) { settingsDraft.Theme = key; Page.Children.Clear(); BuildSettings(settingsDraft); } });
             menu.Items.Add(item);
         }
@@ -121,8 +121,8 @@ public partial class MainWindow : Window
     {
         var panel = new StackPanel();
         var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
-        var icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 19, Margin = new Thickness(0, 0, 12, 0) };
-        icon.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        var icon = Brnv.Desktop.Icon.Create(glyph, 20); icon.Margin = new Thickness(0, 0, 12, 0);
+        icon.SetResourceReference(Brnv.Desktop.Icon.ForegroundProperty, "AccentBrush");
         header.Children.Add(icon); header.Children.Add(new TextBlock { Text = L[title], FontWeight = FontWeights.SemiBold, FontSize = 18 }); panel.Children.Add(header);
         var card = new Border { CornerRadius = new CornerRadius(20), Padding = new Thickness(24), Margin = new Thickness(0, 0, 0, 18), BorderThickness = new Thickness(1), Child = panel };
         card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush"); card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush"); Page.Children.Add(card); return panel;
@@ -130,21 +130,21 @@ public partial class MainWindow : Window
     private void BuildSettings(Settings? draft = null)
     {
         var s = draft ?? System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(vm.Preferences))!; settingsDraft = s;
-        var appearance = SettingsCard("Appearance", "\uE790");
+        var appearance = SettingsCard("Appearance", "Appearance");
         Choice(appearance, "Theme", s, nameof(s.Theme), ["System", "Light", "Dark"]);
         Choice(appearance, "Language", s, nameof(s.Language), ["System", "en", "uk"]);
-        var behavior = SettingsCard("Behavior", "\uE770");
+        var behavior = SettingsCard("Behavior", "Monitor");
         Check(behavior, "Startup", s, nameof(s.Startup)); Check(behavior, "CloseTray", s, nameof(s.CloseToTray)); Check(behavior, "MinimizeTray", s, nameof(s.MinimizeToTray));
-        var expansion = SettingsCard("Expansion", "\uE8D2");
+        var expansion = SettingsCard("Expansion", "Text");
         Check(expansion, "EnableExpansion", s, nameof(s.Enabled));
         Check(expansion, "Delimiter", s, nameof(s.DelimiterMode)); Field(expansion, "Delimiters", s, nameof(s.Delimiters));
         Check(expansion, "Clipboard", s, nameof(s.ClipboardInsertion)); Field(expansion, "PauseKey", s, nameof(s.PauseKey)); Field(expansion, "Exclusions", s, nameof(s.ExcludedApps)); Field(expansion, "TypingSpeed", s, nameof(s.CharactersPerMinute));
-        var privacy = SettingsCard("Privacy", "\uE72E");
+        var privacy = SettingsCard("Privacy", "Shield");
         var consent = Check(privacy, "Analytics", s, nameof(s.AnalyticsConsent));
         consent.Unchecked += (_, _) => { s.AnalyticsConsent = false; vm.Preferences.AnalyticsConsent = false; app.Analytics.SetConsent(false); Run(() => repository.SaveSettings(vm.Preferences)); };
         Label(privacy, "AnalyticsNote"); Label(privacy, "PrivacyNote");
         Button(Page, "SaveSettings", () => Run(() => { app.SaveSettings(s); UpdateLabels(); ShowPage("Settings"); }));
-        var data = SettingsCard("DataManagement", "\uE8B7");
+        var data = SettingsCard("DataManagement", "Folder");
         var row = new WrapPanel(); data.Children.Add(row);
         Button(row, "Import", () => FileAction(false, "JSON|*.json", path => { if (new FileInfo(path).Length > 20_000_000) throw new ValidationException("InvalidArchive"); repository.Import(File.ReadAllText(path)); vm.Reload(); }));
         Button(row, "Export", () => FileAction(true, "JSON|*.json", path => File.WriteAllText(path, repository.Export())));

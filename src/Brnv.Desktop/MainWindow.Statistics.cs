@@ -32,7 +32,7 @@ public partial class MainWindow
         Metric("Month", valid.Where(x => x.Day >= today.AddDays(-29)).Sum(x => x.Count).ToString("N0"));
         Metric("Characters", valid.Sum(x => x.Characters).ToString("N0"));
         Metric("Minutes", Statistics.Minutes(valid.Sum(x => x.Characters), vm.Preferences.CharactersPerMinute).ToString("N1"));
-        var activity = SettingsCard("Activity", "\uE9D9");
+        var activity = SettingsCard("Activity", "Chart");
         var periods = new WrapPanel(); activity.Children.Add(periods);
         var chartHost = new StackPanel();
         foreach (var (period, key) in new[] { (UsagePeriod.Week, "PeriodWeek"), (UsagePeriod.Month, "PeriodMonth"), (UsagePeriod.Weeks, "PeriodWeeks"), (UsagePeriod.Year, "PeriodYear") })
@@ -50,7 +50,7 @@ public partial class MainWindow
         }
         Draw(); Label(activity, "StatsNote");
         var shortcuts = repository.Shortcuts();
-        var top = SettingsCard("Top", "\uE734");
+        var top = SettingsCard("Top", "Star");
         var used = shortcuts.Where(x => x.UsageCount > 0).OrderByDescending(x => x.UsageCount).Take(5).ToArray();
         if (used.Length == 0) Label(top, "NoActivity");
         foreach (var shortcut in used)

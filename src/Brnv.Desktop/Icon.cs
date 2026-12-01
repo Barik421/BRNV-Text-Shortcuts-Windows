@@ -1,0 +1,74 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace Brnv.Desktop;
+
+// One 24-unit coordinate system for WPF and notification-menu icons.
+// No dependency on installed symbol fonts or font baseline metrics.
+public sealed class Icon : Control
+{
+    private static readonly IReadOnlyDictionary<string, Geometry> Shapes = new Dictionary<string, string>
+    {
+        ["Library"] = "M4,3 L20,3 20,21 4,21 Z M8,7 L16,7 M8,12 L16,12 M8,17 L13,17",
+        ["Folder"] = "M3,7 L3,20 21,20 21,7 12,7 9,4 3,4 Z",
+        ["Star"] = "M12,3 L14.8,8.7 21,9.6 16.5,14 17.6,20.2 12,17.3 6.4,20.2 7.5,14 3,9.6 9.2,8.7 Z",
+        ["Clock"] = "M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M12,7 L12,12 16,14",
+        ["Chart"] = "M4,3 L4,21 22,21 M9,16 L9,11 M14,16 L14,6 M19,16 L19,9",
+        ["Settings"] = "M4,6 L20,6 M4,12 L20,12 M4,18 L20,18 M8,3 L8,9 M16,9 L16,15 M10,15 L10,21",
+        ["Plus"] = "M12,4 L12,20 M4,12 L20,12",
+        ["Search"] = "M17,10 A7,7 0 1 1 3,10 A7,7 0 1 1 17,10 M15,15 L21,21",
+        ["Edit"] = "M4,16 L4,20 8,20 20,8 16,4 Z M13,7 L17,11",
+        ["Copy"] = "M8,8 L20,8 20,21 8,21 Z M16,8 L16,3 3,3 3,16 8,16",
+        ["Delete"] = "M3,6 L21,6 M9,6 L9,3 15,3 15,6 M6,6 L7,21 17,21 18,6 M10,10 L10,17 M14,10 L14,17",
+        ["Power"] = "M12,3 L12,12 M7,6 A8,8 0 1 0 17,6",
+        ["Sun"] = "M16,12 A4,4 0 1 1 8,12 A4,4 0 1 1 16,12 M12,2 L12,4 M12,20 L12,22 M2,12 L4,12 M20,12 L22,12 M5,5 L6.5,6.5 M17.5,17.5 L19,19 M5,19 L6.5,17.5 M17.5,6.5 L19,5",
+        ["Moon"] = "M20,15 A9,9 0 1 1 9,4 A8,8 0 0 0 20,15 Z",
+        ["Monitor"] = "M3,4 L21,4 21,17 3,17 Z M8,21 L16,21 M12,17 L12,21",
+        ["Globe"] = "M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M3,12 L21,12 M12,3 C6,8 6,16 12,21 C18,16 18,8 12,3",
+        ["Pause"] = "M8,4 L8,20 M16,4 L16,20",
+        ["Play"] = "M7,4 L20,12 7,20 Z",
+        ["Close"] = "M5,5 L19,19 M5,19 L19,5",
+        ["More"] = "M5,12 L5.1,12 M12,12 L12.1,12 M19,12 L19.1,12",
+        ["Check"] = "M4,12 L9,17 20,6",
+        ["Chevron"] = "M5,9 L12,16 19,9",
+        ["Shield"] = "M12,3 L20,6 20,12 Q20,18 12,22 Q4,18 4,12 L4,6 Z M8,12 L11,15 16,9",
+        ["Text"] = "M4,4 L20,4 M12,4 L12,20 M8,20 L16,20",
+        ["Appearance"] = "M12,3 A9,9 0 1 0 21,12 A9,9 0 0 0 12,3 Z M12,3 L12,21"
+    }.ToDictionary(x => x.Key, x => { var geometry = Geometry.Parse(x.Value); geometry.Freeze(); return geometry; });
+
+    public static readonly DependencyProperty KindProperty = DependencyProperty.Register(nameof(Kind), typeof(string), typeof(Icon), new FrameworkPropertyMetadata("Library", FrameworkPropertyMetadataOptions.AffectsRender));
+    public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); }
+    static Icon()
+    {
+        WidthProperty.OverrideMetadata(typeof(Icon), new FrameworkPropertyMetadata(18.0));
+        HeightProperty.OverrideMetadata(typeof(Icon), new FrameworkPropertyMetadata(18.0));
+        FocusableProperty.OverrideMetadata(typeof(Icon), new FrameworkPropertyMetadata(false));
+        IsHitTestVisibleProperty.OverrideMetadata(typeof(Icon), new FrameworkPropertyMetadata(false));
+    }
+    protected override void OnRender(DrawingContext dc)
+    {
+        base.OnRender(dc);
+        Draw(dc, Kind, Foreground, ActualWidth, ActualHeight);
+    }
+    private static void Draw(DrawingContext dc, string kind, Brush brush, double width, double height)
+    {
+        var scale = Math.Min(width, height) / 24;
+        dc.PushTransform(new TranslateTransform((width - scale * 24) / 2, (height - scale * 24) / 2));
+        dc.PushTransform(new ScaleTransform(scale, scale));
+        var pen = new Pen(brush, 1.8) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+        dc.DrawGeometry(null, pen, Shapes[kind]);
+        dc.Pop(); dc.Pop();
+    }
+    public static Icon Create(string kind, double size = 18) => new() { Kind = kind, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+    public static System.Drawing.Bitmap Bitmap(string kind, System.Drawing.Color color)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen()) Draw(dc, kind, new SolidColorBrush(Color.FromArgb(color.A, color.R, color.G, color.B)), 64, 64);
+        var target = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32); target.Render(visual);
+        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(target));
+        using var stream = new MemoryStream(); encoder.Save(stream); stream.Position = 0;
+        using var image = new System.Drawing.Bitmap(stream); return new System.Drawing.Bitmap(image);
+    }
+}

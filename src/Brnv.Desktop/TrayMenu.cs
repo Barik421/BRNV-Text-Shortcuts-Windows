@@ -16,21 +16,14 @@ internal sealed class TrayMenu : ContextMenuStrip
         Font = new Font("Segoe UI", 10);
         Padding = new Padding(6);
         ShowImageMargin = true;
-        ImageScalingSize = new Size(24, 24);
+        ImageScalingSize = new Size(20, 20);
         Renderer = new MenuRenderer();
     }
     public void AddAction(string label, string glyph, Action action)
     {
-        var bitmap = new Bitmap(24, 24);
-        using (var graphics = Graphics.FromImage(bitmap))
-        using (var font = new Font("Segoe MDL2 Assets", 12))
-        using (var brush = new SolidBrush(ForeColor))
-        {
-            graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            graphics.DrawString(glyph, font, brush, new PointF(1, 2));
-        }
+        var bitmap = Icon.Bitmap(glyph, ForeColor);
         images.Add(bitmap);
-        var item = new ToolStripMenuItem(label, bitmap) { Padding = new Padding(10, 7, 12, 7), ImageScaling = ToolStripItemImageScaling.None };
+        var item = new ToolStripMenuItem(label, bitmap) { Padding = new Padding(10, 7, 12, 7), ImageScaling = ToolStripItemImageScaling.SizeToFit };
         item.Click += (_, _) => action(); Items.Add(item);
     }
     protected override void Dispose(bool disposing)
