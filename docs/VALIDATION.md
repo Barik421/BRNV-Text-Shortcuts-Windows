@@ -1,5 +1,15 @@
 # Validation record — 2026-12-01
 
+## Statistics and interaction follow-up
+
+- Release solution build passed with zero warnings/errors; 24 tests passed, including four new date-series tests (multiple devices, gap filling, future exclusion, leap day, Monday weeks and year boundaries).
+- Self-contained win-x64 publish passed. English/Ukrainian resources have matching sets of 121 keys.
+- Observed dark-theme metric cards, 7/30-day chart switching, corrected 30-day date labels, folder terminology and Chrome button.
+- Observed compact editor with all fields and switches visible, fixed Save/Cancel footer and dark title bar; canceled without saving test records.
+- Observed themed header quick menu and successfully navigated to Statistics through it. The selected sidebar item followed that navigation.
+- Native notification-area opening/dismissal of the newly rendered tray menu still needs manual verification, including DPI/multiple monitors. Nonzero bar animation, screen-reader behavior and reduced-motion settings need a manual check. Pure aggregation is covered by automated tests; no fake usage was written to the real database.
+- No additional physical-keyboard expansion compatibility is claimed. Google, cloud and Store work remain deferred.
+
 ## Desktop redesign follow-up
 
 - Release build: zero warnings/errors; all 20 existing tests passed again.

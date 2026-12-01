@@ -19,6 +19,7 @@ public partial class App : System.Windows.Application
     private MainViewModel? vm;
     private WindowsExpansionEngine? engine;
     private Forms.NotifyIcon? tray;
+    private System.Windows.Controls.ContextMenu? trayMenu;
     private HwndSource? source;
     private MainWindow? window;
     public bool Exiting { get; private set; }
@@ -32,7 +33,7 @@ public partial class App : System.Windows.Application
     public IAnalyticsService Analytics { get; } = new PrivateAnalytics();
     protected override void OnStartup(StartupEventArgs e)
     {
-        base.OnStartup(e); Localization.Current.SetLanguage("System");
+        base.OnStartup(e); Motion.Initialize(); Localization.Current.SetLanguage("System");
         DispatcherUnhandledException += (_, args) =>
         {
             if (args.Exception is OutOfMemoryException) return;
@@ -49,7 +50,7 @@ public partial class App : System.Windows.Application
             ApplyTheme();
             var pauseRegistered = RegisterPause();
             engine = new WindowsExpansionEngine(settings, Dispatcher); ReloadEngine(); vm.Changed += ReloadEngine;
-            engine.Expanded += id => { try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now); vm.Refresh(); } catch { Notify("Error"); } };
+            engine.Expanded += id => { try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
             engine.Failed += () => Notify("InsertFailed");
             Analytics.SetConsent(settings.AnalyticsConsent); UpdateTray();
             if (!pauseRegistered) Notify("HotkeyFailed");
@@ -102,11 +103,50 @@ public partial class App : System.Windows.Application
     private void UpdateTray()
     {
         var l = Localization.Current;
-        if (tray == null) { tray = new Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application, Visible = true }; tray.DoubleClick += (_, _) => Open(); }
+        if (tray == null)
+        {
+            tray = new Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application, Visible = true };
+            tray.DoubleClick += (_, _) => Open();
+        }
         tray.Text = "BRNV · " + l[settings.Enabled ? "Active" : "Paused"];
-        var menu = new Forms.ContextMenuStrip(); menu.Items.Add(l["Open"], null, (_, _) => Open()); menu.Items.Add(l["Toggle"], null, (_, _) => Toggle()); menu.Items.Add(l["Settings"], null, (_, _) => { Open(); window?.ShowPage("Settings"); }); menu.Items.Add(l["Exit"], null, (_, _) => ExitApplication());
+        var menu = new TrayMenu();
+        foreach (var action in QuickActions())
+        {
+            if (action.Key == "-") { menu.Items.Add(new Forms.ToolStripSeparator()); continue; }
+            menu.AddAction(l[action.Key], action.Glyph, () => { try { action.Run(); } catch { Notify("Error"); } });
+        }
         var old = tray.ContextMenuStrip; tray.ContextMenuStrip = menu; old?.Dispose();
     }
+    private IEnumerable<(string Key, string Glyph, Action Run)> QuickActions() => new (string, string, Action)[]
+    {
+        ("Open", "\uE8A5", Open), ("New", "\uE710", () => { Open(); window?.CreateShortcut(); }),
+        ("Statistics", "\uE9D9", () => { Open(); window?.ShowPage("Statistics"); }), ("-", "", () => { }),
+        (settings.Enabled ? "Pause" : "Resume", settings.Enabled ? "\uE769" : "\uE768", Toggle),
+        ("Settings", "\uE713", () => { Open(); window?.ShowPage("Settings"); }),
+        ("ChromeExtension", "\uE774", OpenExtension), ("-", "", () => { }), ("Exit", "\uE8BB", ExitApplication)
+    };
+    public void ShowQuickMenu(FrameworkElement? target = null)
+    {
+        if (trayMenu != null) trayMenu.IsOpen = false;
+        var menu = new System.Windows.Controls.ContextMenu { MinWidth = 280, PlacementTarget = target, Placement = target == null ? System.Windows.Controls.Primitives.PlacementMode.MousePoint : System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        if (target != null) menu.HorizontalOffset = target.ActualWidth - menu.MinWidth;
+        trayMenu = menu;
+        void Item(string key, string glyph, Action action)
+        {
+            var item = new System.Windows.Controls.MenuItem { Header = Localization.Current[key], Icon = new System.Windows.Controls.TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 16 } };
+            item.Click += (_, _) => { try { action(); } catch { Notify("Error"); } }; menu.Items.Add(item);
+        }
+        foreach (var action in QuickActions())
+            if (action.Key == "-") menu.Items.Add(new System.Windows.Controls.Separator());
+            else Item(action.Key, action.Glyph, action.Run);
+        menu.Opened += (_, _) =>
+        {
+            ((System.Windows.Controls.MenuItem)menu.Items[0]).Focus();
+        };
+        menu.IsOpen = true;
+    }
+    public static void OpenExtension() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://chromewebstore.google.com/detail/brnv-text-shortcuts/gknleebgchfajpjiijjmbbikfpdabmon") { UseShellExecute = true });
+    public void StyleWindow(Window target) { var value = IsDarkTheme ? 1 : 0; DwmSetWindowAttribute(new WindowInteropHelper(target).EnsureHandle(), 20, ref value, sizeof(int)); }
     private void Open() { window?.Show(); if (window != null) { window.WindowState = WindowState.Normal; window.Activate(); } }
     private void Notify(string key) => tray?.ShowBalloonTip(3000, "BRNV Text Shortcuts", Localization.Current[key], Forms.ToolTipIcon.Info);
     private void SystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) => Dispatcher.BeginInvoke(new Action(ApplyTheme));
@@ -127,13 +167,15 @@ public partial class App : System.Windows.Application
             ("SuccessBrush", dark ? "#69C9A5" : "#258462")
         }) Resources[name] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
         if (source != null) { var value = dark ? 1 : 0; DwmSetWindowAttribute(source.Handle, 20, ref value, sizeof(int)); }
+        if (tray != null) UpdateTray();
     }
     public void ExitApplication() { if (Exiting) return; Exiting = true; Shutdown(); }
     protected override void OnExit(ExitEventArgs e)
     {
         Exiting = true; SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
         engine?.Dispose(); if (source != null) { UnregisterHotKey(source.Handle, 1); source.RemoveHook(WindowMessage); }
-        tray?.Dispose(); repository?.Dispose(); if (ownsMutex) mutex?.ReleaseMutex(); mutex?.Dispose(); base.OnExit(e);
+        if (trayMenu != null) trayMenu.IsOpen = false;
+        tray?.ContextMenuStrip?.Dispose(); tray?.Dispose(); repository?.Dispose(); if (ownsMutex) mutex?.ReleaseMutex(); mutex?.Dispose(); base.OnExit(e);
     }
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint hwnd, int id);

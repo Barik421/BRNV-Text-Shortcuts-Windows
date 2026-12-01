@@ -32,7 +32,8 @@ public partial class MainWindow : Window
         if (section == "Statistics") BuildStatistics();
         if (section == "Account") Label(Page, "CloudUnavailable");
         if (section == "Categories") BuildCategories();
-        UpdateLabels();
+        foreach (var navigation in NavigationItems.Children.OfType<RadioButton>()) navigation.IsChecked = (string)navigation.Tag == section;
+        Other.ScrollToTop(); UpdateLabels(); Motion.Reveal(library ? Library : Other);
     }
     private void Navigate(object sender, RoutedEventArgs e) => ShowPage((string)((RadioButton)sender).Tag);
     private void UpdateLabels()
@@ -69,7 +70,10 @@ public partial class MainWindow : Window
         if (RowModel(sender) is { } s && Confirm("ConfirmDelete")) Run(() => { repository.Delete(s); vm.Reload(); });
         e.Handled = true;
     }
-    private void NewShortcut(object sender, RoutedEventArgs e) => Edit(new Shortcut());
+    public void CreateShortcut() => Edit(new Shortcut());
+    private void NewShortcut(object sender, RoutedEventArgs e) => CreateShortcut();
+    private void OpenExtension(object sender, RoutedEventArgs e) => Run(App.OpenExtension);
+    private void OpenQuickMenu(object sender, RoutedEventArgs e) => app.ShowQuickMenu((FrameworkElement)sender);
     private void EditShortcut(object sender, RoutedEventArgs e) { if (vm.Selected != null) Edit(vm.Selected with { }); }
     private void DuplicateShortcut(object sender, RoutedEventArgs e)
     {
@@ -79,16 +83,27 @@ public partial class MainWindow : Window
     private void DeleteShortcut(object sender, RoutedEventArgs e) { if (vm.Selected != null && Confirm("ConfirmDelete")) Run(vm.Delete); }
     private void Edit(Shortcut value)
     {
-        var content = new StackPanel { Margin = new Thickness(24) };
-        var dialog = new Window { Owner = this, Title = L["Edit"], Width = 600, Height = 780, MinHeight = 560, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
-        Field(content, "Name", value, nameof(value.Name)); Field(content, "Trigger", value, nameof(value.Trigger));
-        var text = Field(content, "Text", value, nameof(value.Text)); text.AcceptsReturn = true; text.AcceptsTab = true; text.Height = 200; text.TextWrapping = TextWrapping.Wrap; text.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        var content = new StackPanel { Margin = new Thickness(24, 8, 24, 12) };
+        var layout = new DockPanel();
+        var dialog = new Window { Owner = this, Title = L[string.IsNullOrEmpty(value.Trigger) ? "New" : "Edit"], Width = 540, Height = Math.Min(600, SystemParameters.WorkArea.Height - 40), MinWidth = 440, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = layout };
+        dialog.SourceInitialized += (_, _) => app.StyleWindow(dialog);
+        var footer = new StackPanel { Margin = new Thickness(24, 0, 24, 16) };
+        DockPanel.SetDock(footer, Dock.Bottom); layout.Children.Add(footer);
+        layout.Children.Add(new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var name = Field(content, "Name", value, nameof(value.Name)); name.Height = 40;
+        var trigger = Field(content, "Trigger", value, nameof(value.Trigger)); trigger.Height = 40;
+        var text = Field(content, "Text", value, nameof(value.Text)); text.AcceptsReturn = true; text.Height = 120; text.VerticalContentAlignment = VerticalAlignment.Top; text.TextWrapping = TextWrapping.Wrap; text.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         Label(content, "Category"); var category = new ComboBox { ItemsSource = vm.Categories, DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = value.CategoryId ?? Guid.Empty }; content.Children.Add(category);
-        Check(content, "Enabled", value, nameof(value.Enabled)); Check(content, "Favorite", value, nameof(value.Favorite));
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap }; content.Children.Add(error);
-        var row = new WrapPanel(); content.Children.Add(row);
+        var options = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }; content.Children.Add(options);
+        Check(options, "Enabled", value, nameof(value.Enabled)).Margin = new Thickness(0, 8, 24, 8); Check(options, "Favorite", value, nameof(value.Favorite));
+        foreach (var child in content.Children.OfType<FrameworkElement>())
+            if (child is TextBlock) child.Margin = new Thickness(0, 6, 0, 4);
+            else if (child is TextBox or ComboBox) child.Margin = new Thickness(0, 0, 0, 8);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); footer.Children.Add(error);
+        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right }; footer.Children.Add(row);
         Button(row, "Save", () => { try { value.CategoryId = category.SelectedValue is Guid id && id != Guid.Empty ? id : null; vm.Save(value); dialog.Close(); } catch (Exception ex) { error.Text = ErrorText(ex); } });
-        Button(row, "Cancel", dialog.Close); dialog.ShowDialog();
+        Button(row, "Cancel", dialog.Close); ((Button)row.Children[0]).IsDefault = true; ((Button)row.Children[1]).IsCancel = true;
+        dialog.Loaded += (_, _) => name.Focus(); dialog.ShowDialog();
     }
     private void BuildCategories()
     {
@@ -136,30 +151,6 @@ public partial class MainWindow : Window
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
         Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => { if (!Confirm("ConfirmRestore")) return; repository.Backup(Path.Combine(App.DataDirectory, "before-restore.brnvbackup")); repository.Restore(path); app.PauseForRestore(); vm.Reload(); MessageBox.Show(this, L["Restart"], Title); }));
         Label(Page, "About");
-    }
-    private void BuildStatistics()
-    {
-        var days = repository.Usage(); var today = DateOnly.FromDateTime(DateTime.Today);
-        void Metric(string key, string value) => Page.Children.Add(new TextBlock { Text = L[key] + ": " + value, FontSize = 18, Margin = new Thickness(0, 5, 0, 5) });
-        Metric("Total", days.Sum(x => x.Count).ToString("N0")); Metric("Today", days.Where(x => x.Day == today).Sum(x => x.Count).ToString("N0"));
-        Metric("Week", days.Where(x => x.Day >= today.AddDays(-6) && x.Day <= today).Sum(x => x.Count).ToString("N0")); Metric("Month", days.Where(x => x.Day >= today.AddDays(-29) && x.Day <= today).Sum(x => x.Count).ToString("N0"));
-        Metric("Characters", days.Sum(x => x.Characters).ToString("N0")); Metric("Minutes", Statistics.Minutes(days.Sum(x => x.Characters), vm.Preferences.CharactersPerMinute).ToString("N1")); Metric("TotalShortcuts", repository.Shortcuts().Count.ToString());
-        Label(Page, "Top"); foreach (var s in repository.Shortcuts().OrderByDescending(x => x.UsageCount).Take(5)) Page.Children.Add(new TextBlock { Text = s.Name + " · " + s.UsageCount });
-        Chart("Daily", Enumerable.Range(0, 7).Select(i => (today.AddDays(i - 6).ToString("MM-dd"), days.Where(x => x.Day == today.AddDays(i - 6)).Sum(x => x.Count))).ToArray());
-        var monday = today.AddDays(-((int)today.DayOfWeek + 6) % 7);
-        Chart("Weekly", Enumerable.Range(0, 8).Select(i => { var start = monday.AddDays((i - 7) * 7); return (start.ToString("MM-dd"), days.Where(x => x.Day >= start && x.Day < start.AddDays(7)).Sum(x => x.Count)); }).ToArray());
-        var month = new DateOnly(today.Year, today.Month, 1);
-        Chart("Monthly", Enumerable.Range(0, 12).Select(i => { var start = month.AddMonths(i - 11); return (start.ToString("yyyy-MM"), days.Where(x => x.Day >= start && x.Day < start.AddMonths(1)).Sum(x => x.Count)); }).ToArray());
-        Button(Page, "ResetStats", () => { if (Confirm("ConfirmReset")) Run(() => { repository.ResetStatistics(); vm.Refresh(); ShowPage("Statistics"); }); });
-    }
-    private void Chart(string title, (string Label, long Value)[] values)
-    {
-        Label(Page, title); var max = Math.Max(1, values.Max(x => x.Value));
-        foreach (var (label, value) in values)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
-            row.Children.Add(new TextBlock { Text = label, Width = 85 }); row.Children.Add(new Border { Background = (Brush)FindResource("AccentBrush"), Height = 12, Width = 260.0 * value / max, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 8, 0) }); row.Children.Add(new TextBlock { Text = value.ToString() }); Page.Children.Add(row);
-        }
     }
     private void FileAction(bool save, string filter, Action<string> action) => Run(() => { if (save) { var dialog = new SaveFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } else { var dialog = new OpenFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } });
     private bool Confirm(string key) => MessageBox.Show(this, L[key], L["Confirm"], MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;

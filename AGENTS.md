@@ -1,6 +1,7 @@
 # Development rules
 
 - Product terminology in Ukrainian is “шорткат”, not “скорочення”.
+- Use “Папки” / “Folders” in the interface; preserve existing Category schema names for data compatibility.
 - Match the BRNV extension's red-accent visual identity. Keep both themes readable, including menus, dropdowns and editor fields.
 - Google sign-in, cloud synchronization and Microsoft Store publication are last-stage work; prioritize local UX and reliability.
 

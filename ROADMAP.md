@@ -9,6 +9,9 @@ Per the product owner's updated direction, finish the local application, interac
 - [x] Provide a visible theme control in the main header and icon actions on each shortcut.
 - [x] Remove account navigation until it has real functionality; keep pause in tray/settings rather than a large sidebar button.
 - [x] Replace default WPF inputs with consistently themed controls and grouped settings cards.
+- [x] Add metric cards and animated usage charts for 7 days, 30 days, 8 weeks and 12 months; retain real zero-data states.
+- [x] Compact shortcut editor with a fixed action footer; stronger button outlines and reduced-motion-aware transitions.
+- [x] Rename categories to folders, add the Chrome Web Store link, and share quick actions between the themed tray menu and header.
 
 ## Phase 1 — implemented development baseline
 

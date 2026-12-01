@@ -8,4 +8,10 @@ The library uses rounded shortcut cards, a visible search hint, inline icon acti
 
 The Ukrainian term is “шорткат”. Account navigation is hidden until a real account feature is prioritized. Pause remains available in the tray, via hotkey and through the expansion setting.
 
+Folders is the user-facing name for the existing Category model; no data migration is needed. The compact editor keeps Save and Cancel outside its scrolling form, uses 40px single-line fields and a 120px multiline area. Buttons have 2px outlines. Short page, hover and chart transitions respect Windows client-area animation and high-contrast preferences.
+
+Statistics uses six summary cards, daily bars for 7/30 days, Monday-based weekly bars for eight weeks, and calendar-month bars for twelve months. Empty periods remain zero; no sample activity is inserted into the user's database. Pure Core aggregation fills gaps, sums device counters and excludes future dates. Counts report engine insertion events; savings remain estimates.
+
+The notification menu retains native Windows dismissal behavior with a custom renderer, larger targets, icons and the shared semantic palette. It and the WPF header menu use the same action definitions and state-dependent pause/resume labels. The Chrome button opens the verified [BRNV Chrome Web Store listing](https://chromewebstore.google.com/detail/brnv-text-shortcuts/gknleebgchfajpjiijjmbbikfpdabmon) through the default browser; it does not install an extension or enable synchronization.
+
 The app icon uses the extension's rounded document/arrow motif. Generate-Assets.ps1 renders transparent-corner PNG assets and a multi-resolution ICO (16–256 px). The matching SVG is retained as a vector source.
