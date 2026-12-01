@@ -1,0 +1,41 @@
+# Architecture
+
+## Modules and ownership
+
+`Brnv.Core` is platform independent: records, settings, validation, prefix-tree matching, statistics math, authentication/sync/analytics/feature-access contracts. `Brnv.Storage` references Core and Microsoft.Data.Sqlite; a direct SQLitePCLRaw reference pins the patched native dependency. `Brnv.Desktop` composes services, owns WPF lifecycle and Windows APIs. `Brnv.Tests` runs without WPF.
+
+The desktop uses a view model for observable library state, filters and shortcut operations. View code owns editor dialogs, navigation, settings presentation and charts. Service wiring is explicit in App; there is no reflection DI container. Settings use an editor draft and are committed on Save, while consent withdrawal acts immediately. Errors shown in UI are resource keys, never raw exception text. The application does not send exception messages or paths anywhere.
+
+## Storage and migrations
+
+SQLite `PRAGMA user_version=1` is the first transactional migration. Newer schema versions are refused. Tables are `shortcuts`, `categories`, `settings`, and `usage`. Indexed shortcut metadata (`id`, `trigger`, `deleted`) supports identity and unique active triggers; versioned JSON bodies retain an extensible record model. Writes and usage updates are transactional. Database ownership is on the desktop dispatcher; heavy import/search work should move to a serialized background owner after profiling, not share a connection across threads.
+
+Shortcut IDs are stable GUIDs, independent of trigger text. Records carry creation/modification timestamps, local revision, usage and deletion markers. Category parent IDs model folders. JSON archive version 1 includes nondeleted shortcuts and categories; it does not claim compatibility with the extension's existing format. Imports validate the entire incoming set before a transaction, reject duplicate IDs/triggers and category cycles, skip identical known content, reject conflicting IDs instead of overwriting edits, and zero imported usage counters. Deletions are retained locally and excluded from export/expansion.
+
+Backup uses SQLite's online backup API. Restore checks SQLite integrity, schema and typed data before replacing the live database; UI creates a recovery copy first. A backup may contain deleted content and usage history. Failed-open databases are preserved for explicit recovery. Statistics and consent/device identity need separate handling when restoring to another installation. No automatic corruption repair is implemented.
+
+## Matching and Windows insertion
+
+An immutable-at-runtime prefix tree is rebuilt after library changes. Each key advances at most one edge. The matcher retains a tree node, not an ordinary input history. Matching is ordinal/case-sensitive; disabled/deleted shortcuts are absent. Immediate mode disallows prefix conflicts. Delimiter mode can distinguish `;a` from `;ab`. A failed candidate is discarded until whitespace or an input-context reset.
+
+The low-level keyboard hook does bounded native translation (`ToUnicodeEx` with flag 4), candidate matching and dispatcher scheduling. No disk, network or UI Automation calls occur inside it. Windows foreground/focus events and mouse clicks/scroll clear candidates; keyboard shortcuts/navigation also reset state. Injected events are ignored, including our own SendInput output. A physical-event sequence cancels pending insertion if further input arrives. The implementation uses UI Automation on a worker with a timeout and at most one outstanding safety query, so an unresponsive provider cannot accumulate worker threads.
+
+Insertion checks the target process, exclusion list, focused-element process/password flag, current foreground and event sequence. Unicode injection is default; optional clipboard paste captures/restores clipboard data only when its sequence still matches. Neither strategy bypasses elevated-process boundaries. Final delivery cannot be verified independently. Native check/injection is inherently subject to focus races, editor-specific deletion/grapheme behavior and slow clipboard consumers; these are release-test obligations, not guaranteed compatibility.
+
+The tray keeps the process alive with `OnExplicitShutdown`. A local named mutex prevents duplicate instances. Hotkey registration uses Ctrl+Alt+F1–F12 and no-repeat. HKCU Run is used only for the unpackaged development build. Hooks, tray menu, hotkey, system-theme listener, mutex and database are disposed on explicit exit. System theme changes are event-driven, not polled.
+
+## Statistics and synchronization preparation
+
+Usage events update the shortcut counter plus `(device, local day)` totals in one transaction. Characters saved count Unicode scalars, clamp at zero, and time is an explicitly labeled estimate. Charts group the last seven days, eight Monday-start weeks and twelve calendar months. Reset deletes daily aggregates and clears shortcut counters. JSON import never increments usage.
+
+Future sync should merge per-device monotonically increasing counters by maximum, not add repeated snapshots. Add reset epochs, per-shortcut/device counters and device-incarnation handling before shipping stats sync. Current `Revision` and timestamps alone are insufficient to resolve concurrent offline edits: add base revisions/ancestry, ETags, account namespaces, explicit conflicts and tested tombstone retention. Keep device preferences (startup, exclusions and hotkey) local. Cloud provider details are isolated behind `ISyncService`; the shipped provider reports unavailable. See [cloud design](docs/CLOUD.md).
+
+## Analytics and extensions
+
+`IAnalyticsService` is replaceable; `PrivateAnalytics` implements a no-op with a consent gate, known event names and numeric-only property sanitization. `AnalyticsOptions` models optional endpoint/public-token configuration; no transport reads it or sends data. No analytics credentials are needed. Future event aggregation and transport must use an independent installation ID, never Google identity or shortcut content.
+
+`IAuthenticationService` honestly reports unavailable. No login button pretends to authenticate. `IFeatureAccessService` grants every feature. Future Store billing stays independent of Google auth and sync. Local entitlement flags are not secure license proof; cross-platform purchases may require a centralized verification service. Dynamic variables, cursor positions, rich text and clipboard placeholders are deferred until native text insertion is validated; introduce a pure template rendering stage before insertion rather than embedding automation in hooks.
+
+## Versioning and release
+
+Assembly version is centralized in Directory.Build.props; package template version must move with release version. Locale files are embedded JSON resources with English fallback. UI colors and control styles live in Theme.xaml. MSIX has explicit unresolved identity placeholders and cannot represent a real publisher until supplied. No signing or Store submission occurs in CI.

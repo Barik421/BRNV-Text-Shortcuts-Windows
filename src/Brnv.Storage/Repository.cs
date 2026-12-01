@@ -1,0 +1,150 @@
+using System.Text.Json;
+using Brnv.Core;
+using Microsoft.Data.Sqlite;
+
+namespace Brnv.Storage;
+
+public sealed class Repository : IDisposable
+{
+    private readonly SqliteConnection connection;
+    public Repository(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ToString());
+        try
+        {
+        connection.Open();
+        using var version = connection.CreateCommand(); version.CommandText = "PRAGMA user_version";
+        if (Convert.ToInt32(version.ExecuteScalar()) > 1) throw new InvalidDataException("NewerDatabase");
+        using var tx = connection.BeginTransaction();
+        Execute("CREATE TABLE IF NOT EXISTS shortcuts(id TEXT PRIMARY KEY, trigger TEXT NOT NULL, deleted INTEGER NOT NULL, body TEXT NOT NULL); CREATE UNIQUE INDEX IF NOT EXISTS unique_trigger ON shortcuts(trigger) WHERE deleted=0; CREATE TABLE IF NOT EXISTS categories(id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS usage(device TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, characters INTEGER NOT NULL, PRIMARY KEY(device,day)); PRAGMA user_version=1;", tx);
+        tx.Commit();
+        }
+        catch { connection.Dispose(); throw; }
+    }
+    private void Execute(string sql, SqliteTransaction? tx = null, params (string, object?)[] values)
+    {
+        using var command = connection.CreateCommand(); command.CommandText = sql; command.Transaction = tx;
+        foreach (var (key, value) in values) command.Parameters.AddWithValue(key, value ?? DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+    private List<T> Read<T>(string sql)
+    {
+        using var cmd = connection.CreateCommand(); cmd.CommandText = sql;
+        using var reader = cmd.ExecuteReader(); var values = new List<T>();
+        while (reader.Read()) values.Add(JsonSerializer.Deserialize<T>(reader.GetString(0))!);
+        return values;
+    }
+    public List<Shortcut> Shortcuts(bool includeDeleted = false) => Read<Shortcut>("SELECT body FROM shortcuts" + (includeDeleted ? "" : " WHERE deleted=0"));
+    public List<Category> Categories() => Read<Category>("SELECT body FROM categories");
+    public Settings LoadSettings() => Read<Settings>("SELECT body FROM settings WHERE id=1").FirstOrDefault() ?? new Settings();
+    public void SaveSettings(Settings value) => Execute("INSERT OR REPLACE INTO settings VALUES(1,$body)", null, ("$body", JsonSerializer.Serialize(value)));
+    public void Save(Shortcut value)
+    {
+        Validation.Shortcut(value, Shortcuts());
+        if (value.CategoryId is Guid category && !Categories().Any(x => x.Id == category)) throw new ValidationException("InvalidArchive");
+        value.Modified = DateTimeOffset.UtcNow; value.Revision++;
+        using var tx = connection.BeginTransaction(); Put(value, tx); tx.Commit();
+    }
+    private void Put(Shortcut value, SqliteTransaction tx) => Execute("INSERT OR REPLACE INTO shortcuts VALUES($id,$trigger,$deleted,$body)", tx,
+        ("$id", value.Id.ToString()), ("$trigger", value.Trigger), ("$deleted", value.Deleted ? 1 : 0), ("$body", JsonSerializer.Serialize(value)));
+    public void Delete(Shortcut value) { value.Deleted = true; value.Modified = DateTimeOffset.UtcNow; value.Revision++; using var tx = connection.BeginTransaction(); Put(value, tx); tx.Commit(); }
+    public void SaveCategory(Category value)
+    {
+        if (string.IsNullOrWhiteSpace(value.Name) || value.ParentId == value.Id || (value.ParentId.HasValue && !Categories().Any(x => x.Id == value.ParentId))) throw new ValidationException("InvalidCategory");
+        Execute("INSERT OR REPLACE INTO categories VALUES($id,$body)", null, ("$id", value.Id.ToString()), ("$body", JsonSerializer.Serialize(value)));
+    }
+    public void RecordUsage(Guid id, string device, DateTimeOffset now)
+    {
+        using var select = connection.CreateCommand(); select.CommandText = "SELECT body FROM shortcuts WHERE id=$id AND deleted=0"; select.Parameters.AddWithValue("$id", id.ToString());
+        if (select.ExecuteScalar() is not string body) return;
+        var shortcut = JsonSerializer.Deserialize<Shortcut>(body)!;
+        shortcut.UsageCount++; shortcut.LastUsed = now;
+        using var tx = connection.BeginTransaction(); Put(shortcut, tx);
+        Execute("INSERT INTO usage VALUES($device,$day,1,$chars) ON CONFLICT(device,day) DO UPDATE SET count=count+1,characters=characters+$chars", tx,
+            ("$device", device), ("$day", DateOnly.FromDateTime(now.LocalDateTime).ToString("yyyy-MM-dd")), ("$chars", Statistics.Saved(shortcut)));
+        tx.Commit();
+    }
+    public List<UsageDay> Usage()
+    {
+        using var cmd = connection.CreateCommand(); cmd.CommandText = "SELECT device,day,count,characters FROM usage";
+        using var reader = cmd.ExecuteReader(); var result = new List<UsageDay>();
+        while (reader.Read()) result.Add(new(reader.GetString(0), DateOnly.Parse(reader.GetString(1)), reader.GetInt64(2), reader.GetInt64(3)));
+        return result;
+    }
+    public void ResetStatistics()
+    {
+        var values = Shortcuts(true); using var tx = connection.BeginTransaction(); Execute("DELETE FROM usage", tx);
+        foreach (var s in values) { s.UsageCount = 0; s.LastUsed = null; Put(s, tx); } tx.Commit();
+    }
+    public string Export() => JsonSerializer.Serialize(new Archive(1, Shortcuts(), Categories()), new JsonSerializerOptions { WriteIndented = true });
+    public void Import(string json)
+    {
+        if (json.Length > 20_000_000) throw new ValidationException("InvalidArchive");
+        Archive data;
+        try { data = JsonSerializer.Deserialize<Archive>(json) ?? throw new ValidationException("InvalidArchive"); }
+        catch (JsonException) { throw new ValidationException("InvalidArchive"); }
+        if (data.SchemaVersion != 1 || data.Shortcuts == null || data.Categories == null || data.Shortcuts.Any(x => x is null) || data.Categories.Any(x => x is null)) throw new ValidationException("InvalidArchive");
+        var existing = Shortcuts(true); var categories = Categories();
+        if (data.Shortcuts.Select(x => x.Id).Distinct().Count() != data.Shortcuts.Count || data.Categories.Select(x => x.Id).Distinct().Count() != data.Categories.Count) throw new ValidationException("InvalidArchive");
+        foreach (var category in data.Categories)
+        {
+            if (category.Id == Guid.Empty || string.IsNullOrWhiteSpace(category.Name)) throw new ValidationException("InvalidArchive");
+            var old = categories.FirstOrDefault(x => x.Id == category.Id);
+            if (old != null && old != category) throw new ValidationException("ImportConflict");
+        }
+        var mergedCategories = categories.Concat(data.Categories).DistinctBy(x => x.Id).ToDictionary(x => x.Id);
+        foreach (var category in mergedCategories.Values)
+        {
+            var seen = new HashSet<Guid> { category.Id }; var parent = category.ParentId;
+            while (parent.HasValue) { if (!seen.Add(parent.Value) || !mergedCategories.TryGetValue(parent.Value, out var item)) throw new ValidationException("InvalidArchive"); parent = item.ParentId; }
+        }
+        var incoming = new List<Shortcut>();
+        foreach (var s in data.Shortcuts)
+        {
+            if (s.Id == Guid.Empty || s.Name == null || s.Trigger == null || s.Text == null || s.Deleted || (s.CategoryId.HasValue && !mergedCategories.ContainsKey(s.CategoryId.Value))) throw new ValidationException("InvalidArchive");
+            var old = existing.FirstOrDefault(x => x.Id == s.Id);
+            if (old != null) { if (old.Name == s.Name && old.Trigger == s.Trigger && old.Text == s.Text && old.Enabled == s.Enabled && old.Favorite == s.Favorite && old.CategoryId == s.CategoryId && !old.Deleted) continue; throw new ValidationException("ImportConflict"); }
+            Validation.Shortcut(s, existing.Concat(incoming)); incoming.Add(s with { UsageCount = 0, LastUsed = null });
+        }
+        using var tx = connection.BeginTransaction();
+        foreach (var c in data.Categories) Execute("INSERT OR IGNORE INTO categories VALUES($id,$body)", tx, ("$id", c.Id.ToString()), ("$body", JsonSerializer.Serialize(c)));
+        foreach (var s in incoming) Put(s, tx); tx.Commit();
+    }
+    public void Backup(string path)
+    {
+        if (Path.GetFullPath(path).Equals(Path.GetFullPath(connection.DataSource), StringComparison.OrdinalIgnoreCase)) throw new ValidationException("InvalidArchive");
+        using var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ToString()); target.Open(); connection.BackupDatabase(target);
+    }
+    public void Restore(string path)
+    {
+        if (Path.GetFullPath(path).Equals(Path.GetFullPath(connection.DataSource), StringComparison.OrdinalIgnoreCase)) throw new ValidationException("InvalidArchive");
+        var currentSettings = LoadSettings(); var device = currentSettings.DeviceId;
+        using var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly }.ToString()); source.Open();
+        using var check = source.CreateCommand(); check.CommandText = "PRAGMA integrity_check";
+        if (!Equals(check.ExecuteScalar(), "ok")) throw new ValidationException("InvalidArchive");
+        check.CommandText = "PRAGMA user_version"; if (Convert.ToInt32(check.ExecuteScalar()) != 1) throw new ValidationException("InvalidArchive");
+        var restoredShortcuts = new List<Shortcut>(); var restoredCategories = new List<Category>();
+        check.CommandText = "SELECT body FROM shortcuts";
+        using (var reader = check.ExecuteReader()) while (reader.Read()) restoredShortcuts.Add(JsonSerializer.Deserialize<Shortcut>(reader.GetString(0)) ?? throw new ValidationException("InvalidArchive"));
+        check.CommandText = "SELECT body FROM categories";
+        using (var reader = check.ExecuteReader()) while (reader.Read()) restoredCategories.Add(JsonSerializer.Deserialize<Category>(reader.GetString(0)) ?? throw new ValidationException("InvalidArchive"));
+        foreach (var s in restoredShortcuts)
+        {
+            if (s.Name == null || s.Trigger == null || s.Text == null || s.UsageCount < 0 || s.Id == Guid.Empty || (s.CategoryId.HasValue && !restoredCategories.Any(x => x.Id == s.CategoryId))) throw new ValidationException("InvalidArchive");
+            Validation.Shortcut(s, s.Deleted ? [] : restoredShortcuts);
+        }
+        check.CommandText = "SELECT body FROM settings WHERE id=1";
+        if (check.ExecuteScalar() is string body)
+        {
+            var preferences = JsonSerializer.Deserialize<Settings>(body) ?? throw new ValidationException("InvalidArchive");
+            if (preferences.CharactersPerMinute < 1 || preferences.Delimiters == null || preferences.ExcludedApps == null || preferences.PauseKey == null) throw new ValidationException("InvalidArchive");
+        }
+        check.CommandText = "SELECT device,day,count,characters FROM usage";
+        using (var reader = check.ExecuteReader()) while (reader.Read())
+            if (string.IsNullOrEmpty(reader.GetString(0)) || !DateOnly.TryParse(reader.GetString(1), out _) || reader.GetInt64(2) < 0 || reader.GetInt64(3) < 0) throw new ValidationException("InvalidArchive");
+        source.BackupDatabase(connection);
+        var restoredSettings = LoadSettings(); restoredSettings.DeviceId = device; restoredSettings.InstallationId = currentSettings.InstallationId; restoredSettings.AnalyticsConsent = false; SaveSettings(restoredSettings);
+    }
+    public void Dispose() => connection.Dispose();
+}

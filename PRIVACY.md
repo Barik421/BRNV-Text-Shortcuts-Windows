@@ -1,0 +1,35 @@
+# Privacy — development build 0.1.0
+
+## What this build does
+
+The application stores shortcut names, triggers, replacement text, categories, favorites, enabled state, creation/modification timestamps, revisions, deletion markers and local use totals in a per-user SQLite database. Deleted shortcut bodies remain as tombstones for future synchronization, so deletion is not secure erasure. Local usage records contain device identifier, local-calendar day, expansion count and estimated characters saved. Settings include random device and installation identifiers; neither represents a unique person.
+
+No account is required. There is no network transport, analytics delivery, session recording, auto-capture, authentication, synchronization or payment processing in this version. All implemented features work offline. No private keys or credentials are required or stored.
+
+## Keyboard and clipboard processing
+
+A Windows low-level keyboard hook translates key events for candidate matching. The prefix tree retains only a matching position; it does not keep a typed history. No keystroke log is written. Focus changes, mouse actions and navigation clear candidate state. Injected input is ignored to prevent recursion.
+
+Before insertion the app checks foreground process exclusions and UI Automation's focused-element password flag. It queries process names for exclusion comparisons and does not store them as usage events. No window titles or field values are read for detection. Missing/failed UI Automation prevents insertion, but incorrectly labeled custom sensitive fields may still permit it. Use exclusions for password managers and other sensitive applications. The app neither requests administrator access nor bypasses Windows security boundaries.
+
+Unicode insertion leaves the clipboard untouched. Optional clipboard insertion temporarily reads the clipboard data object, replaces it with shortcut text, sends paste and attempts to restore the prior data after 350 milliseconds if the clipboard sequence is unchanged. Clipboard history and third-party managers may retain the temporary replacement. Rich/delayed clipboard formats and slow paste consumers may not restore or paste correctly. Clipboard contents are not logged or sent anywhere by BRNV.
+
+## Personal statistics
+
+An expansion is counted when the insertion method reports success. Windows cannot independently confirm the final editor content. Character estimates count Unicode scalar values, subtract trigger length and clamp at zero. Time estimates divide saved characters by the configurable characters-per-minute assumption. Dates use the current local calendar; travel/time-zone changes can affect day grouping. Personal statistics do not depend on developer analytics consent. Reset removes local daily records and per-shortcut usage counters.
+
+## User controls and data lifecycle
+
+Pause from the tray or Ctrl+Alt+F8 by default, exclude applications, disable shortcuts, or exit to stop hooks. Use JSON export for portable shortcuts/categories, database backup for the full local library, and reset statistics for counters. JSON import does not merge usage totals. Restore retains this installation's device identifier and clears restored analytics consent. A pre-restore database copy is retained locally.
+
+The database, exports, backups and recovery copy are not encrypted at rest. Windows user-profile access controls are the main local boundary; they do not protect against software running as the same user. Keep backups private. Unpackaged builds do not automatically remove the data directory when their executable is deleted. Remove the per-user BRNV folder manually only after exiting and backing up anything needed. Future MSIX data retention and uninstall behavior require package testing.
+
+## Future optional analytics
+
+The current provider is a no-op, even when consent is selected. Event names are explicitly allowlisted; only numeric `count` and `duration_ms` properties are currently accepted. Error strings, paths, names, triggers, replacement text, keyboard input, clipboard contents, passwords, titles, email addresses and Google identifiers are not allowed. The application stores no analytics queue.
+
+A future PostHog EU provider needs a configurable HTTPS endpoint, public ingestion token and explicit consent. Configuration alone will not enable it. Installation-level DAU/MAU/retention must not be described as unique people. High-frequency activity must be summarized daily. Withdrawal must cancel in-flight/queued work and discard pending data; tests must establish those guarantees before adding transport. Analytics failures must never block local features. Session recording and automatic content capture must stay off.
+
+## Future cloud data
+
+Google sign-in and synchronization are not available. Before enabling them, the product must explain the exact data uploaded, account isolation, OAuth scopes, conflict handling and deletion behavior. Tokens must use Windows-supported secure storage, and login must use the external browser with a desktop-appropriate OAuth flow. No claims are made about end-to-end encryption or cloud access that has not been implemented.

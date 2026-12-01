@@ -1,0 +1,42 @@
+# Validation record — 2026-12-01
+
+## Desktop redesign follow-up
+
+- Release build: zero warnings/errors; all 20 existing tests passed again.
+- Self-contained win-x64 publish refreshed with the redesigned interface.
+- Observed dark/light theme switching from the header without restart, themed menu, corrected dropdown labels, grouped settings, switches, slim scrollbar and native dark title bar.
+- English and Ukrainian resource keys match (109 each); Ukrainian shortcut terminology changed to “шорткат”.
+- Compared visual tokens and icon source with the owner's extension at revision 6801b4200e0da45073dd18bbd601c5ef9c7fec3c.
+- This follow-up does not establish additional native text-expansion compatibility.
+
+The remainder below records the original implementation checks before this redesign and before the first GitHub upload.
+
+## Build and publish
+
+Executed on this Windows workstation using a workspace-local Microsoft .NET SDK 10.0.404 / runtime 10.0.15:
+
+- Release solution build: passed, zero warnings and zero errors.
+- Self-contained win-x64 publish: passed; output is `artifacts/win-x64/Brnv.Desktop.exe`.
+- NuGet restore/audit: passed after upgrading Microsoft.Data.Sqlite to 10.0.15 and explicitly pinning SQLitePCLRaw.bundle_e_sqlite3 2.1.14. The initial 2.1.11 native dependency produced a high-severity audit warning and was replaced, not suppressed.
+
+## Automated tests
+
+20/20 tests passed. Coverage includes matching, overlaps, injected-input rejection, disabled/partial triggers, duplicate validation, Unicode savings estimates, consent/sanitization, free access, CRUD, schema initialization/rejection, import/export/atomicity/conflicts, backup/restore, malformed backups, device identity preservation, consent clearing on restore, settings and statistics. The newer-schema test exposed a constructor connection leak, which was fixed before the passing run.
+
+English and Ukrainian resources each contain the same 93 keys; key parity was checked.
+
+## UI smoke checks actually performed
+
+- Launched the self-contained executable and observed the WPF main window.
+- Observed system-language selection to Ukrainian, sidebar, library controls and empty library.
+- Opened the shortcut editor; submitted an empty editor and observed localized validation without saving a shortcut; canceled the editor.
+- Opened Statistics and observed zero-valued totals and daily/weekly/monthly bins.
+- Corrected main-window style inheritance and primary-button text contrast; relaunched and visually confirmed the corrected window and placeholder application icon.
+
+No real user shortcuts, customer content or credentials were used. The smoke check created an empty per-user local database and default preferences. No startup registration or analytics consent was enabled.
+
+## Not verified
+
+Physical-keyboard global expansion in target applications, all keyboard layouts, real password-field behavior, clipboard preservation under third-party managers, startup/sign-in, native tray shutdown behavior, Windows 10 coverage, signed MSIX, Store certification, performance budgets and cloud integrations remain unverified. Computer-use keystrokes are injected and deliberately ignored by the engine, so they cannot establish real-keyboard expansion compatibility. Follow WINDOWS-TESTING.md before release.
+
+The GitHub workflow is configured but has not been run on GitHub in this session. No commits, pushes, Store submissions or extension-repository modifications were performed.

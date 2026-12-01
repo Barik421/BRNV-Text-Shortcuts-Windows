@@ -1,0 +1,39 @@
+# Windows verification checklist
+
+Record Windows build, application versions, keyboard layout, insertion strategy and actual result for each manual run. Empty checkboxes mean **not verified**, not passed. Use synthetic data, never passwords or real customer information.
+
+## Automated checks
+
+Core/storage tests cover immediate and delimiter matching, prefix overlaps, disabled and injected input, partial words, focus reset, duplicates, Unicode statistics, consent and property allowlisting, free access, CRUD/tombstones, schema initialization, import/export/conflicts/atomicity, settings, per-device usage and database backup/restore. Build and test results for this implementation are summarized in the task delivery; CI must rerun on each change.
+
+## Native expansion matrix
+
+- [ ] Windows 10 and Windows 11 standard-user sessions.
+- [ ] Notepad; Chrome; Edge; Firefox; Word; Outlook; Telegram; Slack; Discord (record versions separately).
+- [ ] Immediate `;hello`, delimiter mode and overlapping `;a`/`;ab`; disabled shortcut; case sensitivity and mid-word nonmatch.
+- [ ] English and Ukrainian layouts, Shift/Caps Lock, non-US punctuation, dead keys, AltGr and IME. Record unsupported cases.
+- [ ] Multiline LF/CRLF, Unicode/emoji replacements, very long text and rapid typing during safety check.
+- [ ] Keyboard navigation, mouse caret movement, focus changes in one window and between applications, selection changes.
+- [ ] Ctrl/Cmd-equivalent editing chords, Alt/Windows shortcuts, held keys, no recursive expansion.
+- [ ] Excluded apps, password fields exposing IsPassword, custom password fields and unavailable UI Automation.
+- [ ] Elevated target refuses insertion; no privilege prompt or bypass. Secure desktop never receives expansion.
+- [ ] Insertion failure/partial failure reports a generic warning and does not fabricate a verified delivery.
+- [ ] Clipboard path: plain/rich/image/delayed clipboard, locked clipboard, slow consumers, clipboard changed by another app during paste; history/manager side effects.
+
+## Lifecycle and user interface
+
+- [ ] Tray Open/Pause/Settings/Exit, double-click, close/minimize behavior and second-instance launch.
+- [ ] Pause hotkey collision/change, pause state label and hook cleanup after exit.
+- [ ] Startup enable/disable and sign-in for unpackaged executable in stable location; packaged StartupTask after implemented.
+- [ ] Light/dark/system changes, English/Ukrainian/system fallback, resizing, 100/150/200% DPI, keyboard-only navigation and screen reader.
+- [ ] CRUD, duplicate conflict feedback, category/folder selection, favorites/recent/search/sorting/status filters.
+- [ ] Statistics after successful insertion, daily/weekly/monthly bins, estimate settings, reset confirmation and persistence.
+- [ ] JSON malformed/unsupported/duplicate/conflicting imports preserve current data; export roundtrip; backup/restore/recovery copy.
+- [ ] Network disconnected; no account/analytics configuration; consent withdrawal; no outbound app traffic.
+- [ ] Corrupt database preserved on startup failure, no automatic empty-library overwrite.
+
+## Release checks
+
+- [ ] Startup time, idle CPU/memory and hook latency under 10,000+ shortcuts; large import responsiveness.
+- [ ] Signed MSIX install/update/uninstall and data retention, correct real publisher and branding.
+- [ ] Verified desktop/extension OAuth data sharing, real authentication and sync before full public release.

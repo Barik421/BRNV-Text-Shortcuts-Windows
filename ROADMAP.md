@@ -1,0 +1,52 @@
+# Roadmap
+
+## Current priority — local Windows experience
+
+Per the product owner's updated direction, finish the local application, interaction design and reliability first. Google sign-in, cloud synchronization and Microsoft Store publication are explicitly deferred to the final delivery stage. Do not start those integrations while local UX work remains.
+
+- [x] Align the desktop with the extension's red accent, rounded cards and soft light/dark surfaces.
+- [x] Use “шорткат” throughout the Ukrainian interface.
+- [x] Provide a visible theme control in the main header and icon actions on each shortcut.
+- [x] Remove account navigation until it has real functionality; keep pause in tray/settings rather than a large sidebar button.
+- [x] Replace default WPF inputs with consistently themed controls and grouped settings cards.
+
+## Phase 1 — implemented development baseline
+
+- [x] Portable core, WPF desktop and SQLite storage projects; localized light/dark/system UI.
+- [x] Shortcut CRUD, duplication, enable/favorite, search/sort/status filters, category filtering, recent shortcuts.
+- [x] Categories with parent-folder metadata; add/select UI.
+- [x] Global prefix matching, Unicode/clipboard insertion, exclusions, focus/mouse resets, pause hotkey and tray lifecycle.
+- [x] JSON import/export; transactional local saves; schema v1 initialization; online backup/restore.
+- [x] Device/day usage counters, estimated characters/minutes, local usage charts and reset.
+- [x] No-op analytics with consent and strict event/property allowlists; unavailable cloud providers; free entitlement abstraction.
+- [x] Core/storage automated tests, Windows CI, documentation and MSIX preparation files.
+
+## Phase 1 hardening — before a public preview
+
+- [ ] Execute the full native compatibility matrix on Windows 10 and 11. Automated core tests do not establish native compatibility.
+- [ ] Profile startup, memory, hook duration and large-library search/import. Move heavy repository operations off the dispatcher using serialized ownership.
+- [ ] Expand native regression harness for focus/caret changes, high-rate typing, clipboard managers, non-US layouts and partial SendInput failure.
+- [ ] Improve categories: rename, delete, reparent and recursive folder filtering.
+- [ ] Accessibility/screen-reader review, high-contrast mode, display scaling and extended Ukrainian editorial review.
+- [ ] Automatic scheduled backup policy and guided recovery UI for databases that cannot open.
+
+## Phase 2 — cloud functionality (not implemented)
+
+- [ ] Verify desktop/extension OAuth app compatibility and shared schema with authorized test accounts; do not modify the extension without separate permission.
+- [ ] Google system-browser OAuth with PKCE/state, least scopes, secure Windows token storage, account switching isolation and sign-out.
+- [ ] Replace unavailable sync provider with verified Drive app-data provider or user-selected shared-file alternative.
+- [ ] Revision ancestry, tombstones, optimistic concurrency, retry, conflict UI, and reset epochs for optional statistics sync.
+- [ ] PostHog EU provider after configuration, explicit consent, bounded daily aggregation and withdrawal cancellation tests.
+- [ ] Dynamic variable/template interfaces and accessibility-friendly placeholder prompts.
+
+## Phase 3 — full public release (not ready)
+
+- [ ] Functional Google sign-in and cross-device/extension synchronization.
+- [ ] Complete compatibility/performance matrix and release security/privacy review.
+- [ ] Final branding, executable icon, final privacy policy and release notes.
+- [ ] Obtain real Store identity; packaged StartupTask integration; signed MSIX install/update/uninstall tests and Store certification review.
+- [ ] No custom updater; use Store-managed updates. No Store submission has been performed.
+
+## Phase 4 — future
+
+macOS adapter, dynamic automation, shared libraries and team workspaces, optional Pro/Business entitlements and Microsoft Store purchases. All implemented features remain free in the initial release. Cross-platform purchase verification may require a centralized service; local flags cannot enforce paid licensing securely.
