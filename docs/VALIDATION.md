@@ -1,5 +1,12 @@
 # Validation record — 2026-12-01
 
+## Folder workflow and localization — 2026-12-02
+
+- Release build: zero warnings/errors; 34 tests passed. New coverage checks atomic folder creation/assignment, invalid selection rollback, content/usage preservation, unique trimmed names and preservation of old parent metadata.
+- All eleven locales have the same 129 nonempty keys. Locale resolution tests cover regional German, Portuguese, Ukrainian, Simplified Chinese and unsupported/Russian fallback to English. Locale tests compile the same portable localization source and embed the production JSON resources.
+- Observed folder-specific title and Folders navigation selection, the existing-shortcut picker, Cancel returning to that folder, and the current folder preselected when creating a shortcut from it. Observed the removal of the header theme button. Existing user shortcuts were not changed during these UI checks.
+- Native-speaker review, long-text layout checks across every locale and all display scales remain pending. Passing resource tests does not establish linguistic quality or Windows input compatibility.
+
 ## Statistics and interaction follow-up
 
 - Release solution build passed with zero warnings/errors; 24 tests passed, including four new date-series tests (multiple devices, gap filling, future exclusion, leap day, Monday weeks and year boundaries).

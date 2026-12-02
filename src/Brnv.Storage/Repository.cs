@@ -54,6 +54,30 @@ public sealed class Repository : IDisposable
         if (string.IsNullOrWhiteSpace(value.Name) || value.ParentId == value.Id || (value.ParentId.HasValue && !Categories().Any(x => x.Id == value.ParentId))) throw new ValidationException("InvalidCategory");
         Execute("INSERT OR REPLACE INTO categories VALUES($id,$body)", null, ("$id", value.Id.ToString()), ("$body", JsonSerializer.Serialize(value)));
     }
+    public Category CreateFolder(string name, IEnumerable<Guid> shortcutIds)
+    {
+        name = name.Trim();
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 120 || Categories().Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ValidationException("InvalidCategory");
+        var folder = new Category(Guid.NewGuid(), name);
+        AssignFolder(shortcutIds, folder.Id, folder);
+        return folder;
+    }
+    public void MoveToFolder(IEnumerable<Guid> shortcutIds, Guid? folderId) => AssignFolder(shortcutIds, folderId, null);
+    private void AssignFolder(IEnumerable<Guid> shortcutIds, Guid? folderId, Category? created)
+    {
+        if (created == null && folderId.HasValue && !Categories().Any(c => c.Id == folderId)) throw new ValidationException("InvalidCategory");
+        var ids = shortcutIds.ToHashSet();
+        var values = Shortcuts().Where(s => ids.Contains(s.Id)).ToArray();
+        if (values.Length != ids.Count) throw new ValidationException("InvalidArchive");
+        using var tx = connection.BeginTransaction();
+        if (created != null) Execute("INSERT INTO categories VALUES($id,$body)", tx, ("$id", created.Id.ToString()), ("$body", JsonSerializer.Serialize(created)));
+        foreach (var value in values)
+        {
+            if (value.CategoryId == folderId) continue;
+            value.CategoryId = folderId; value.Modified = DateTimeOffset.UtcNow; value.Revision++; Put(value, tx);
+        }
+        tx.Commit();
+    }
     public void RecordUsage(Guid id, string device, DateTimeOffset now)
     {
         using var select = connection.CreateCommand(); select.CommandText = "SELECT body FROM shortcuts WHERE id=$id AND deleted=0"; select.Parameters.AddWithValue("$id", id.ToString());

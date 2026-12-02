@@ -5,11 +5,11 @@ A free, offline-first Windows text expansion application. Create `;hello`, give 
 ## Current implementation
 
 - C# / .NET 10 LTS, WPF, MVVM library state, SQLite local persistence.
-- Create, edit, duplicate, delete, enable, favorite, categorize and search shortcuts; name, use-count and modification sorting; status and category filters; recently used view.
-- Nested category/folder metadata and a category navigation page.
+- Create, edit, duplicate, delete, enable, favorite, categorize and search shortcuts; name, use-count and modification sorting; status and folder filters; single-click in-window editing.
+- Dedicated folder navigation; create a folder and select existing shortcuts, bulk-add to a folder, or move a shortcut directly from its card.
 - Immediate or delimiter-based global expansion, Unicode SendInput and optional clipboard insertion, pause hotkey, process exclusions, focus/mouse resets and password checks.
 - Tray menu, close/minimize to tray, single instance, optional unpackaged Windows startup.
-- Light, dark and system themes; English/Ukrainian with system-language fallback.
+- Light, dark and system themes in Settings (System by default). English, Ukrainian, German, Polish, Spanish, French, Portuguese, Italian, Japanese, Korean and Simplified Chinese, with system-language selection and English fallback.
 - Local daily/device counters, time estimates, daily/weekly/monthly charts and statistics reset.
 - Versioned JSON import/export, SQLite backups and validated restore with a recovery backup.
 - Consent-gated analytics abstraction with no network transport; unavailable authentication/sync providers and unrestricted free feature access.
@@ -63,7 +63,7 @@ There is no network transport in this release. The matcher retains only a prefix
 - Triggers are case-sensitive, 2–64 UTF-16 code units, without whitespace/control characters. Normal matching starts after whitespace or an input-context reset. Immediate-mode prefix overlaps are rejected; delimiter mode supports them. Mid-word expansion is intentionally restricted. Emoji in replacements is supported; complex grapheme triggers can erase differently in individual applications.
 - Tab/Enter delimiters may move focus or submit a form before replacement; use space for those targets. Rapid typing during the safety check cancels expansion instead of risking deletion of newer text.
 - The clipboard path can affect clipboard history or clipboard managers. Restoration is best effort, particularly for delayed/rich formats or slow target applications. Unicode insertion is the default.
-- Local database and import operations currently run on the UI thread. Very large libraries/imports may cause pauses; profile before public release. Categories can be added and nested, but category rename/delete/reparent UI is future work.
+- Local database and import operations currently run on the UI thread. Very large libraries/imports may cause pauses; profile before public release. Folder rename/delete UI is future work. The interface uses flat folders; legacy parent metadata remains preserved for compatibility. New translations need native-speaker review before public release.
 - Settings changes apply on Save, except withdrawing analytics consent, which takes effect immediately. The pause hotkey supports Ctrl+Alt+F1–F12.
 - Corrupt databases are preserved instead of silently overwritten. Preserve the data directory and recover from a known-good backup. No automatic repair of damaged SQLite pages is claimed.
 

@@ -6,7 +6,7 @@ Per the product owner's updated direction, finish the local application, interac
 
 - [x] Align the desktop with the extension's red accent, rounded cards and soft light/dark surfaces.
 - [x] Use “шорткат” throughout the Ukrainian interface.
-- [x] Provide a visible theme control in the main header and icon actions on each shortcut.
+- [x] Keep theme selection in Settings and icon actions on each shortcut.
 - [x] Remove account navigation until it has real functionality; keep pause in tray/settings rather than a large sidebar button.
 - [x] Replace default WPF inputs with consistently themed controls and grouped settings cards.
 - [x] Add metric cards and animated usage charts for 7 days, 30 days, 8 weeks and 12 months; retain real zero-data states.
@@ -16,8 +16,8 @@ Per the product owner's updated direction, finish the local application, interac
 ## Phase 1 — implemented development baseline
 
 - [x] Portable core, WPF desktop and SQLite storage projects; localized light/dark/system UI.
-- [x] Shortcut CRUD, duplication, enable/favorite, search/sort/status filters, category filtering, recent shortcuts.
-- [x] Categories with parent-folder metadata; add/select UI.
+- [x] Shortcut CRUD, duplication, enable/favorite, search/sort/status filters, persistent folder filtering, in-window editing.
+- [x] Flat folder creation, bulk assignment and per-card move actions; legacy parent metadata preserved.
 - [x] Global prefix matching, Unicode/clipboard insertion, exclusions, focus/mouse resets, pause hotkey and tray lifecycle.
 - [x] JSON import/export; transactional local saves; schema v1 initialization; online backup/restore.
 - [x] Device/day usage counters, estimated characters/minutes, local usage charts and reset.
@@ -29,8 +29,8 @@ Per the product owner's updated direction, finish the local application, interac
 - [ ] Execute the full native compatibility matrix on Windows 10 and 11. Automated core tests do not establish native compatibility.
 - [ ] Profile startup, memory, hook duration and large-library search/import. Move heavy repository operations off the dispatcher using serialized ownership.
 - [ ] Expand native regression harness for focus/caret changes, high-rate typing, clipboard managers, non-US layouts and partial SendInput failure.
-- [ ] Improve categories: rename, delete, reparent and recursive folder filtering.
-- [ ] Accessibility/screen-reader review, high-contrast mode, display scaling and extended Ukrainian editorial review.
+- [ ] Add folder rename/delete with clear handling of contained shortcuts.
+- [ ] Accessibility/screen-reader review, high-contrast mode, display scaling and native-speaker review of all eleven locales.
 - [ ] Automatic scheduled backup policy and guided recovery UI for databases that cannot open.
 
 ## Phase 2 — cloud functionality (not implemented)

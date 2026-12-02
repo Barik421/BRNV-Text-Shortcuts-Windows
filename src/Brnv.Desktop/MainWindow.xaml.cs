@@ -24,43 +24,32 @@ public partial class MainWindow : Window
         Closing += (_, e) => { if (!app.Exiting && vm.Preferences.CloseToTray) { e.Cancel = true; Hide(); } else app.ExitApplication(); };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && vm.Preferences.MinimizeToTray) Hide(); };
     }
-    public void ShowPage(string section)
+    public void ShowPage(string section, Guid? folderId = null)
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) { SelectNavigation(vm.Section); return; }
         editorIsDirty = null; EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
-        vm.Section = section; vm.CategoryFilter = null; vm.Refresh(); Heading.Text = L[section];
-        var library = section is "All" or "Favorites" or "Recent";
+        vm.Section = section; vm.CategoryFilter = section == "Folder" ? folderId : null; vm.Refresh(); Heading.Text = L[section];
+        var library = section is "All" or "Favorites" or "Recent" or "Folder";
         Library.Visibility = library ? Visibility.Visible : Visibility.Collapsed; Other.Visibility = library ? Visibility.Collapsed : Visibility.Visible;
         Page.Children.Clear();
         if (section == "Settings") BuildSettings();
         if (section == "Statistics") BuildStatistics();
         if (section == "Account") Label(Page, "CloudUnavailable");
         if (section == "Categories") BuildCategories();
+        FolderActions.Visibility = section == "Folder" ? Visibility.Visible : Visibility.Collapsed;
         SelectNavigation(section);
         Other.ScrollToTop(); UpdateLabels(); Motion.Reveal(library ? Library : Other);
     }
     private void SelectNavigation(string section)
-    { foreach (var navigation in NavigationItems.Children.OfType<RadioButton>()) navigation.IsChecked = (string)navigation.Tag == section; }
+    { foreach (var navigation in NavigationItems.Children.OfType<RadioButton>()) navigation.IsChecked = (string)navigation.Tag == (section == "Folder" ? "Categories" : section); }
     private void Navigate(object sender, RoutedEventArgs e) => ShowPage((string)((RadioButton)sender).Tag);
     private void UpdateLabels()
     {
-        Heading.Text = L[vm.Section == "Editor" ? editorTitle : vm.Section];
+        Heading.Text = vm.Section == "Folder" ? repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter)?.Name ?? L["Categories"] : L[vm.Section == "Editor" ? editorTitle : vm.Section];
         Subtitle.Text = L[vm.Section switch { "Editor" => "EditorSubtitle", "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
-        ThemeGlyph.Kind = app.IsDarkTheme ? "Sun" : "Moon";
+
     }
     private void Toggle(object sender, RoutedEventArgs e) => app.Toggle();
-    private void ChangeTheme(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu();
-        foreach (var (key, glyph) in new[] { ("Light", "Sun"), ("Dark", "Moon"), ("System", "Monitor") })
-        {
-            var item = new MenuItem { Header = L[key], IsCheckable = true, IsChecked = vm.Preferences.Theme == key };
-            item.Icon = Brnv.Desktop.Icon.Create(glyph);
-            item.Click += (_, _) => Run(() => { app.SetTheme(key); UpdateLabels(); if (vm.Section == "Settings" && settingsDraft != null) { settingsDraft.Theme = key; Page.Children.Clear(); BuildSettings(settingsDraft); } });
-            menu.Items.Add(item);
-        }
-        menu.PlacementTarget = ThemeButton; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; menu.HorizontalOffset = -110; menu.IsOpen = true;
-    }
     private void BuildSettingsPage() { Page.Children.Clear(); BuildSettings(); }
     private Shortcut? RowModel(object sender) => (sender as FrameworkElement)?.Tag as Shortcut;
     private void RowEdit(object sender, RoutedEventArgs e) { if (RowModel(sender) is { } s) Edit(s with { }); e.Handled = true; }
@@ -76,7 +65,7 @@ public partial class MainWindow : Window
         if (RowModel(sender) is { } s && Confirm("ConfirmDelete")) Run(() => { repository.Delete(s); vm.Reload(); });
         e.Handled = true;
     }
-    public void CreateShortcut() => Edit(new Shortcut());
+    public void CreateShortcut() => Edit(new Shortcut { CategoryId = vm.Section == "Folder" ? vm.CategoryFilter : null });
     private void NewShortcut(object sender, RoutedEventArgs e) => CreateShortcut();
     private void OpenExtension(object sender, RoutedEventArgs e) => Run(App.OpenExtension);
     private void OpenQuickMenu(object sender, RoutedEventArgs e) => app.ShowQuickMenu((FrameworkElement)sender);
@@ -128,7 +117,7 @@ public partial class MainWindow : Window
         Label(content, "Category"); var category = new ComboBox { ItemsSource = vm.Categories.ToArray(), DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = value.CategoryId ?? Guid.Empty }; content.Children.Add(category);
         Guid? SelectedFolder() => category.SelectedValue is Guid id && id != Guid.Empty ? id : null;
         editorIsDirty = () => value != original || SelectedFolder() != original.CategoryId;
-        void ReturnToLibrary() { editorIsDirty = null; ShowPage(returnSection); vm.CategoryFilter = returnFolder; }
+        void ReturnToLibrary() { editorIsDirty = null; ShowPage(returnSection, returnFolder); }
         var options = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }; content.Children.Add(options);
         Check(options, "Enabled", value, nameof(value.Enabled)).Margin = new Thickness(0, 8, 24, 8); Check(options, "Favorite", value, nameof(value.Favorite));
         foreach (var child in content.Children.OfType<FrameworkElement>())
@@ -139,18 +128,6 @@ public partial class MainWindow : Window
         Button(row, "Save", () => { try { value.CategoryId = SelectedFolder(); vm.Save(value); ReturnToLibrary(); } catch (Exception ex) { error.Text = ErrorText(ex); } });
         Button(row, "Cancel", ReturnToLibrary);
         name.Loaded += (_, _) => name.Focus(); Motion.Reveal(EditorHost);
-    }
-    private void BuildCategories()
-    {
-        Label(Page, "FolderNote");
-        var name = new TextBox(); Page.Children.Add(name); Label(Page, "Parent");
-        var parent = new ComboBox { ItemsSource = vm.Categories, DisplayMemberPath = "Name", SelectedIndex = 0 }; Page.Children.Add(parent);
-        Button(Page, "NewCategory", () => Run(() => { repository.SaveCategory(new(Guid.NewGuid(), name.Text.Trim(), parent.SelectedItem is Category c && c.Id != Guid.Empty ? c.Id : null)); vm.Reload(); ShowPage("Categories"); }));
-        foreach (var category in repository.Categories())
-        {
-            var button = new Button { Content = (category.ParentId.HasValue ? "↳ " : "") + category.Name, HorizontalContentAlignment = HorizontalAlignment.Left };
-            button.Click += (_, _) => { ShowPage("All"); vm.CategoryFilter = category.Id; Heading.Text = category.Name; }; Page.Children.Add(button);
-        }
     }
     private StackPanel SettingsCard(string title, string glyph)
     {
@@ -167,7 +144,7 @@ public partial class MainWindow : Window
         var s = draft ?? System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(vm.Preferences))!; settingsDraft = s;
         var appearance = SettingsCard("Appearance", "Appearance");
         Choice(appearance, "Theme", s, nameof(s.Theme), ["System", "Light", "Dark"]);
-        Choice(appearance, "Language", s, nameof(s.Language), ["System", "en", "uk"]);
+        Choice(appearance, "Language", s, nameof(s.Language), ["System", .. Localization.Languages.Keys]);
         var behavior = SettingsCard("Behavior", "Monitor");
         Check(behavior, "Startup", s, nameof(s.Startup)); Check(behavior, "CloseTray", s, nameof(s.CloseToTray)); Check(behavior, "MinimizeTray", s, nameof(s.MinimizeToTray));
         var expansion = SettingsCard("Expansion", "Text");
@@ -202,7 +179,7 @@ public partial class MainWindow : Window
     }
     private void Choice(Panel panel, string key, object source, string property, string[] options)
     {
-        Label(panel, key); var combo = new ComboBox { ItemsSource = options.Select(x => new { Value = x, Label = x is "en" ? "English" : x is "uk" ? "Українська" : L[x] }), DisplayMemberPath = "Label", SelectedValuePath = "Value" }; combo.SetBinding(ComboBox.SelectedValueProperty, new Binding(property) { Source = source, Mode = BindingMode.TwoWay }); panel.Children.Add(combo);
+        Label(panel, key); var combo = new ComboBox { ItemsSource = options.Select(x => new { Value = x, Label = Localization.Languages.GetValueOrDefault(x, L[x]) }), DisplayMemberPath = "Label", SelectedValuePath = "Value" }; combo.SetBinding(ComboBox.SelectedValueProperty, new Binding(property) { Source = source, Mode = BindingMode.TwoWay }); panel.Children.Add(combo);
     }
     private void Button(Panel panel, string key, Action action) { var button = new Button { Content = L[key], HorizontalAlignment = HorizontalAlignment.Left }; if (key is "Save" or "SaveSettings") button.Style = (Style)FindResource("Primary"); button.Click += (_, _) => action(); panel.Children.Add(button); }
 }

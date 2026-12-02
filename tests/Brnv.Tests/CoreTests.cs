@@ -50,6 +50,38 @@ public sealed class CoreTests
 
 public sealed class StorageTests : IDisposable
 {
+    [Fact] public void FolderCreationAndMovePreserveShortcutContentAndUsage()
+    {
+        using var db = Open(); var s = Sample(); db.Save(s); db.RecordUsage(s.Id, "device", DateTimeOffset.Now);
+        var before = Assert.Single(db.Shortcuts());
+        var folder = db.CreateFolder(" Work ", [s.Id, s.Id]);
+        Assert.Equal("Work", folder.Name); Assert.Null(folder.ParentId);
+        var after = Assert.Single(db.Shortcuts()); Assert.Equal(folder.Id, after.CategoryId);
+        Assert.Equal(before.Text, after.Text); Assert.Equal(before.Trigger, after.Trigger);
+        Assert.Equal(before.UsageCount, after.UsageCount); Assert.Equal(before.LastUsed, after.LastUsed);
+        Assert.Equal(before.Revision + 1, after.Revision);
+        db.MoveToFolder([s.Id], null); Assert.Null(Assert.Single(db.Shortcuts()).CategoryId);
+        Assert.Single(db.Usage());
+    }
+    [Fact] public void InvalidFolderSelectionDoesNotCreateFolderOrPartiallyMove()
+    {
+        using var db = Open(); var s = Sample(); db.Save(s);
+        Assert.Throws<ValidationException>(() => db.CreateFolder("Work", [s.Id, Guid.NewGuid()]));
+        Assert.Empty(db.Categories()); Assert.Null(Assert.Single(db.Shortcuts()).CategoryId);
+        var folder = db.CreateFolder("Work", []);
+        Assert.Throws<ValidationException>(() => db.MoveToFolder([s.Id, Guid.NewGuid()], folder.Id));
+        Assert.Null(Assert.Single(db.Shortcuts()).CategoryId);
+        Assert.Throws<ValidationException>(() => db.MoveToFolder([s.Id], Guid.NewGuid()));
+    }
+    [Fact] public void FolderNamesAreValidatedAndOldHierarchyIsPreserved()
+    {
+        using var db = Open(); var parent = db.CreateFolder("Work", []);
+        var legacy = new Category(Guid.NewGuid(), "Legacy", parent.Id); db.SaveCategory(legacy);
+        Assert.Throws<ValidationException>(() => db.CreateFolder(" work ", []));
+        Assert.Throws<ValidationException>(() => db.CreateFolder(" ", []));
+        Assert.Throws<ValidationException>(() => db.CreateFolder(new string('x', 121), []));
+        Assert.Equal(legacy, db.Categories().Single(c => c.Id == legacy.Id));
+    }
     private readonly string directory = Path.Combine(Path.GetTempPath(), "brnv-tests-" + Guid.NewGuid());
     private Repository Open(string name = "library.db") => new(Path.Combine(directory, name));
     private static Shortcut Sample(string trigger = ";hello") => new() { Name = "Hello", Trigger = trigger, Text = "Вітаю! 👋\nHello" };

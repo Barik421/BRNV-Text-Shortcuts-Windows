@@ -68,9 +68,6 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="44" Height="44" Click="OpenQuickMenu" ToolTip="{Binding L[QuickMenu]}" AutomationProperties.Name="{Binding L[QuickMenu]}">
           <local:Icon Style="{StaticResource Icon}" Kind="More" />
         </Button>
-        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="44" Height="44" x:Name="ThemeButton" Click="ChangeTheme" ToolTip="{Binding L[ChangeTheme]}" AutomationProperties.Name="{Binding L[ChangeTheme]}">
-          <local:Icon x:Name="ThemeGlyph" Style="{StaticResource Icon}" Kind="Moon" Width="20" Height="20" />
-        </Button>
         <StackPanel>
           <TextBlock x:Name="Heading" FontSize="30" FontWeight="SemiBold" />
           <TextBlock x:Name="Subtitle" Text="{Binding L[LibrarySubtitle]}" Foreground="{DynamicResource SecondaryBrush}" Margin="0,7,0,0" />
@@ -114,7 +111,7 @@
             </Grid>
           </Border>
         </DockPanel>
-        <WrapPanel Grid.Row="1" Margin="0,16,0,12">
+        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><StackPanel x:Name="FolderActions" Orientation="Horizontal" Visibility="Collapsed"><Button Content="{Binding L[BackFolders]}" Click="BackFolders"/><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></StackPanel>
           <ComboBox SelectedIndex="{Binding Sort}" AutomationProperties.Name="{Binding L[Sort]}">
             <ComboBoxItem Content="{Binding L[NameSort]}" />
             <ComboBoxItem Content="{Binding L[UsageSort]}" />
@@ -144,7 +141,8 @@
                       <Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowEnabled" ToolTip="{Binding DataContext.L[Enabled],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[Enabled],RelativeSource={RelativeSource AncestorType=Window}}">
                         <local:Icon Style="{StaticResource Icon}" Kind="Power" />
                       </Button>
-                      <Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowEdit" ToolTip="{Binding DataContext.L[Edit],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[Edit],RelativeSource={RelativeSource AncestorType=Window}}">
+                      <Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowMove" ToolTip="{Binding DataContext.L[MoveFolder],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[MoveFolder],RelativeSource={RelativeSource AncestorType=Window}}"><local:Icon Style="{StaticResource Icon}" Kind="Folder"/></Button>
+<Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowEdit" ToolTip="{Binding DataContext.L[Edit],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[Edit],RelativeSource={RelativeSource AncestorType=Window}}">
                         <local:Icon Style="{StaticResource Icon}" Kind="Edit" />
                       </Button>
                       <Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowDuplicate" ToolTip="{Binding DataContext.L[Duplicate],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[Duplicate],RelativeSource={RelativeSource AncestorType=Window}}">
