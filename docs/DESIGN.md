@@ -8,6 +8,8 @@ The library uses rounded shortcut cards, a visible search hint, inline icon acti
 
 The Ukrainian term is “шорткат”. Account navigation is hidden until a real account feature is prioritized. Pause remains available in the tray, via hotkey and through the expansion setting.
 
+The Recently Used navigation entry is hidden following the owner's UX feedback. Clicking a shortcut card (or pressing Enter on a focused card) opens the editor as a page inside the main window. Inline action buttons remain independent. New, Edit and Duplicate share this page, with a fixed Save/Cancel footer and scrollable form. Cancel discards the copied draft; navigating elsewhere prompts when it has changed. Returning preserves the originating section, search and folder filter. Theme changes do not replace the draft.
+
 Folders is the user-facing name for the existing Category model; no data migration is needed. The compact editor keeps Save and Cancel outside its scrolling form, uses 40px single-line fields and a 120px multiline area. Buttons have 2px outlines. Short page, hover and chart transitions respect Windows client-area animation and high-contrast preferences.
 
 Statistics uses six summary cards, daily bars for 7/30 days, Monday-based weekly bars for eight weeks, and calendar-month bars for twelve months. Empty periods remain zero; no sample activity is inserted into the user's database. Pure Core aggregation fills gaps, sums device counters and excludes future dates. Counts report engine insertion events; savings remain estimates.

@@ -15,6 +15,8 @@ public partial class MainWindow : Window
     private readonly App app;
     private Localization L => Localization.Current;
     private Settings? settingsDraft;
+    private Func<bool>? editorIsDirty;
+    private string editorTitle = "New";
     public MainWindow(MainViewModel vm, Repository repository, App app)
     {
         InitializeComponent(); this.vm = vm; this.repository = repository; this.app = app; DataContext = vm;
@@ -24,6 +26,8 @@ public partial class MainWindow : Window
     }
     public void ShowPage(string section)
     {
+        if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) { SelectNavigation(vm.Section); return; }
+        editorIsDirty = null; EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
         vm.Section = section; vm.CategoryFilter = null; vm.Refresh(); Heading.Text = L[section];
         var library = section is "All" or "Favorites" or "Recent";
         Library.Visibility = library ? Visibility.Visible : Visibility.Collapsed; Other.Visibility = library ? Visibility.Collapsed : Visibility.Visible;
@@ -32,14 +36,16 @@ public partial class MainWindow : Window
         if (section == "Statistics") BuildStatistics();
         if (section == "Account") Label(Page, "CloudUnavailable");
         if (section == "Categories") BuildCategories();
-        foreach (var navigation in NavigationItems.Children.OfType<RadioButton>()) navigation.IsChecked = (string)navigation.Tag == section;
+        SelectNavigation(section);
         Other.ScrollToTop(); UpdateLabels(); Motion.Reveal(library ? Library : Other);
     }
+    private void SelectNavigation(string section)
+    { foreach (var navigation in NavigationItems.Children.OfType<RadioButton>()) navigation.IsChecked = (string)navigation.Tag == section; }
     private void Navigate(object sender, RoutedEventArgs e) => ShowPage((string)((RadioButton)sender).Tag);
     private void UpdateLabels()
     {
-        Heading.Text = L[vm.Section];
-        Subtitle.Text = L[vm.Section switch { "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
+        Heading.Text = L[vm.Section == "Editor" ? editorTitle : vm.Section];
+        Subtitle.Text = L[vm.Section switch { "Editor" => "EditorSubtitle", "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
         ThemeGlyph.Kind = app.IsDarkTheme ? "Sun" : "Moon";
     }
     private void Toggle(object sender, RoutedEventArgs e) => app.Toggle();
@@ -75,6 +81,22 @@ public partial class MainWindow : Window
     private void OpenExtension(object sender, RoutedEventArgs e) => Run(App.OpenExtension);
     private void OpenQuickMenu(object sender, RoutedEventArgs e) => app.ShowQuickMenu((FrameworkElement)sender);
     private void EditShortcut(object sender, RoutedEventArgs e) { if (vm.Selected != null) Edit(vm.Selected with { }); }
+    private void CardClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var source = e.OriginalSource as DependencyObject;
+        while (source != null && source != sender)
+        {
+            if (source is System.Windows.Controls.Primitives.ButtonBase) return;
+            if (source is ListBoxItem { DataContext: MainViewModel.ShortcutRow row })
+            { e.Handled = true; Edit(row.Model with { }); return; }
+            source = source is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+        }
+    }
+    private void CardKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter && e.OriginalSource is ListBoxItem { DataContext: MainViewModel.ShortcutRow row })
+        { e.Handled = true; Edit(row.Model with { }); }
+    }
     private void DuplicateShortcut(object sender, RoutedEventArgs e)
     {
         if (vm.Selected is not { } s) return;
@@ -83,17 +105,30 @@ public partial class MainWindow : Window
     private void DeleteShortcut(object sender, RoutedEventArgs e) { if (vm.Selected != null && Confirm("ConfirmDelete")) Run(vm.Delete); }
     private void Edit(Shortcut value)
     {
+        if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) return;
+        var returnSection = vm.Section is "Editor" ? "All" : vm.Section;
+        var returnFolder = vm.CategoryFilter;
+        var original = value with { };
+        editorTitle = string.IsNullOrEmpty(value.Trigger) ? "New" : "Edit";
+        vm.Section = "Editor"; SelectNavigation("Editor"); UpdateLabels();
+        Library.Visibility = Visibility.Collapsed; Other.Visibility = Visibility.Collapsed;
+        EditorHost.Visibility = Visibility.Visible;
         var content = new StackPanel { Margin = new Thickness(24, 8, 24, 12) };
         var layout = new DockPanel();
-        var dialog = new Window { Owner = this, Title = L[string.IsNullOrEmpty(value.Trigger) ? "New" : "Edit"], Width = 540, Height = Math.Min(600, SystemParameters.WorkArea.Height - 40), MinWidth = 440, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = layout };
-        dialog.SourceInitialized += (_, _) => app.StyleWindow(dialog);
+        var card = new Border { Child = layout, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush"); card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+        // Stretch the form to available space, while keeping readable line lengths.
+        card.SetBinding(WidthProperty, new Binding(nameof(ActualWidth)) { Source = EditorHost }); EditorHost.Content = card;
         var footer = new StackPanel { Margin = new Thickness(24, 0, 24, 16) };
         DockPanel.SetDock(footer, Dock.Bottom); layout.Children.Add(footer);
         layout.Children.Add(new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         var name = Field(content, "Name", value, nameof(value.Name)); name.Height = 40;
         var trigger = Field(content, "Trigger", value, nameof(value.Trigger)); trigger.Height = 40;
         var text = Field(content, "Text", value, nameof(value.Text)); text.AcceptsReturn = true; text.Height = 120; text.VerticalContentAlignment = VerticalAlignment.Top; text.TextWrapping = TextWrapping.Wrap; text.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        Label(content, "Category"); var category = new ComboBox { ItemsSource = vm.Categories, DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = value.CategoryId ?? Guid.Empty }; content.Children.Add(category);
+        Label(content, "Category"); var category = new ComboBox { ItemsSource = vm.Categories.ToArray(), DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = value.CategoryId ?? Guid.Empty }; content.Children.Add(category);
+        Guid? SelectedFolder() => category.SelectedValue is Guid id && id != Guid.Empty ? id : null;
+        editorIsDirty = () => value != original || SelectedFolder() != original.CategoryId;
+        void ReturnToLibrary() { editorIsDirty = null; ShowPage(returnSection); vm.CategoryFilter = returnFolder; }
         var options = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }; content.Children.Add(options);
         Check(options, "Enabled", value, nameof(value.Enabled)).Margin = new Thickness(0, 8, 24, 8); Check(options, "Favorite", value, nameof(value.Favorite));
         foreach (var child in content.Children.OfType<FrameworkElement>())
@@ -101,9 +136,9 @@ public partial class MainWindow : Window
             else if (child is TextBox or ComboBox) child.Margin = new Thickness(0, 0, 0, 8);
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); footer.Children.Add(error);
         var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right }; footer.Children.Add(row);
-        Button(row, "Save", () => { try { value.CategoryId = category.SelectedValue is Guid id && id != Guid.Empty ? id : null; vm.Save(value); dialog.Close(); } catch (Exception ex) { error.Text = ErrorText(ex); } });
-        Button(row, "Cancel", dialog.Close); ((Button)row.Children[0]).IsDefault = true; ((Button)row.Children[1]).IsCancel = true;
-        dialog.Loaded += (_, _) => name.Focus(); dialog.ShowDialog();
+        Button(row, "Save", () => { try { value.CategoryId = SelectedFolder(); vm.Save(value); ReturnToLibrary(); } catch (Exception ex) { error.Text = ErrorText(ex); } });
+        Button(row, "Cancel", ReturnToLibrary);
+        name.Loaded += (_, _) => name.Focus(); Motion.Reveal(EditorHost);
     }
     private void BuildCategories()
     {

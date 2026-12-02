@@ -119,5 +119,7 @@
   "Activity": "Activity",
   "PeriodMonth": "30 days",
   "PeriodWeeks": "8 weeks",
-  "QuickMenu": "Quick actions"
+  "QuickMenu": "Quick actions",
+  "EditorSubtitle": "Set the trigger and replacement text for your shortcut.",
+  "DiscardDraft": "Leave this page without saving your changes?"
 }
