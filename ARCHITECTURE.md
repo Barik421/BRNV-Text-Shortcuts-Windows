@@ -39,3 +39,11 @@ Future sync should merge per-device monotonically increasing counters by maximum
 ## Versioning and release
 
 Assembly version is centralized in Directory.Build.props; package template version must move with release version. Locale files are embedded JSON resources with English fallback. UI colors and control styles live in Theme.xaml. MSIX has explicit unresolved identity placeholders and cannot represent a real publisher until supplied. No signing or Store submission occurs in CI.
+
+## Automatic local backups
+
+Settings.AutomaticBackups defaults false, including existing JSON settings. Desktop schedules a background check at startup, after settings save and hourly. Storage.AutomaticBackupService owns its own read-only, non-pooled SQLite source connection per job; it never shares the UI Repository connection across threads. Checks within a service instance are serialized. A completed copy at least 24 hours old makes another due; clock rollback does not cause repeated copies.
+
+Each job writes a uniquely named partial file, uses SQLite online backup, checks integrity, closes connections and renames within the same directory. Only then are automatic copies beyond the newest seven removed. Only strictly named auto-UTCtimestamp-GUID.brnvbackup files in the automatic backup directory are eligible; manual/recovery copies and incomplete files are excluded. Incomplete files left by a process crash are ignored. Errors return a generic failure status, never exception details or paths. No network is used.
+
+The desktop awaits any in-flight copy before restore, suspends scheduling after successful restore until restart, and waits for an active job on ordinary application exit. Disabling prevents future jobs; one already running completes. Restore uses the existing validation, identity preservation and pre-restore recovery backup. The list and last successful timestamp come from completed copy filenames. Startup recovery when the primary database cannot open is still future work.

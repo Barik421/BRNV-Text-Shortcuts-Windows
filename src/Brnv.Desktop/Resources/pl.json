@@ -129,5 +129,12 @@
   "SelectShortcuts": "Wybierz skróty",
   "MoveNote": "Wybrane skróty zostaną przeniesione z obecnego folderu.",
   "DisabledStatus": "Wyłączony",
-  "ConfirmDeleteFolder": "Usunąć ten folder? Jego skróty zostaną zachowane bez folderu."
+  "ConfirmDeleteFolder": "Usunąć ten folder? Jego skróty zostaną zachowane bez folderu.",
+  "AutomaticBackups": "Automatyczne kopie zapasowe",
+  "AutoBackupNote": "Raz na dobę podczas działania aplikacji; ostatnie 7 automatycznych kopii na tym urządzeniu. Zmiana działa po zapisaniu. Wyłączenie zachowuje kopie; trwająca kopia zostanie ukończona.",
+  "AutomaticCopies": "Automatyczne kopie",
+  "LastBackup": "Ostatnia udana kopia",
+  "NoAutomaticCopies": "Brak kopii",
+  "BackupRunning": "Tworzenie kopii…",
+  "AutoBackupFailed": "Nie udało się utworzyć lub usunąć starych kopii automatycznych. Sprawdź wolne miejsce i dostęp do folderu; ponowna próba nastąpi w ciągu godziny."
 }

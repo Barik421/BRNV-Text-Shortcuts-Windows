@@ -158,11 +158,12 @@ public partial class MainWindow : Window
         Label(privacy, "AnalyticsNote"); Label(privacy, "PrivacyNote");
 
         var data = SettingsCard("DataManagement", "Folder");
+        BuildBackupControls(data, s);
         var row = new WrapPanel(); data.Children.Add(row);
         Button(row, "Import", () => FileAction(false, "JSON|*.json", path => { if (new FileInfo(path).Length > 20_000_000) throw new ValidationException("InvalidArchive"); repository.Import(File.ReadAllText(path)); vm.Reload(); }));
         Button(row, "Export", () => FileAction(true, "JSON|*.json", path => File.WriteAllText(path, repository.Export())));
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
-        Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => { if (!Confirm("ConfirmRestore")) return; repository.Restore(path); app.PauseForRestore(); vm.Reload(); MessageBox.Show(this, L["Restart"], Title); }));
+        Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => RestoreBackup(path)));
         Label(Page, "About");
         Button(Page, "SaveSettings", () => Run(() => { app.SaveSettings(s); UpdateLabels(); ShowPage("Settings"); }));
     }

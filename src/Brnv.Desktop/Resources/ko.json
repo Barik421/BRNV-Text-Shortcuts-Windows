@@ -129,5 +129,12 @@
   "SelectShortcuts": "단축어 선택",
   "MoveNote": "선택한 단축어가 현재 폴더에서 이동됩니다.",
   "DisabledStatus": "비활성화됨",
-  "ConfirmDeleteFolder": "이 폴더를 삭제할까요? 단축어는 폴더 없이 유지됩니다."
+  "ConfirmDeleteFolder": "이 폴더를 삭제할까요? 단축어는 폴더 없이 유지됩니다.",
+  "AutomaticBackups": "자동 백업",
+  "AutoBackupNote": "앱 실행 중 하루에 한 번, 이 기기에 최근 자동 복사본 7개를 보관합니다. 설정 저장 후 적용됩니다. 끄더라도 기존 복사본은 유지되며 진행 중인 복사는 완료됩니다.",
+  "AutomaticCopies": "자동 복사본",
+  "LastBackup": "마지막 성공한 복사본",
+  "NoAutomaticCopies": "아직 복사본 없음",
+  "BackupRunning": "백업 생성 중…",
+  "AutoBackupFailed": "자동 복사본을 만들거나 정리하지 못했습니다. 여유 공간과 폴더 접근 권한을 확인하세요. 한 시간 내에 다시 시도합니다."
 }

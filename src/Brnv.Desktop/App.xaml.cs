@@ -55,7 +55,7 @@ public partial class App : System.Windows.Application
             Analytics.SetConsent(settings.AnalyticsConsent); UpdateTray();
             if (!pauseRegistered) Notify("HotkeyFailed");
             SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
-            window.ShowPage("All"); if (!e.Args.Contains("--startup")) window.Show();
+            window.ShowPage("All"); if (!e.Args.Contains("--startup")) window.Show(); StartBackups();
         }
         catch { MessageBox.Show(Localization.Current["StorageFailed"], "BRNV Text Shortcuts", MessageBoxButton.OK, MessageBoxImage.Error); ExitApplication(); }
     }
@@ -89,7 +89,7 @@ public partial class App : System.Windows.Application
         }
         catch { throw new ValidationException("StartupFailed"); }
         repository!.SaveSettings(settings); Analytics.SetConsent(settings.AnalyticsConsent);
-        Localization.Current.SetLanguage(settings.Language); ApplyTheme(); ReloadEngine(); UpdateTray(); vm!.Refresh();
+        Localization.Current.SetLanguage(settings.Language); ApplyTheme(); ReloadEngine(); UpdateTray(); vm!.Refresh(); _ = CheckBackupsAsync();
         }
         catch { settings.CopyFrom(previous); RegisterPause(); throw; }
     }
@@ -169,7 +169,7 @@ public partial class App : System.Windows.Application
         if (source != null) { var value = dark ? 1 : 0; DwmSetWindowAttribute(source.Handle, 20, ref value, sizeof(int)); }
         if (tray != null) UpdateTray();
     }
-    public void ExitApplication() { if (Exiting) return; Exiting = true; Shutdown(); }
+    public async void ExitApplication() { if (Exiting) return; Exiting = true; backupTimer?.Stop(); engine?.Dispose(); if (backupJob != null) await backupJob; Shutdown(); }
     protected override void OnExit(ExitEventArgs e)
     {
         Exiting = true; SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;

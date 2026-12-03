@@ -129,5 +129,12 @@
   "FolderName": "Folder name",
   "AddExisting": "Add existing shortcuts",
   "DisabledStatus": "Disabled",
-  "ConfirmDeleteFolder": "Delete this folder? Its shortcuts will be kept without a folder."
+  "ConfirmDeleteFolder": "Delete this folder? Its shortcuts will be kept without a folder.",
+  "AutomaticBackups": "Automatic backups",
+  "AutoBackupNote": "Once a day while the app runs; keeps the latest 7 automatic copies on this device. Applies after saving. Turning off keeps existing copies; an active copy finishes.",
+  "AutomaticCopies": "Automatic copies",
+  "LastBackup": "Last successful copy",
+  "NoAutomaticCopies": "No copies yet",
+  "BackupRunning": "Creating a backup…",
+  "AutoBackupFailed": "Could not create or clean up automatic backups. Check free disk space and folder access; retry runs within an hour."
 }

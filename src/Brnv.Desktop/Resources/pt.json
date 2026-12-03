@@ -129,5 +129,12 @@
   "SelectShortcuts": "Selecionar atalhos",
   "MoveNote": "Os atalhos selecionados serão movidos da pasta atual.",
   "DisabledStatus": "Desativado",
-  "ConfirmDeleteFolder": "Excluir esta pasta? Seus atalhos serão mantidos sem pasta."
+  "ConfirmDeleteFolder": "Excluir esta pasta? Seus atalhos serão mantidos sem pasta.",
+  "AutomaticBackups": "Backups automáticos",
+  "AutoBackupNote": "Uma vez por dia enquanto o aplicativo estiver aberto; mantém as últimas 7 cópias automáticas neste dispositivo. Aplicado após salvar. Desativar mantém as cópias; a cópia em andamento será concluída.",
+  "AutomaticCopies": "Cópias automáticas",
+  "LastBackup": "Última cópia bem-sucedida",
+  "NoAutomaticCopies": "Ainda não há cópias",
+  "BackupRunning": "Criando backup…",
+  "AutoBackupFailed": "Não foi possível criar ou limpar as cópias automáticas. Verifique o espaço livre e o acesso à pasta; nova tentativa em até uma hora."
 }

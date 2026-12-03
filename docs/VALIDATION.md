@@ -64,3 +64,10 @@ The GitHub workflow is configured but has not been run on GitHub in this session
 - Tray renderer now centers text and images against the same row bounds.
 - Visual verification of this revision remains pending: the running tray instance locked the default publish directory. A separate self-contained build is available under artifacts/ui-update.
 
+
+## Automatic backups — 2026-12-03
+
+- Release build passed with zero warnings/errors; all 55 tests passed. Nine new tests cover opt-in/default-off preferences, daily scheduling with a supplied clock, seven-copy retention, manual/recovery/unrecognized-file preservation, concurrent checks, failure preservation and retry, missing source, blocked destination, clock rollback and restored content/identity.
+- Self-contained Windows publish passed to artifacts/auto-backups. Observed the Ukrainian dark-theme Settings block: toggle, policy, disabled/no-copy status, disabled empty restore picker and Save Settings at the bottom. No real user backup/restore or privacy/settings change was performed during this UI review.
+- The 24-hour schedule was tested through supplied timestamps, not a 24-hour Windows soak. Actual disk-full and forced power-loss scenarios were not executed; tests use blocked destinations and unsupported source schemas. Background copy completion, pruning and failure behavior were exercised on temporary synthetic SQLite databases.
+- Native long-running tray operation and every DPI/theme/locale remain subject to the Windows manual checklist.

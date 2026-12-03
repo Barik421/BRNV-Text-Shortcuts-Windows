@@ -129,5 +129,12 @@
   "SelectShortcuts": "选择快捷短语",
   "MoveNote": "所选快捷短语将从当前文件夹移入。",
   "DisabledStatus": "已停用",
-  "ConfirmDeleteFolder": "删除此文件夹？其中的快捷文本将保留，不归属任何文件夹。"
+  "ConfirmDeleteFolder": "删除此文件夹？其中的快捷文本将保留，不归属任何文件夹。",
+  "AutomaticBackups": "自动备份",
+  "AutoBackupNote": "应用运行时每天备份一次，在此设备保留最近7份自动备份。保存设置后生效。关闭后保留已有备份，正在进行的备份会完成。",
+  "AutomaticCopies": "自动备份列表",
+  "LastBackup": "上次成功备份",
+  "NoAutomaticCopies": "暂无备份",
+  "BackupRunning": "正在创建备份…",
+  "AutoBackupFailed": "无法创建或清理自动备份。请检查可用空间和文件夹访问权限，将在一小时内重试。"
 }

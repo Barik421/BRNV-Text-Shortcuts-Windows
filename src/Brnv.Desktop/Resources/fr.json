@@ -129,5 +129,12 @@
   "SelectShortcuts": "Sélectionner des raccourcis",
   "MoveNote": "Les raccourcis sélectionnés seront déplacés de leur dossier actuel.",
   "DisabledStatus": "Désactivé",
-  "ConfirmDeleteFolder": "Supprimer ce dossier ? Ses raccourcis seront conservés sans dossier."
+  "ConfirmDeleteFolder": "Supprimer ce dossier ? Ses raccourcis seront conservés sans dossier.",
+  "AutomaticBackups": "Sauvegardes automatiques",
+  "AutoBackupNote": "Une fois par jour lorsque l’application fonctionne ; les 7 dernières copies automatiques restent sur cet appareil. Prend effet après enregistrement. La désactivation conserve les copies ; celle en cours sera terminée.",
+  "AutomaticCopies": "Copies automatiques",
+  "LastBackup": "Dernière copie réussie",
+  "NoAutomaticCopies": "Aucune copie",
+  "BackupRunning": "Création d’une sauvegarde…",
+  "AutoBackupFailed": "Impossible de créer ou de nettoyer les copies automatiques. Vérifiez l’espace libre et l’accès au dossier ; nouvel essai dans l’heure."
 }

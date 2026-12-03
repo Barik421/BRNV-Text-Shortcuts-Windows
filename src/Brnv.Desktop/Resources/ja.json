@@ -129,5 +129,12 @@
   "SelectShortcuts": "ショートカットを選択",
   "MoveNote": "選択したショートカットは現在のフォルダーから移動されます。",
   "DisabledStatus": "無効",
-  "ConfirmDeleteFolder": "このフォルダーを削除しますか？ショートカットはフォルダーなしで保持されます。"
+  "ConfirmDeleteFolder": "このフォルダーを削除しますか？ショートカットはフォルダーなしで保持されます。",
+  "AutomaticBackups": "自動バックアップ",
+  "AutoBackupNote": "アプリの実行中に1日1回、この端末に最新7件の自動コピーを保存します。設定の保存後に適用されます。無効にしても既存のコピーは残り、実行中のコピーは完了します。",
+  "AutomaticCopies": "自動コピー",
+  "LastBackup": "前回の成功したコピー",
+  "NoAutomaticCopies": "コピーはまだありません",
+  "BackupRunning": "バックアップを作成中…",
+  "AutoBackupFailed": "自動コピーの作成または整理に失敗しました。空き容量とフォルダーへのアクセスを確認してください。1時間以内に再試行します。"
 }

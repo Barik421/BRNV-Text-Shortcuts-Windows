@@ -129,5 +129,12 @@
   "SelectShortcuts": "Shortcuts auswählen",
   "MoveNote": "Ausgewählte Shortcuts werden aus ihrem bisherigen Ordner verschoben.",
   "DisabledStatus": "Deaktiviert",
-  "ConfirmDeleteFolder": "Diesen Ordner löschen? Seine Shortcuts bleiben ohne Ordner erhalten."
+  "ConfirmDeleteFolder": "Diesen Ordner löschen? Seine Shortcuts bleiben ohne Ordner erhalten.",
+  "AutomaticBackups": "Automatische Sicherungen",
+  "AutoBackupNote": "Einmal täglich, solange die App läuft; die letzten 7 automatischen Kopien bleiben auf diesem Gerät. Gilt nach dem Speichern. Beim Ausschalten bleiben Kopien erhalten; eine laufende Kopie wird abgeschlossen.",
+  "AutomaticCopies": "Automatische Kopien",
+  "LastBackup": "Letzte erfolgreiche Kopie",
+  "NoAutomaticCopies": "Noch keine Kopien",
+  "BackupRunning": "Sicherung wird erstellt…",
+  "AutoBackupFailed": "Automatische Kopien konnten nicht erstellt oder bereinigt werden. Speicherplatz und Ordnerzugriff prüfen; erneuter Versuch innerhalb einer Stunde."
 }

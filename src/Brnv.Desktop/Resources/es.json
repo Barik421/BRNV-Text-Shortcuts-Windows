@@ -129,5 +129,12 @@
   "SelectShortcuts": "Seleccionar atajos",
   "MoveNote": "Los atajos seleccionados se moverán de su carpeta actual.",
   "DisabledStatus": "Desactivado",
-  "ConfirmDeleteFolder": "¿Eliminar esta carpeta? Sus atajos se conservarán sin carpeta."
+  "ConfirmDeleteFolder": "¿Eliminar esta carpeta? Sus atajos se conservarán sin carpeta.",
+  "AutomaticBackups": "Copias de seguridad automáticas",
+  "AutoBackupNote": "Una vez al día mientras la aplicación está abierta; conserva las últimas 7 copias automáticas en este dispositivo. Se aplica al guardar. Al desactivar se conservan las copias; la copia en curso finalizará.",
+  "AutomaticCopies": "Copias automáticas",
+  "LastBackup": "Última copia correcta",
+  "NoAutomaticCopies": "Aún no hay copias",
+  "BackupRunning": "Creando una copia…",
+  "AutoBackupFailed": "No se pudieron crear o limpiar las copias automáticas. Comprueba el espacio libre y el acceso a la carpeta; se reintentará en una hora."
 }

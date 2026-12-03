@@ -72,3 +72,7 @@ There is no network transport in this release. The matcher retains only a prefix
 Complete the [Windows manual checklist](docs/WINDOWS-TESTING.md), profile large libraries, harden insertion under real keyboard layouts, then verify the extension's OAuth project and shared cloud schema before implementing synchronization. Prepare signed MSIX and Store startup integration only after compatibility testing; see [packaging notes](docs/MSIX.md). No credentials are needed to build or run locally.
 
 Technical references: [.NET LTS policy](https://dotnet.microsoft.com/en-us/platform/support/policy), [SendInput restrictions](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput), [keyboard hook lifetime](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc).
+
+## Automatic local backups
+
+Enable Automatic backups in Settings and save. While BRNV is running, a background check at startup, after saving settings and once per hour creates a copy if the last one is at least 24 hours old. The newest seven automatic copies are retained. The Settings page shows the last successful copy and offers selection and restore; restoration requires confirmation and an application restart. Copies live beside the database in the backups subfolder and are not encrypted. Disabling retains existing copies; an active job finishes. Manual and recovery copies are never pruned by this policy. No scheduled task or background Windows service runs when BRNV is closed.
