@@ -131,7 +131,7 @@
   "DisabledStatus": "Désactivé",
   "ConfirmDeleteFolder": "Supprimer ce dossier ? Ses raccourcis seront conservés sans dossier.",
   "AutomaticBackups": "Sauvegardes automatiques",
-  "AutoBackupNote": "Une copie, actualisée chaque jour lorsque l’application fonctionne.",
+  "AutoBackupNote": "Mise à jour quotidienne lorsque l’application fonctionne. Conserve la dernière copie et la précédente.",
   "AutomaticCopies": "Copies automatiques",
   "LastBackup": "Dernière copie réussie",
   "NoAutomaticCopies": "Aucune copie",

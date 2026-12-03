@@ -131,7 +131,7 @@
   "DisabledStatus": "無効",
   "ConfirmDeleteFolder": "このフォルダーを削除しますか？ショートカットはフォルダーなしで保持されます。",
   "AutomaticBackups": "自動バックアップ",
-  "AutoBackupNote": "アプリの実行中、毎日更新される1つのコピー。",
+  "AutoBackupNote": "アプリの実行中に毎日更新し、最新と前回のコピーを保持します。",
   "AutomaticCopies": "自動コピー",
   "LastBackup": "前回の成功したコピー",
   "NoAutomaticCopies": "コピーはまだありません",

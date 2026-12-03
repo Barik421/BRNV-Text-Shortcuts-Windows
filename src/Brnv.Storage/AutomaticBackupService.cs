@@ -39,7 +39,7 @@ public sealed class AutomaticBackupService(string databasePath, string backupDir
                 // Same-directory rename publishes only a completed, checked SQLite file.
                 File.Move(pending, destination); pending = null;
                 copies = ListCopies();
-                foreach (var old in copies.Skip(1)) File.Delete(old.Path);
+                foreach (var old in copies.Skip(2)) File.Delete(old.Path);
                 return new BackupResult(ListCopies(), false);
             }
             catch { return new BackupResult(copies, true); }

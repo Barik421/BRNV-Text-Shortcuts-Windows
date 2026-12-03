@@ -31,7 +31,7 @@ Per the product owner's updated direction, finish the local application, interac
 - [ ] Expand native regression harness for focus/caret changes, high-rate typing, clipboard managers, non-US layouts and partial SendInput failure.
 - [x] Add folder rename/delete; shortcuts are retained without a folder and legacy children are detached.
 - [ ] Accessibility/screen-reader review, high-contrast mode, display scaling and native-speaker review of all eleven locales.
-- [x] Optional daily local automatic backups, single-copy retention, status and direct restore.
+- [x] Optional daily local automatic backups, two-copy retention, status and direct restore.
 - [ ] Guided recovery UI for databases that cannot open.
 
 ## Phase 2 — cloud functionality (not implemented)

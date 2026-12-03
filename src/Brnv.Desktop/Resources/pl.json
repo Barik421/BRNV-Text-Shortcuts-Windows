@@ -131,7 +131,7 @@
   "DisabledStatus": "Wyłączony",
   "ConfirmDeleteFolder": "Usunąć ten folder? Jego skróty zostaną zachowane bez folderu.",
   "AutomaticBackups": "Automatyczne kopie zapasowe",
-  "AutoBackupNote": "Jedna kopia, aktualizowana codziennie podczas działania aplikacji.",
+  "AutoBackupNote": "Aktualizacja raz na dobę podczas działania aplikacji. Zachowujemy ostatnią i poprzednią kopię.",
   "AutomaticCopies": "Automatyczne kopie",
   "LastBackup": "Ostatnia udana kopia",
   "NoAutomaticCopies": "Brak kopii",

@@ -77,3 +77,8 @@ The GitHub workflow is configured but has not been run on GitHub in this session
 - User-directed policy change: retain one latest automatic copy, updated when at least 24 hours old while the app runs. Previous copies are removed only after a new copy is successfully created and checked.
 - Removed the automatic-copy picker and duplicate status text. Automatic backups have their own card with toggle, short explanation, last copy date and direct restore; manual file actions remain separate.
 - Release build passed; 56 tests passed, including legacy seven-copy migration and failure preservation. This simplified UI has not yet been visually inspected in a running Windows session.
+
+## Two daily copies and existing build locations — 2026-12-03
+
+- Updated retention to the latest and previous daily copy. The interval remains 24 hours; old copies are removed only after successful creation and integrity verification. No copy-selection menu was reintroduced.
+- Release build passed with zero warnings/errors and all 56 tests passed, including retention, legacy migration and failure preservation.

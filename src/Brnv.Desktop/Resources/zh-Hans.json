@@ -131,7 +131,7 @@
   "DisabledStatus": "已停用",
   "ConfirmDeleteFolder": "删除此文件夹？其中的快捷文本将保留，不归属任何文件夹。",
   "AutomaticBackups": "自动备份",
-  "AutoBackupNote": "仅保留一份备份，应用运行时每天更新。",
+  "AutoBackupNote": "应用运行时每天更新，保留最新和上一次备份。",
   "AutomaticCopies": "自动备份列表",
   "LastBackup": "上次成功备份",
   "NoAutomaticCopies": "暂无备份",

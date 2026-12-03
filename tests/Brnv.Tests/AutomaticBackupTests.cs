@@ -30,25 +30,25 @@ public sealed class AutomaticBackupTests : IDisposable
         var first = await service.CheckAsync(true, start); Assert.False(first.Failed);
         var copy = Assert.Single(first.Copies); Assert.Equal(start, copy.Created);
         Assert.Single((await service.CheckAsync(true, start.AddHours(23))).Copies);
-        var updated = Assert.Single((await service.CheckAsync(true, start.AddDays(1))).Copies);
-        Assert.Equal(start.AddDays(1), updated.Created); Assert.False(File.Exists(copy.Path));
+        var next = await service.CheckAsync(true, start.AddDays(1)); Assert.Equal(2, next.Copies.Count); var updated = next.Copies[0];
+        Assert.Equal(start.AddDays(1), updated.Created); Assert.True(File.Exists(copy.Path));
         using var target = new Repository(Path.Combine(directory, "restore.db"));
         var identity = target.LoadSettings().DeviceId; target.SaveSettings(new Settings { DeviceId = identity });
         target.Restore(updated.Path); Assert.Equal("  👋🏽\r\nKeep spaces  ", Assert.Single(target.Shortcuts()).Text);
         Assert.Equal(identity, target.LoadSettings().DeviceId); Assert.True(target.LoadSettings().AutomaticBackups);
         Assert.Empty(Directory.GetFiles(Copies, "*.partial"));
     }
-    [Fact] public async Task RetainsOneWithoutDeletingManualRecoveryOrUnrecognizedFiles()
+    [Fact] public async Task RetainsTwoWithoutDeletingManualRecoveryOrUnrecognizedFiles()
     {
         Seed(); Directory.CreateDirectory(Copies);
         var keep = new[] { "manual.brnvbackup", "before-restore.brnvbackup", "auto-invalid.brnvbackup", "auto-orphan.brnvbackup.partial" };
         foreach (var name in keep) File.WriteAllText(Path.Combine(Copies, name), "sentinel");
         var service = Service(); BackupResult? result = null;
         for (var day = 0; day < 10; day++) { result = await service.CheckAsync(true, start.AddDays(day)); Assert.False(result.Failed); }
-        Assert.Single(result!.Copies); Assert.Equal(start.AddDays(9), result.Copies[0].Created);
-        Assert.Equal(start.AddDays(9), result.Copies[^1].Created);
+        Assert.Equal(2, result!.Copies.Count); Assert.Equal(start.AddDays(9), result.Copies[0].Created);
+        Assert.Equal(start.AddDays(8), result.Copies[^1].Created);
         foreach (var name in keep) Assert.Equal("sentinel", File.ReadAllText(Path.Combine(Copies, name)));
-        Assert.Single((await service.CheckAsync(false, start.AddDays(20))).Copies);
+        Assert.Equal(2, (await service.CheckAsync(false, start.AddDays(20))).Copies.Count);
     }
     [Fact] public async Task ConcurrentChecksPublishOneCopy()
     {
@@ -67,8 +67,8 @@ public sealed class AutomaticBackupTests : IDisposable
         var service = Service(); Assert.True((await service.CheckAsync(true, start.AddDays(8))).Failed);
         Assert.Equal(7, Directory.GetFiles(Copies, "*.brnvbackup").Length);
         SetVersion(1);
-        Assert.Single((await service.CheckAsync(true, start.AddDays(8))).Copies);
-        Assert.Single(Directory.GetFiles(Copies, "*.brnvbackup"));
+        Assert.Equal(2, (await service.CheckAsync(true, start.AddDays(8))).Copies.Count);
+        Assert.Equal(2, Directory.GetFiles(Copies, "*.brnvbackup").Length);
     }
     [Fact] public async Task FailedNewCopyPreservesAllPreviousCopiesAndCanRetry()
     {
@@ -76,10 +76,10 @@ public sealed class AutomaticBackupTests : IDisposable
         for (var day = 0; day < 7; day++) Assert.False((await service.CheckAsync(true, start.AddDays(day))).Failed);
         var before = Directory.GetFiles(Copies).ToDictionary(p => p, File.ReadAllBytes);
         SetVersion(999);
-        var failed = await service.CheckAsync(true, start.AddDays(7)); Assert.True(failed.Failed); Assert.Single(failed.Copies);
+        var failed = await service.CheckAsync(true, start.AddDays(7)); Assert.True(failed.Failed); Assert.Equal(2, failed.Copies.Count);
         foreach (var entry in before) Assert.Equal(entry.Value, File.ReadAllBytes(entry.Key));
         Assert.Empty(Directory.GetFiles(Copies, "*.partial"));
-        SetVersion(1); var retry = await service.CheckAsync(true, start.AddDays(7)); Assert.False(retry.Failed); Assert.Single(retry.Copies);
+        SetVersion(1); var retry = await service.CheckAsync(true, start.AddDays(7)); Assert.False(retry.Failed); Assert.Equal(2, retry.Copies.Count);
     }
     [Fact] public async Task MissingSourceIsNotSilentlyInitialized()
     {

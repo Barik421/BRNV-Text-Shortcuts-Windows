@@ -131,7 +131,7 @@
   "DisabledStatus": "Desativado",
   "ConfirmDeleteFolder": "Excluir esta pasta? Seus atalhos serão mantidos sem pasta.",
   "AutomaticBackups": "Backups automáticos",
-  "AutoBackupNote": "Uma cópia, atualizada diariamente enquanto o aplicativo estiver aberto.",
+  "AutoBackupNote": "Atualizado diariamente enquanto o aplicativo estiver aberto. Mantém a cópia mais recente e a anterior.",
   "AutomaticCopies": "Cópias automáticas",
   "LastBackup": "Última cópia bem-sucedida",
   "NoAutomaticCopies": "Ainda não há cópias",
