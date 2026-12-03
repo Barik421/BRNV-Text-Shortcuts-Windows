@@ -131,7 +131,7 @@
   "DisabledStatus": "비활성화됨",
   "ConfirmDeleteFolder": "이 폴더를 삭제할까요? 단축어는 폴더 없이 유지됩니다.",
   "AutomaticBackups": "자동 백업",
-  "AutoBackupNote": "앱 실행 중 하루에 한 번, 이 기기에 최근 자동 복사본 7개를 보관합니다. 설정 저장 후 적용됩니다. 끄더라도 기존 복사본은 유지되며 진행 중인 복사는 완료됩니다.",
+  "AutoBackupNote": "앱 실행 중 매일 갱신되는 복사본 한 개입니다.",
   "AutomaticCopies": "자동 복사본",
   "LastBackup": "마지막 성공한 복사본",
   "NoAutomaticCopies": "아직 복사본 없음",

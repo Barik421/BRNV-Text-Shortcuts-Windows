@@ -131,7 +131,7 @@
   "DisabledStatus": "Deaktiviert",
   "ConfirmDeleteFolder": "Diesen Ordner löschen? Seine Shortcuts bleiben ohne Ordner erhalten.",
   "AutomaticBackups": "Automatische Sicherungen",
-  "AutoBackupNote": "Einmal täglich, solange die App läuft; die letzten 7 automatischen Kopien bleiben auf diesem Gerät. Gilt nach dem Speichern. Beim Ausschalten bleiben Kopien erhalten; eine laufende Kopie wird abgeschlossen.",
+  "AutoBackupNote": "Eine Kopie, täglich aktualisiert, solange die App läuft.",
   "AutomaticCopies": "Automatische Kopien",
   "LastBackup": "Letzte erfolgreiche Kopie",
   "NoAutomaticCopies": "Noch keine Kopien",

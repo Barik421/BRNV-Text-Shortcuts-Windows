@@ -157,8 +157,9 @@ public partial class MainWindow : Window
         consent.Unchecked += (_, _) => { s.AnalyticsConsent = false; vm.Preferences.AnalyticsConsent = false; app.Analytics.SetConsent(false); Run(() => repository.SaveSettings(vm.Preferences)); };
         Label(privacy, "AnalyticsNote"); Label(privacy, "PrivacyNote");
 
+        var backups = SettingsCard("AutomaticBackups", "Folder");
+        BuildBackupControls(backups, s);
         var data = SettingsCard("DataManagement", "Folder");
-        BuildBackupControls(data, s);
         var row = new WrapPanel(); data.Children.Add(row);
         Button(row, "Import", () => FileAction(false, "JSON|*.json", path => { if (new FileInfo(path).Length > 20_000_000) throw new ValidationException("InvalidArchive"); repository.Import(File.ReadAllText(path)); vm.Reload(); }));
         Button(row, "Export", () => FileAction(true, "JSON|*.json", path => File.WriteAllText(path, repository.Export())));

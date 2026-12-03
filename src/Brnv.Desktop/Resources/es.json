@@ -131,7 +131,7 @@
   "DisabledStatus": "Desactivado",
   "ConfirmDeleteFolder": "¿Eliminar esta carpeta? Sus atajos se conservarán sin carpeta.",
   "AutomaticBackups": "Copias de seguridad automáticas",
-  "AutoBackupNote": "Una vez al día mientras la aplicación está abierta; conserva las últimas 7 copias automáticas en este dispositivo. Se aplica al guardar. Al desactivar se conservan las copias; la copia en curso finalizará.",
+  "AutoBackupNote": "Una copia que se actualiza diariamente mientras la aplicación está abierta.",
   "AutomaticCopies": "Copias automáticas",
   "LastBackup": "Última copia correcta",
   "NoAutomaticCopies": "Aún no hay copias",

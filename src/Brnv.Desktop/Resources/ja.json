@@ -131,7 +131,7 @@
   "DisabledStatus": "無効",
   "ConfirmDeleteFolder": "このフォルダーを削除しますか？ショートカットはフォルダーなしで保持されます。",
   "AutomaticBackups": "自動バックアップ",
-  "AutoBackupNote": "アプリの実行中に1日1回、この端末に最新7件の自動コピーを保存します。設定の保存後に適用されます。無効にしても既存のコピーは残り、実行中のコピーは完了します。",
+  "AutoBackupNote": "アプリの実行中、毎日更新される1つのコピー。",
   "AutomaticCopies": "自動コピー",
   "LastBackup": "前回の成功したコピー",
   "NoAutomaticCopies": "コピーはまだありません",

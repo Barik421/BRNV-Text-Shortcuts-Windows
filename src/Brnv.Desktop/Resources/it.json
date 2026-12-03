@@ -131,7 +131,7 @@
   "DisabledStatus": "Disattivato",
   "ConfirmDeleteFolder": "Eliminare questa cartella? Le scorciatoie verranno conservate senza cartella.",
   "AutomaticBackups": "Backup automatici",
-  "AutoBackupNote": "Una volta al giorno mentre l’app è in esecuzione; conserva le ultime 7 copie automatiche su questo dispositivo. Si applica dopo il salvataggio. La disattivazione conserva le copie; quella in corso verrà completata.",
+  "AutoBackupNote": "Una copia, aggiornata ogni giorno mentre l’app è in esecuzione.",
   "AutomaticCopies": "Copie automatiche",
   "LastBackup": "Ultima copia riuscita",
   "NoAutomaticCopies": "Nessuna copia",

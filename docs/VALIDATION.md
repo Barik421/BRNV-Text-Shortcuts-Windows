@@ -71,3 +71,9 @@ The GitHub workflow is configured but has not been run on GitHub in this session
 - Self-contained Windows publish passed to artifacts/auto-backups. Observed the Ukrainian dark-theme Settings block: toggle, policy, disabled/no-copy status, disabled empty restore picker and Save Settings at the bottom. No real user backup/restore or privacy/settings change was performed during this UI review.
 - The 24-hour schedule was tested through supplied timestamps, not a 24-hour Windows soak. Actual disk-full and forced power-loss scenarios were not executed; tests use blocked destinations and unsupported source schemas. Background copy completion, pruning and failure behavior were exercised on temporary synthetic SQLite databases.
 - Native long-running tray operation and every DPI/theme/locale remain subject to the Windows manual checklist.
+
+## Simplified daily backup — 2026-12-03
+
+- User-directed policy change: retain one latest automatic copy, updated when at least 24 hours old while the app runs. Previous copies are removed only after a new copy is successfully created and checked.
+- Removed the automatic-copy picker and duplicate status text. Automatic backups have their own card with toggle, short explanation, last copy date and direct restore; manual file actions remain separate.
+- Release build passed; 56 tests passed, including legacy seven-copy migration and failure preservation. This simplified UI has not yet been visually inspected in a running Windows session.
