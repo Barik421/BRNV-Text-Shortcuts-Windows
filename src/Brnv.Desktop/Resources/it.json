@@ -128,5 +128,6 @@
   "FolderName": "Nome della cartella",
   "SelectShortcuts": "Seleziona scorciatoie",
   "MoveNote": "Le scorciatoie selezionate verranno spostate dalla cartella attuale.",
-  "DisabledStatus": "Disattivato"
+  "DisabledStatus": "Disattivato",
+  "ConfirmDeleteFolder": "Eliminare questa cartella? Le scorciatoie verranno conservate senza cartella."
 }

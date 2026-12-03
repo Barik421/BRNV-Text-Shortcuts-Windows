@@ -42,8 +42,35 @@ public partial class MainWindow
             var icon = Brnv.Desktop.Icon.Create("Folder", 22); icon.Margin = new Thickness(0, 0, 14, 0); row.Children.Add(icon);
             row.Children.Add(new TextBlock { Text = folder.Name + " · " + counts.GetValueOrDefault(folder.Id), TextWrapping = TextWrapping.Wrap });
             var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(18), Margin = new Thickness(0, 6, 0, 6) };
-            button.Click += (_, _) => ShowPage("Folder", folder.Id); Page.Children.Add(button);
+            button.Click += (_, _) => ShowPage("Folder", folder.Id);
+            var container = new DockPanel();
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(actions, Dock.Right); container.Children.Add(actions);
+            void Action(string key, string kind, Action execute)
+            {
+                var action = new Button { Content = Brnv.Desktop.Icon.Create(kind), Style = (Style)FindResource("IconButton"), ToolTip = L[key] };
+                System.Windows.Automation.AutomationProperties.SetName(action, L[key]);
+                action.Click += (_, _) => Run(execute); actions.Children.Add(action);
+            }
+            Action("Edit", "Edit", () => RenameFolderForm(folder));
+            Action("Delete", "Delete", () => { if (!Confirm("ConfirmDeleteFolder")) return; repository.DeleteFolder(folder.Id); vm.Reload(); ShowPage("Categories"); });
+            container.Children.Add(button); Page.Children.Add(container);
         }
+    }
+    private void RenameFolderForm(Category folder)
+    {
+        vm.Section = "Editor"; editorTitle = "Edit"; UpdateLabels(); Subtitle.Visibility = Visibility.Collapsed; SelectNavigation("Categories");
+        Library.Visibility = Other.Visibility = Visibility.Collapsed; EditorHost.Visibility = Visibility.Visible;
+        var panel = new StackPanel { Margin = new Thickness(24), MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Left };
+        EditorHost.Content = panel; Label(panel, "FolderName");
+        var name = new TextBox { Text = folder.Name, MinWidth = 320 };
+        System.Windows.Automation.AutomationProperties.SetName(name, L["FolderName"]); panel.Children.Add(name);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); panel.Children.Add(error);
+        editorIsDirty = () => name.Text != folder.Name;
+        var row = new WrapPanel(); panel.Children.Add(row);
+        Button(row, "Save", () => { try { repository.RenameFolder(folder.Id, name.Text); vm.Reload(); editorIsDirty = null; ShowPage("Categories"); } catch (Exception ex) { error.Text = ErrorText(ex); } });
+        Button(row, "Cancel", () => { editorIsDirty = null; ShowPage("Categories"); });
+        name.Loaded += (_, _) => { name.Focus(); name.SelectAll(); };
     }
     private void FolderForm(Category? folder)
     {

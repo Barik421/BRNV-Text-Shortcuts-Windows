@@ -63,6 +63,26 @@ public sealed class Repository : IDisposable
         return folder;
     }
     public void MoveToFolder(IEnumerable<Guid> shortcutIds, Guid? folderId) => AssignFolder(shortcutIds, folderId, null);
+    public void RenameFolder(Guid id, string name)
+    {
+        var folders = Categories(); var folder = folders.FirstOrDefault(c => c.Id == id);
+        name = name.Trim();
+        if (folder == null || name.Length is < 1 or > 120 || folders.Any(c => c.Id != id && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ValidationException("InvalidCategory");
+        using var tx = connection.BeginTransaction();
+        Execute("UPDATE categories SET body=$body WHERE id=$id", tx, ("$body", JsonSerializer.Serialize(folder with { Name = name })), ("$id", id.ToString()));
+        tx.Commit();
+    }
+    public void DeleteFolder(Guid id)
+    {
+        var folders = Categories();
+        if (!folders.Any(c => c.Id == id)) throw new ValidationException("InvalidCategory");
+        var shortcuts = Shortcuts(true).Where(s => s.CategoryId == id).ToArray();
+        using var tx = connection.BeginTransaction();
+        foreach (var s in shortcuts) { s.CategoryId = null; s.Modified = DateTimeOffset.UtcNow; s.Revision++; Put(s, tx); }
+        foreach (var child in folders.Where(c => c.ParentId == id))
+            Execute("UPDATE categories SET body=$body WHERE id=$id", tx, ("$body", JsonSerializer.Serialize(child with { ParentId = null })), ("$id", child.Id.ToString()));
+        Execute("DELETE FROM categories WHERE id=$id", tx, ("$id", id.ToString())); tx.Commit();
+    }
     private void AssignFolder(IEnumerable<Guid> shortcutIds, Guid? folderId, Category? created)
     {
         if (created == null && folderId.HasValue && !Categories().Any(c => c.Id == folderId)) throw new ValidationException("InvalidCategory");
@@ -124,12 +144,16 @@ public sealed class Repository : IDisposable
             while (parent.HasValue) { if (!seen.Add(parent.Value) || !mergedCategories.TryGetValue(parent.Value, out var item)) throw new ValidationException("InvalidArchive"); parent = item.ParentId; }
         }
         var incoming = new List<Shortcut>();
+        var byId = existing.ToDictionary(s => s.Id);
+        var triggers = existing.Where(s => !s.Deleted).Select(s => s.Trigger).ToHashSet(StringComparer.Ordinal);
         foreach (var s in data.Shortcuts)
         {
             if (s.Id == Guid.Empty || s.Name == null || s.Trigger == null || s.Text == null || s.Deleted || (s.CategoryId.HasValue && !mergedCategories.ContainsKey(s.CategoryId.Value))) throw new ValidationException("InvalidArchive");
-            var old = existing.FirstOrDefault(x => x.Id == s.Id);
+            var old = byId.GetValueOrDefault(s.Id);
             if (old != null) { if (old.Name == s.Name && old.Trigger == s.Trigger && old.Text == s.Text && old.Enabled == s.Enabled && old.Favorite == s.Favorite && old.CategoryId == s.CategoryId && !old.Deleted) continue; throw new ValidationException("ImportConflict"); }
-            Validation.Shortcut(s, existing.Concat(incoming)); incoming.Add(s with { UsageCount = 0, LastUsed = null });
+            Validation.Shortcut(s, []);
+            if (!triggers.Add(s.Trigger)) throw new ValidationException("DuplicateTrigger");
+            incoming.Add(s with { UsageCount = 0, LastUsed = null });
         }
         using var tx = connection.BeginTransaction();
         foreach (var c in data.Categories) Execute("INSERT OR IGNORE INTO categories VALUES($id,$body)", tx, ("$id", c.Id.ToString()), ("$body", JsonSerializer.Serialize(c)));
@@ -153,6 +177,14 @@ public sealed class Repository : IDisposable
         using (var reader = check.ExecuteReader()) while (reader.Read()) restoredShortcuts.Add(JsonSerializer.Deserialize<Shortcut>(reader.GetString(0)) ?? throw new ValidationException("InvalidArchive"));
         check.CommandText = "SELECT body FROM categories";
         using (var reader = check.ExecuteReader()) while (reader.Read()) restoredCategories.Add(JsonSerializer.Deserialize<Category>(reader.GetString(0)) ?? throw new ValidationException("InvalidArchive"));
+        var folderMap = new Dictionary<Guid, Category>();
+        foreach (var c in restoredCategories)
+            if (c.Id == Guid.Empty || string.IsNullOrWhiteSpace(c.Name) || !folderMap.TryAdd(c.Id, c)) throw new ValidationException("InvalidArchive");
+        foreach (var c in restoredCategories)
+        {
+            var seen = new HashSet<Guid> { c.Id }; var parent = c.ParentId;
+            while (parent.HasValue) { if (!seen.Add(parent.Value) || !folderMap.TryGetValue(parent.Value, out var item)) throw new ValidationException("InvalidArchive"); parent = item.ParentId; }
+        }
         foreach (var s in restoredShortcuts)
         {
             if (s.Name == null || s.Trigger == null || s.Text == null || s.UsageCount < 0 || s.Id == Guid.Empty || (s.CategoryId.HasValue && !restoredCategories.Any(x => x.Id == s.CategoryId))) throw new ValidationException("InvalidArchive");
@@ -167,6 +199,11 @@ public sealed class Repository : IDisposable
         check.CommandText = "SELECT device,day,count,characters FROM usage";
         using (var reader = check.ExecuteReader()) while (reader.Read())
             if (string.IsNullOrEmpty(reader.GetString(0)) || !DateOnly.TryParse(reader.GetString(1), out _) || reader.GetInt64(2) < 0 || reader.GetInt64(3) < 0) throw new ValidationException("InvalidArchive");
+        // Every caller gets a recovery copy, not only the desktop restore button.
+        // Keep older copies; a failed backup prevents replacement of the library.
+        var recovery = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(connection.DataSource))!, "recovery");
+        Directory.CreateDirectory(recovery);
+        Backup(Path.Combine(recovery, $"before-restore-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.brnvbackup"));
         source.BackupDatabase(connection);
         var restoredSettings = LoadSettings(); restoredSettings.DeviceId = device; restoredSettings.InstallationId = currentSettings.InstallationId; restoredSettings.AnalyticsConsent = false; SaveSettings(restoredSettings);
     }

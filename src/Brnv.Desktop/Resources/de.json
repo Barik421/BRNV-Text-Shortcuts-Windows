@@ -128,5 +128,6 @@
   "FolderName": "Ordnername",
   "SelectShortcuts": "Shortcuts auswählen",
   "MoveNote": "Ausgewählte Shortcuts werden aus ihrem bisherigen Ordner verschoben.",
-  "DisabledStatus": "Deaktiviert"
+  "DisabledStatus": "Deaktiviert",
+  "ConfirmDeleteFolder": "Diesen Ordner löschen? Seine Shortcuts bleiben ohne Ordner erhalten."
 }

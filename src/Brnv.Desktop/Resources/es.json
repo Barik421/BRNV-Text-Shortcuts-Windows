@@ -128,5 +128,6 @@
   "FolderName": "Nombre de carpeta",
   "SelectShortcuts": "Seleccionar atajos",
   "MoveNote": "Los atajos seleccionados se moverán de su carpeta actual.",
-  "DisabledStatus": "Desactivado"
+  "DisabledStatus": "Desactivado",
+  "ConfirmDeleteFolder": "¿Eliminar esta carpeta? Sus atajos se conservarán sin carpeta."
 }

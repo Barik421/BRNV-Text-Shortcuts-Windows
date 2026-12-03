@@ -29,7 +29,7 @@ Per the product owner's updated direction, finish the local application, interac
 - [ ] Execute the full native compatibility matrix on Windows 10 and 11. Automated core tests do not establish native compatibility.
 - [ ] Profile startup, memory, hook duration and large-library search/import. Move heavy repository operations off the dispatcher using serialized ownership.
 - [ ] Expand native regression harness for focus/caret changes, high-rate typing, clipboard managers, non-US layouts and partial SendInput failure.
-- [ ] Add folder rename/delete with clear handling of contained shortcuts.
+- [x] Add folder rename/delete; shortcuts are retained without a folder and legacy children are detached.
 - [ ] Accessibility/screen-reader review, high-contrast mode, display scaling and native-speaker review of all eleven locales.
 - [ ] Automatic scheduled backup policy and guided recovery UI for databases that cannot open.
 

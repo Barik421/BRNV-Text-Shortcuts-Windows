@@ -88,12 +88,18 @@ public sealed class WindowsExpansionEngine : IDisposable
             else
             {
                 var inputs = Backspaces(shortcut.Trigger.Length + delimiter.Length);
-                foreach (var c in text.Replace("\r\n", "\n"))
+                foreach (var batch in TextInsertion.Batches(text))
                 {
-                    if (c == '\n') { inputs.Add(Key(13)); inputs.Add(Key(13, 2)); }
-                    else { inputs.Add(Key(0, 4, c)); inputs.Add(Key(0, 6, c)); }
+                    if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) throw new InvalidOperationException();
+                    foreach (var stroke in batch)
+                    {
+                        if (stroke.IsReturn) { inputs.Add(Key(13)); inputs.Add(Key(13, 2)); }
+                        else { inputs.Add(Key(0, 4, stroke.Value)); inputs.Add(Key(0, 6, stroke.Value)); }
+                    }
+                    if (SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) != inputs.Count) throw new InvalidOperationException();
+                    inputs.Clear();
+                    await Dispatcher.Yield(DispatcherPriority.Background);
                 }
-                if (SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) != inputs.Count) throw new InvalidOperationException();
             }
             Expanded?.Invoke(shortcut.Id);
         }

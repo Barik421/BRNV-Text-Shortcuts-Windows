@@ -20,7 +20,7 @@ An expansion is counted when the insertion method reports success. Windows canno
 
 ## User controls and data lifecycle
 
-Pause from the tray or Ctrl+Alt+F8 by default, exclude applications, disable shortcuts, or exit to stop hooks. Use JSON export for portable shortcuts/categories, database backup for the full local library, and reset statistics for counters. JSON import does not merge usage totals. Restore retains this installation's device identifier and clears restored analytics consent. A pre-restore database copy is retained locally.
+Pause from the tray or Ctrl+Alt+F8 by default, exclude applications, disable shortcuts, or exit to stop hooks. Use JSON export for portable shortcuts/categories, database backup for the full local library, and reset statistics for counters. JSON import does not merge usage totals. Restore retains this installation's device identifier and clears restored analytics consent. A separate pre-restore database copy is retained locally in the recovery subfolder for each successful validation/restore attempt. These copies are not automatically pruned. Scheduled backups are not implemented.
 
 The database, exports, backups and recovery copy are not encrypted at rest. Windows user-profile access controls are the main local boundary; they do not protect against software running as the same user. Keep backups private. Unpackaged builds do not automatically remove the data directory when their executable is deleted. Remove the per-user BRNV folder manually only after exiting and backing up anything needed. Future MSIX data retention and uninstall behavior require package testing.
 

@@ -128,5 +128,6 @@
   "BackFolders": "До папок",
   "FolderName": "Назва папки",
   "AddExisting": "Додати наявні шорткати",
-  "DisabledStatus": "Вимкнено"
+  "DisabledStatus": "Вимкнено",
+  "ConfirmDeleteFolder": "Видалити цю папку? Її шорткати залишаться без папки."
 }

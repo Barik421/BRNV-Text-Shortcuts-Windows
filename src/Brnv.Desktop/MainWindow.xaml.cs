@@ -156,14 +156,15 @@ public partial class MainWindow : Window
         var consent = Check(privacy, "Analytics", s, nameof(s.AnalyticsConsent));
         consent.Unchecked += (_, _) => { s.AnalyticsConsent = false; vm.Preferences.AnalyticsConsent = false; app.Analytics.SetConsent(false); Run(() => repository.SaveSettings(vm.Preferences)); };
         Label(privacy, "AnalyticsNote"); Label(privacy, "PrivacyNote");
-        Button(Page, "SaveSettings", () => Run(() => { app.SaveSettings(s); UpdateLabels(); ShowPage("Settings"); }));
+
         var data = SettingsCard("DataManagement", "Folder");
         var row = new WrapPanel(); data.Children.Add(row);
         Button(row, "Import", () => FileAction(false, "JSON|*.json", path => { if (new FileInfo(path).Length > 20_000_000) throw new ValidationException("InvalidArchive"); repository.Import(File.ReadAllText(path)); vm.Reload(); }));
         Button(row, "Export", () => FileAction(true, "JSON|*.json", path => File.WriteAllText(path, repository.Export())));
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
-        Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => { if (!Confirm("ConfirmRestore")) return; repository.Backup(Path.Combine(App.DataDirectory, "before-restore.brnvbackup")); repository.Restore(path); app.PauseForRestore(); vm.Reload(); MessageBox.Show(this, L["Restart"], Title); }));
+        Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => { if (!Confirm("ConfirmRestore")) return; repository.Restore(path); app.PauseForRestore(); vm.Reload(); MessageBox.Show(this, L["Restart"], Title); }));
         Label(Page, "About");
+        Button(Page, "SaveSettings", () => Run(() => { app.SaveSettings(s); UpdateLabels(); ShowPage("Settings"); }));
     }
     private void FileAction(bool save, string filter, Action<string> action) => Run(() => { if (save) { var dialog = new SaveFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } else { var dialog = new OpenFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } });
     private bool Confirm(string key) => MessageBox.Show(this, L[key], L["Confirm"], MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;

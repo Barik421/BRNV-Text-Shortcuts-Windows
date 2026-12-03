@@ -128,5 +128,6 @@
   "BackFolders": "Back to folders",
   "FolderName": "Folder name",
   "AddExisting": "Add existing shortcuts",
-  "DisabledStatus": "Disabled"
+  "DisabledStatus": "Disabled",
+  "ConfirmDeleteFolder": "Delete this folder? Its shortcuts will be kept without a folder."
 }

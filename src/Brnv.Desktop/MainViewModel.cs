@@ -22,39 +22,50 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         public string Name => Model.Name;
         public string Trigger => Model.Trigger;
-        public string Text => Model.Text;
+        public string Text => Model.Text.Length <= 240 ? Model.Text : Model.Text[..(char.IsHighSurrogate(Model.Text[239]) ? 239 : 240)] + "…";
         public long UsageCount => Model.UsageCount;
         public bool Enabled => Model.Enabled;
         public bool Favorite => Model.Favorite;
     }
-    public ObservableCollection<ShortcutRow> Items { get; } = [];
+    public ObservableCollection<ShortcutRow> Items { get; private set; } = [];
+    private List<Shortcut> cachedShortcuts = [];
+    private Dictionary<Guid, string> folderNames = [];
     public ObservableCollection<Category> Categories { get; } = [];
     public ShortcutRow? SelectedRow { get; set; }
     public Shortcut? Selected => SelectedRow?.Model;
     public string Section { get; set; } = "All";
     private string search = "";
-    public string Search { get => search; set { search = value; Refresh(); } }
+    public string Search { get => search; set { search = value; Refresh(false); } }
     private int sort;
-    public int Sort { get => sort; set { sort = value; Refresh(); } }
+    public int Sort { get => sort; set { sort = value; Refresh(false); } }
     private int filter;
-    public int Filter { get => filter; set { filter = value; Refresh(); } }
+    public int Filter { get => filter; set { filter = value; Refresh(false); } }
     private Guid? category;
-    public Guid? CategoryFilter { get => category; set { category = value == Guid.Empty ? null : value; Refresh(); } }
+    public Guid? CategoryFilter { get => category; set { category = value == Guid.Empty ? null : value; Refresh(false); } }
     public string Status => L[Preferences.Enabled ? "Active" : "Paused"];
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action? Changed;
     public MainViewModel(Repository repository, Settings settings) { this.repository = repository; Preferences = settings; Refresh(); }
     public void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
-    public void Refresh()
+    public void Refresh(bool reload = true)
     {
-        var all = repository.Shortcuts();
+        if (reload)
+        {
+            cachedShortcuts = repository.Shortcuts();
+            var folders = repository.Categories();
+            folderNames = folders.ToDictionary(x => x.Id, x => x.Name);
+            Categories.Clear(); Categories.Add(new(Guid.Empty, L["None"]));
+            foreach (var c in folders.OrderBy(x => x.Name)) Categories.Add(c);
+        }
+        var all = cachedShortcuts;
         IEnumerable<Shortcut> selected = all.Where(x => (x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) || x.Trigger.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Text.Contains(search, StringComparison.CurrentCultureIgnoreCase)) && (!category.HasValue || x.CategoryId == category) && (filter == 0 || x.Enabled == (filter == 1)));
         if (Section == "Favorites") selected = selected.Where(x => x.Favorite);
         if (Section == "Recent") selected = selected.Where(x => x.LastUsed.HasValue).OrderByDescending(x => x.LastUsed);
         else selected = sort switch { 1 => selected.OrderByDescending(x => x.UsageCount), 2 => selected.OrderByDescending(x => x.Modified), _ => selected.OrderBy(x => x.Name) };
-        var names = repository.Categories().ToDictionary(x => x.Id, x => x.Name);
-        Items.Clear(); foreach (var s in selected) Items.Add(new(s, s.CategoryId is Guid id ? names.GetValueOrDefault(id, L["None"]) : L["None"]));
-        Categories.Clear(); Categories.Add(new(Guid.Empty, L["None"])); foreach (var c in repository.Categories().OrderBy(x => x.Name)) Categories.Add(c);
+        var selectedId = Selected?.Id;
+        Items = new(selected.Select(s => new ShortcutRow(s, s.CategoryId is Guid id ? folderNames.GetValueOrDefault(id, L["None"]) : L["None"])));
+        SelectedRow = Items.FirstOrDefault(x => x.Model.Id == selectedId);
+        Notify(nameof(Items)); Notify(nameof(SelectedRow));
         Notify(nameof(Status));
     }
     public void Save(Shortcut shortcut)

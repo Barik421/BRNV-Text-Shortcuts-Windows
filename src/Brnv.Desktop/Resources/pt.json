@@ -128,5 +128,6 @@
   "FolderName": "Nome da pasta",
   "SelectShortcuts": "Selecionar atalhos",
   "MoveNote": "Os atalhos selecionados serão movidos da pasta atual.",
-  "DisabledStatus": "Desativado"
+  "DisabledStatus": "Desativado",
+  "ConfirmDeleteFolder": "Excluir esta pasta? Seus atalhos serão mantidos sem pasta."
 }

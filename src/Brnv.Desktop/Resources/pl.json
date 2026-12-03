@@ -128,5 +128,6 @@
   "FolderName": "Nazwa folderu",
   "SelectShortcuts": "Wybierz skróty",
   "MoveNote": "Wybrane skróty zostaną przeniesione z obecnego folderu.",
-  "DisabledStatus": "Wyłączony"
+  "DisabledStatus": "Wyłączony",
+  "ConfirmDeleteFolder": "Usunąć ten folder? Jego skróty zostaną zachowane bez folderu."
 }
