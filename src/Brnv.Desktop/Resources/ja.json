@@ -127,5 +127,6 @@
   "MoveFolder": "フォルダーに移動",
   "FolderName": "フォルダー名",
   "SelectShortcuts": "ショートカットを選択",
-  "MoveNote": "選択したショートカットは現在のフォルダーから移動されます。"
+  "MoveNote": "選択したショートカットは現在のフォルダーから移動されます。",
+  "DisabledStatus": "無効"
 }

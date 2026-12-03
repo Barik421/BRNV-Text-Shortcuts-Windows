@@ -57,3 +57,10 @@ No real user shortcuts, customer content or credentials were used. The smoke che
 Physical-keyboard global expansion in target applications, all keyboard layouts, real password-field behavior, clipboard preservation under third-party managers, startup/sign-in, native tray shutdown behavior, Windows 10 coverage, signed MSIX, Store certification, performance budgets and cloud integrations remain unverified. Computer-use keystrokes are injected and deliberately ignored by the engine, so they cannot establish real-keyboard expansion compatibility. Follow WINDOWS-TESTING.md before release.
 
 The GitHub workflow is configured but has not been run on GitHub in this session. No commits, pushes, Store submissions or extension-repository modifications were performed.
+
+## UI polish — 2026-12-03
+- Release build and all 34 automated tests passed; localization key parity includes DisabledStatus.
+- Power action moved last; library slogan hidden; search uses one outer focus border.
+- Tray renderer now centers text and images against the same row bounds.
+- Visual verification of this revision remains pending: the running tray instance locked the default publish directory. A separate self-contained build is available under artifacts/ui-update.
+

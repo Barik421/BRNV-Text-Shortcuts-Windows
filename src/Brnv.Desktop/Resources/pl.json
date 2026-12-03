@@ -127,5 +127,6 @@
   "MoveFolder": "Przenieś do folderu",
   "FolderName": "Nazwa folderu",
   "SelectShortcuts": "Wybierz skróty",
-  "MoveNote": "Wybrane skróty zostaną przeniesione z obecnego folderu."
+  "MoveNote": "Wybrane skróty zostaną przeniesione z obecnego folderu.",
+  "DisabledStatus": "Wyłączony"
 }

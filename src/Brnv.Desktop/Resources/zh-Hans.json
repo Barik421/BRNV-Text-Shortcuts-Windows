@@ -127,5 +127,6 @@
   "MoveFolder": "移动到文件夹",
   "FolderName": "文件夹名称",
   "SelectShortcuts": "选择快捷短语",
-  "MoveNote": "所选快捷短语将从当前文件夹移入。"
+  "MoveNote": "所选快捷短语将从当前文件夹移入。",
+  "DisabledStatus": "已停用"
 }

@@ -127,5 +127,6 @@
   "MoveFolder": "Перемістити до папки",
   "BackFolders": "До папок",
   "FolderName": "Назва папки",
-  "AddExisting": "Додати наявні шорткати"
+  "AddExisting": "Додати наявні шорткати",
+  "DisabledStatus": "Вимкнено"
 }

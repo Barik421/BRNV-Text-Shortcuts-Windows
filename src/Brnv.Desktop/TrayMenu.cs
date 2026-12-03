@@ -16,14 +16,14 @@ internal sealed class TrayMenu : ContextMenuStrip
         Font = new Font("Segoe UI", 10);
         Padding = new Padding(6);
         ShowImageMargin = true;
-        ImageScalingSize = new Size(20, 20);
+        ImageScalingSize = new Size(18, 18);
         Renderer = new MenuRenderer();
     }
     public void AddAction(string label, string glyph, Action action)
     {
         var bitmap = Icon.Bitmap(glyph, ForeColor);
         images.Add(bitmap);
-        var item = new ToolStripMenuItem(label, bitmap) { Padding = new Padding(10, 7, 12, 7), ImageScaling = ToolStripItemImageScaling.SizeToFit };
+        var item = new ToolStripMenuItem(label, bitmap) { Padding = new Padding(8, 8, 12, 8), ImageScaling = ToolStripItemImageScaling.SizeToFit, TextAlign = ContentAlignment.MiddleLeft, ImageAlign = ContentAlignment.MiddleCenter };
         item.Click += (_, _) => action(); Items.Add(item);
     }
     protected override void Dispose(bool disposing)
@@ -66,6 +66,24 @@ internal sealed class TrayMenu : ContextMenuStrip
             e.Graphics.DrawLine(pen, 10, e.Item.Height / 2, e.Item.Width - 10, e.Item.Height / 2);
         }
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
-        { e.TextColor = e.ToolStrip?.ForeColor ?? Palette("TextBrush"); base.OnRenderItemText(e); }
+        {
+            // Text and image use the same row center, independent of font baseline
+            // and the native image rectangle's asymmetric padding.
+            var bounds = e.TextRectangle;
+            bounds.Y = 0; bounds.Height = e.Item.Height;
+            TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, bounds,
+                e.ToolStrip?.ForeColor ?? Palette("TextBrush"),
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        }
+        protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)
+        {
+            if (e.Image == null) return;
+            var size = Math.Max(1, (int)Math.Round(18 * e.Graphics.DpiX / 96));
+            var bounds = new Rectangle(e.ImageRectangle.Left + (e.ImageRectangle.Width - size) / 2,
+                (e.Item.Height - size) / 2, size, size);
+            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            e.Graphics.DrawImage(e.Image, bounds);
+        }
     }
 }

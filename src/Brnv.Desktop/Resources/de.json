@@ -127,5 +127,6 @@
   "MoveFolder": "In Ordner verschieben",
   "FolderName": "Ordnername",
   "SelectShortcuts": "Shortcuts auswählen",
-  "MoveNote": "Ausgewählte Shortcuts werden aus ihrem bisherigen Ordner verschoben."
+  "MoveNote": "Ausgewählte Shortcuts werden aus ihrem bisherigen Ordner verschoben.",
+  "DisabledStatus": "Deaktiviert"
 }

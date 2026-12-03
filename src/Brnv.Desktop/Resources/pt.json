@@ -127,5 +127,6 @@
   "MoveFolder": "Mover para pasta",
   "FolderName": "Nome da pasta",
   "SelectShortcuts": "Selecionar atalhos",
-  "MoveNote": "Os atalhos selecionados serão movidos da pasta atual."
+  "MoveNote": "Os atalhos selecionados serão movidos da pasta atual.",
+  "DisabledStatus": "Desativado"
 }

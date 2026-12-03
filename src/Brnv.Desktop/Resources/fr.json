@@ -127,5 +127,6 @@
   "MoveFolder": "Déplacer vers un dossier",
   "FolderName": "Nom du dossier",
   "SelectShortcuts": "Sélectionner des raccourcis",
-  "MoveNote": "Les raccourcis sélectionnés seront déplacés de leur dossier actuel."
+  "MoveNote": "Les raccourcis sélectionnés seront déplacés de leur dossier actuel.",
+  "DisabledStatus": "Désactivé"
 }

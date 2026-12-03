@@ -127,5 +127,6 @@
   "MoveFolder": "Move to folder",
   "BackFolders": "Back to folders",
   "FolderName": "Folder name",
-  "AddExisting": "Add existing shortcuts"
+  "AddExisting": "Add existing shortcuts",
+  "DisabledStatus": "Disabled"
 }

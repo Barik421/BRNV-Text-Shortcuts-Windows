@@ -127,5 +127,6 @@
   "MoveFolder": "Mover a carpeta",
   "FolderName": "Nombre de carpeta",
   "SelectShortcuts": "Seleccionar atajos",
-  "MoveNote": "Los atajos seleccionados se moverán de su carpeta actual."
+  "MoveNote": "Los atajos seleccionados se moverán de su carpeta actual.",
+  "DisabledStatus": "Desactivado"
 }

@@ -127,5 +127,6 @@
   "MoveFolder": "폴더로 이동",
   "FolderName": "폴더 이름",
   "SelectShortcuts": "단축어 선택",
-  "MoveNote": "선택한 단축어가 현재 폴더에서 이동됩니다."
+  "MoveNote": "선택한 단축어가 현재 폴더에서 이동됩니다.",
+  "DisabledStatus": "비활성화됨"
 }
