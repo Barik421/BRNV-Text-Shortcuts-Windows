@@ -18,9 +18,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly Repository repository;
     public Settings Preferences { get; }
     public Localization L => Localization.Current;
-    public sealed record ShortcutRow(Shortcut Model, string Category)
+    public sealed record ShortcutRow(Shortcut Model, string Category, int Number = 0)
     {
         public string Name => Model.Name;
+        public string DisplayName => Number > 0 ? $"{Number}. {Name}" : Name;
         public string Trigger => Model.Trigger;
         public string Text => Model.Text.Length <= 240 ? Model.Text : Model.Text[..(char.IsHighSurrogate(Model.Text[239]) ? 239 : 240)] + "…";
         public long UsageCount => Model.UsageCount;
@@ -63,7 +64,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (Section == "Recent") selected = selected.Where(x => x.LastUsed.HasValue).OrderByDescending(x => x.LastUsed);
         else selected = sort switch { 1 => selected.OrderByDescending(x => x.UsageCount), 2 => selected.OrderByDescending(x => x.Modified), _ => selected.OrderBy(x => x.Name) };
         var selectedId = Selected?.Id;
-        Items = new(selected.Select(s => new ShortcutRow(s, s.CategoryId is Guid id ? folderNames.GetValueOrDefault(id, L["None"]) : L["None"])));
+        Items = new(selected.Select((s, index) => new ShortcutRow(s, s.CategoryId is Guid id ? folderNames.GetValueOrDefault(id, L["None"]) : L["None"], Preferences.NumberShortcuts ? index + 1 : 0)));
         SelectedRow = Items.FirstOrDefault(x => x.Model.Id == selectedId);
         Notify(nameof(Items)); Notify(nameof(SelectedRow));
         Notify(nameof(Status));

@@ -13,6 +13,29 @@ public sealed class HardeningTests(ITestOutputHelper output) : IDisposable
     private readonly string directory = Path.Combine(Path.GetTempPath(), "brnv-hardening-" + Guid.NewGuid());
     private Repository Open(string name = "library.db") => new(Path.Combine(directory, name));
     private static Shortcut Sample(string text, string trigger = ";sample") => new() { Name = "Synthetic", Trigger = trigger, Text = text };
+    [Fact]
+    public void NumberingDefaultsOffPersistsAndFollowsVisibleOrder()
+    {
+        using var db = Open();
+        var a = Sample("first", ";first") with { Name = "Alpha", Favorite = true };
+        var b = Sample("second", ";second") with { Name = "Beta", UsageCount = 5 };
+        db.Save(a); db.Save(b);
+        var settings = JsonSerializer.Deserialize<Settings>("{}")!;
+        Assert.False(settings.NumberShortcuts);
+        var vm = new MainViewModel(db, settings);
+        Assert.All(vm.Items, row => Assert.Equal(row.Name, row.DisplayName));
+        settings.CopyFrom(new Settings { NumberShortcuts = true }); db.SaveSettings(settings);
+        Assert.True(db.LoadSettings().NumberShortcuts); vm.Refresh(false);
+        Assert.Equal(new[] { "1. Alpha", "2. Beta" }, vm.Items.Select(r => r.DisplayName));
+        vm.Sort = 1; Assert.Equal(new[] { "1. Beta", "2. Alpha" }, vm.Items.Select(r => r.DisplayName));
+        vm.Search = "first"; Assert.Equal("1. Alpha", Assert.Single(vm.Items).DisplayName);
+        vm.Search = ""; vm.Section = "Favorites"; vm.Refresh(false);
+        Assert.Equal("1. Alpha", Assert.Single(vm.Items).DisplayName);
+        var folder = db.CreateFolder("Work", [b.Id]); vm.Reload(); vm.Section = "Folder"; vm.CategoryFilter = folder.Id;
+        Assert.Equal("1. Beta", Assert.Single(vm.Items).DisplayName);
+        settings.NumberShortcuts = false; vm.Refresh(false); Assert.Equal("Beta", Assert.Single(vm.Items).DisplayName);
+        Assert.Equal(new[] { "Alpha", "Beta" }, db.Shortcuts().OrderBy(s => s.Name).Select(s => s.Name));
+    }
 
     public static IEnumerable<object[]> TextCases()
     {

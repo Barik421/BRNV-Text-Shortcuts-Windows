@@ -82,3 +82,16 @@ The GitHub workflow is configured but has not been run on GitHub in this session
 
 - Updated retention to the latest and previous daily copy. The interval remains 24 hours; old copies are removed only after successful creation and integrity verification. No copy-selection menu was reintroduced.
 - Release build passed with zero warnings/errors and all 56 tests passed, including retention, legacy migration and failure preservation.
+
+## Version 0.2.0 settings — 2026-12-03
+
+- Release build passed with zero warnings/errors; 57 tests passed. Tests cover backup default-on with explicit opt-out preservation, numbering default-off/persistence, sorting/search/folder/favorites numbering and unchanged stored names. All eleven About translations use a version placeholder.
+- Version is 0.2.0 in Directory.Build.props and 0.2.0.0 in the MSIX template; the Settings About label reads the assembly version.
+- All five existing artifact folders were republished. Observed the numbering toggle off, About 0.2.0 and the Open backup folder button in the Ukrainian dark-theme UI.
+
+## Single-instance activation — 2026-12-03
+
+- Release build passed with zero warnings/errors; all 60 tests passed. Added current-user pipe tests for repeated activation, invalid clients and missing-server timeout.
+- Observed on Windows: close-to-tray hid the window; launching the same executable restored the same window handle without an already-running dialog. Minimizing and launching another updated artifact path also restored the existing window; one Brnv.Desktop process remained.
+- Registered TaskbarCreated handling to re-add the tray icon after Explorer restart. An actual Explorer restart was not executed.
+- A test exposed pooled SQLite backup destination handles blocking retention of legacy files. Backup destinations now disable connection pooling; regression tests passed.

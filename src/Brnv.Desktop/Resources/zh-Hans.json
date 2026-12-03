@@ -54,7 +54,7 @@
   "Backup": "备份数据库",
   "Restore": "恢复数据库备份",
   "ResetStats": "重置统计",
-  "About": "BRNV Text Shortcuts · 0.1.0 · 免费，支持离线",
+  "About": "BRNV Text Shortcuts · {0} · 免费，支持离线",
   "CloudUnavailable": "云同步尚不可用。本地功能无需账户。",
   "InvalidShortcut": "请输入名称、替换文本及不含空格的 2–64 个字符的触发词。",
   "DuplicateTrigger": "此触发词已被使用。",
@@ -136,5 +136,8 @@
   "LastBackup": "上次成功备份",
   "NoAutomaticCopies": "暂无备份",
   "BackupRunning": "正在创建备份…",
-  "AutoBackupFailed": "无法创建或清理自动备份。请检查可用空间和文件夹访问权限，将在一小时内重试。"
+  "AutoBackupFailed": "无法创建或清理自动备份。请检查可用空间和文件夹访问权限，将在一小时内重试。",
+  "OpenBackupFolder": "打开备份文件夹",
+  "NumberShortcuts": "显示快捷文本编号",
+  "ActivationFailed": "无法打开正在运行的应用。它可能正在启动或关闭，请稍等后重试。"
 }

@@ -54,7 +54,7 @@
   "Backup": "Create database backup",
   "Restore": "Restore database backup",
   "ResetStats": "Reset statistics",
-  "About": "BRNV Text Shortcuts · 0.1.0 · Free, offline-first",
+  "About": "BRNV Text Shortcuts · {0} · Free, offline-first",
   "CloudUnavailable": "Cloud synchronization is not yet available. All local features work without an account. Google sign-in will arrive with a verified synchronization integration.",
   "InvalidShortcut": "Enter a name, replacement text, and a trigger of 2–64 characters without whitespace.",
   "DuplicateTrigger": "This trigger is already in use.",
@@ -136,5 +136,8 @@
   "LastBackup": "Last successful copy",
   "NoAutomaticCopies": "No copies yet",
   "BackupRunning": "Creating a backup…",
-  "AutoBackupFailed": "Could not create or clean up automatic backups. Check free disk space and folder access; retry runs within an hour."
+  "AutoBackupFailed": "Could not create or clean up automatic backups. Check free disk space and folder access; retry runs within an hour.",
+  "OpenBackupFolder": "Open backup folder",
+  "NumberShortcuts": "Show shortcut numbers",
+  "ActivationFailed": "Could not open the running app. It may still be starting or closing. Wait a moment and try again."
 }

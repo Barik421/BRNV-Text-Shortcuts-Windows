@@ -14,6 +14,8 @@ public partial class App : System.Windows.Application
     public static string DataDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BRNV", "TextShortcuts");
     private Mutex? mutex;
     private bool ownsMutex;
+    private InstanceActivation? activation;
+    private static string ActivationPipe => "BRNV.TextShortcuts.Activate." + System.Diagnostics.Process.GetCurrentProcess().SessionId;
     private Repository? repository;
     private Settings settings = new();
     private MainViewModel? vm;
@@ -21,6 +23,7 @@ public partial class App : System.Windows.Application
     private Forms.NotifyIcon? tray;
     private System.Windows.Controls.ContextMenu? trayMenu;
     private HwndSource? source;
+    private readonly uint taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private MainWindow? window;
     public bool Exiting { get; private set; }
     public bool IsDarkTheme { get; private set; }
@@ -31,7 +34,7 @@ public partial class App : System.Windows.Application
         catch { settings.Theme = previous; throw; }
     }
     public IAnalyticsService Analytics { get; } = new PrivateAnalytics();
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e); Motion.Initialize(); Localization.Current.SetLanguage("System");
         DispatcherUnhandledException += (_, args) =>
@@ -39,8 +42,15 @@ public partial class App : System.Windows.Application
             if (args.Exception is OutOfMemoryException) return;
             settings.Enabled = false; engine?.Reset(); vm?.Notify(nameof(MainViewModel.Status)); Notify("Error"); args.Handled = true;
         };
-        mutex = new Mutex(true, "Local\\BRNV.TextShortcuts", out ownsMutex);
-        if (!ownsMutex) { MessageBox.Show(Localization.Current["AlreadyRunning"], "BRNV Text Shortcuts"); Shutdown(); return; }
+        mutex = new Mutex(false, "Local\\BRNV.TextShortcuts");
+        try { ownsMutex = mutex.WaitOne(0); } catch (AbandonedMutexException) { ownsMutex = true; }
+        if (!ownsMutex)
+        {
+            if (!e.Args.Contains("--startup") && !await InstanceActivation.RequestAsync(ActivationPipe, pid => AllowSetForegroundWindow((uint)pid)))
+                MessageBox.Show(Localization.Current["ActivationFailed"], "BRNV Text Shortcuts");
+            Shutdown(); return;
+        }
+        activation = new InstanceActivation(ActivationPipe, () => Dispatcher.BeginInvoke(new Action(() => { if (!Exiting) { Open(); UpdateTray(); } })));
         try
         {
             repository = new Repository(Path.Combine(DataDirectory, "library.db")); settings = repository.LoadSettings(); repository.SaveSettings(settings);
@@ -99,7 +109,12 @@ public partial class App : System.Windows.Application
         UnregisterHotKey(source.Handle, 1); return RegisterHotKey(source.Handle, 1, 0x4003, (uint)(0x70 + key - 1));
     }
     private nint WindowMessage(nint hwnd, int msg, nint wparam, nint lparam, ref bool handled)
-    { if (msg == 0x312 && wparam == 1) { Toggle(); handled = true; } return 0; }
+    {
+        if (msg == 0x312 && wparam == 1) { Toggle(); handled = true; }
+        if (taskbarCreated != 0 && (uint)msg == taskbarCreated)
+            Dispatcher.BeginInvoke(new Action(() => { if (!Exiting && tray != null) { tray.Visible = false; tray.Visible = true; UpdateTray(); } }));
+        return 0;
+    }
     private void UpdateTray()
     {
         var l = Localization.Current;
@@ -147,7 +162,14 @@ public partial class App : System.Windows.Application
     }
     public static void OpenExtension() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://chromewebstore.google.com/detail/brnv-text-shortcuts/gknleebgchfajpjiijjmbbikfpdabmon") { UseShellExecute = true });
     public void StyleWindow(Window target) { var value = IsDarkTheme ? 1 : 0; DwmSetWindowAttribute(new WindowInteropHelper(target).EnsureHandle(), 20, ref value, sizeof(int)); }
-    private void Open() { window?.Show(); if (window != null) { window.WindowState = WindowState.Normal; window.Activate(); } }
+    private void Open()
+    {
+        if (window == null || Exiting) return;
+        window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+        if (source != null) SetForegroundWindow(source.Handle);
+    }
     private void Notify(string key) => tray?.ShowBalloonTip(3000, "BRNV Text Shortcuts", Localization.Current[key], Forms.ToolTipIcon.Info);
     private void SystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) => Dispatcher.BeginInvoke(new Action(ApplyTheme));
     private void ApplyTheme()
@@ -172,11 +194,14 @@ public partial class App : System.Windows.Application
     public async void ExitApplication() { if (Exiting) return; Exiting = true; backupTimer?.Stop(); engine?.Dispose(); if (backupJob != null) await backupJob; Shutdown(); }
     protected override void OnExit(ExitEventArgs e)
     {
-        Exiting = true; SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
+        Exiting = true; activation?.Dispose(); SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
         engine?.Dispose(); if (source != null) { UnregisterHotKey(source.Handle, 1); source.RemoveHook(WindowMessage); }
         if (trayMenu != null) trayMenu.IsOpen = false;
         tray?.ContextMenuStrip?.Dispose(); tray?.Dispose(); repository?.Dispose(); if (ownsMutex) mutex?.ReleaseMutex(); mutex?.Dispose(); base.OnExit(e);
     }
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(uint processId);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessage(string message);
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint hwnd, int id);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);

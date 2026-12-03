@@ -54,7 +54,7 @@
   "Backup": "Datenbank sichern",
   "Restore": "Datenbanksicherung wiederherstellen",
   "ResetStats": "Statistik zurücksetzen",
-  "About": "BRNV Text Shortcuts · 0.1.0 · Kostenlos, offline nutzbar",
+  "About": "BRNV Text Shortcuts · {0} · Kostenlos, offline nutzbar",
   "CloudUnavailable": "Cloud-Synchronisierung ist noch nicht verfügbar. Lokale Funktionen benötigen kein Konto.",
   "InvalidShortcut": "Name, Ersetzungstext und einen Auslöser mit 2–64 Zeichen ohne Leerzeichen eingeben.",
   "DuplicateTrigger": "Dieser Auslöser wird bereits verwendet.",
@@ -136,5 +136,8 @@
   "LastBackup": "Letzte erfolgreiche Kopie",
   "NoAutomaticCopies": "Noch keine Kopien",
   "BackupRunning": "Sicherung wird erstellt…",
-  "AutoBackupFailed": "Automatische Kopien konnten nicht erstellt oder bereinigt werden. Speicherplatz und Ordnerzugriff prüfen; erneuter Versuch innerhalb einer Stunde."
+  "AutoBackupFailed": "Automatische Kopien konnten nicht erstellt oder bereinigt werden. Speicherplatz und Ordnerzugriff prüfen; erneuter Versuch innerhalb einer Stunde.",
+  "OpenBackupFolder": "Sicherungsordner öffnen",
+  "NumberShortcuts": "Shortcut-Nummern anzeigen",
+  "ActivationFailed": "Die laufende App konnte nicht geöffnet werden. Sie startet oder beendet sich möglicherweise noch. Bitte kurz warten und erneut versuchen."
 }

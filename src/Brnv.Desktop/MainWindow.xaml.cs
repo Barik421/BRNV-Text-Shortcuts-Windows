@@ -146,6 +146,7 @@ public partial class MainWindow : Window
         var appearance = SettingsCard("Appearance", "Appearance");
         Choice(appearance, "Theme", s, nameof(s.Theme), ["System", "Light", "Dark"]);
         Choice(appearance, "Language", s, nameof(s.Language), ["System", .. Localization.Languages.Keys]);
+        Check(appearance, "NumberShortcuts", s, nameof(s.NumberShortcuts));
         var behavior = SettingsCard("Behavior", "Monitor");
         Check(behavior, "Startup", s, nameof(s.Startup)); Check(behavior, "CloseTray", s, nameof(s.CloseToTray)); Check(behavior, "MinimizeTray", s, nameof(s.MinimizeToTray));
         var expansion = SettingsCard("Expansion", "Text");
@@ -165,7 +166,7 @@ public partial class MainWindow : Window
         Button(row, "Export", () => FileAction(true, "JSON|*.json", path => File.WriteAllText(path, repository.Export())));
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
         Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => RestoreBackup(path)));
-        Label(Page, "About");
+        Page.Children.Add(new TextBlock { Text = string.Format(L["About"], typeof(MainWindow).Assembly.GetName().Version!.ToString(3)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 5) });
         Button(Page, "SaveSettings", () => Run(() => { app.SaveSettings(s); UpdateLabels(); ShowPage("Settings"); }));
     }
     private void FileAction(bool save, string filter, Action<string> action) => Run(() => { if (save) { var dialog = new SaveFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } else { var dialog = new OpenFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } });

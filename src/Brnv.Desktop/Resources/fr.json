@@ -54,7 +54,7 @@
   "Backup": "Sauvegarder la base de données",
   "Restore": "Restaurer la sauvegarde",
   "ResetStats": "Réinitialiser les statistiques",
-  "About": "BRNV Text Shortcuts · 0.1.0 · Gratuit, utilisable hors ligne",
+  "About": "BRNV Text Shortcuts · {0} · Gratuit, utilisable hors ligne",
   "CloudUnavailable": "La synchronisation cloud n'est pas encore disponible. Les fonctions locales ne nécessitent aucun compte.",
   "InvalidShortcut": "Saisissez un nom, un texte et un déclencheur de 2 à 64 caractères sans espaces.",
   "DuplicateTrigger": "Ce déclencheur est déjà utilisé.",
@@ -136,5 +136,8 @@
   "LastBackup": "Dernière copie réussie",
   "NoAutomaticCopies": "Aucune copie",
   "BackupRunning": "Création d’une sauvegarde…",
-  "AutoBackupFailed": "Impossible de créer ou de nettoyer les copies automatiques. Vérifiez l’espace libre et l’accès au dossier ; nouvel essai dans l’heure."
+  "AutoBackupFailed": "Impossible de créer ou de nettoyer les copies automatiques. Vérifiez l’espace libre et l’accès au dossier ; nouvel essai dans l’heure.",
+  "OpenBackupFolder": "Ouvrir le dossier des sauvegardes",
+  "NumberShortcuts": "Afficher les numéros des raccourcis",
+  "ActivationFailed": "Impossible d’ouvrir l’application en cours. Elle démarre ou se ferme peut-être. Patientez puis réessayez."
 }

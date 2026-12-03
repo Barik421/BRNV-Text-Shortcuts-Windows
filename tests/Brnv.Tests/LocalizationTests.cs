@@ -27,6 +27,8 @@ public sealed class LocalizationTests
             var strings = Read(code);
             Assert.Equal(baseline.Keys.Order(), strings.Keys.Order());
             Assert.All(strings.Values, s => Assert.False(string.IsNullOrWhiteSpace(s)));
+            Assert.Contains("{0}", strings["About"]);
+            Assert.Contains("0.2.0", string.Format(strings["About"], "0.2.0"));
             if (code != "en") Assert.NotEqual(baseline["All"], strings["All"]);
         }
     }

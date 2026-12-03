@@ -5,6 +5,12 @@ namespace Brnv.Desktop;
 
 public partial class App
 {
+    public static string BackupDirectory => Path.Combine(DataDirectory, "backups");
+    public static void OpenBackupDirectory()
+    {
+        Directory.CreateDirectory(BackupDirectory);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(BackupDirectory) { UseShellExecute = true });
+    }
     private AutomaticBackupService? backupService;
     private DispatcherTimer? backupTimer;
     private Task<BackupResult>? backupJob;
@@ -16,7 +22,7 @@ public partial class App
 
     private void StartBackups()
     {
-        backupService = new(Path.Combine(DataDirectory, "library.db"), Path.Combine(DataDirectory, "backups"));
+        backupService = new(Path.Combine(DataDirectory, "library.db"), BackupDirectory);
         backupTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
         backupTimer.Tick += (_, _) => _ = CheckBackupsAsync();
         backupTimer.Start(); _ = CheckBackupsAsync();

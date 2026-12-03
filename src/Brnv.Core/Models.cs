@@ -32,7 +32,8 @@ public sealed class Settings
     public string PauseKey { get; set; } = "F8";
     public bool ClipboardInsertion { get; set; }
     public bool AnalyticsConsent { get; set; }
-    public bool AutomaticBackups { get; set; }
+    public bool AutomaticBackups { get; set; } = true;
+    public bool NumberShortcuts { get; set; }
     public int CharactersPerMinute { get; set; } = 200;
     public string DeviceId { get; set; } = Guid.NewGuid().ToString("N");
     public string InstallationId { get; set; } = Guid.NewGuid().ToString("N");
@@ -43,6 +44,7 @@ public sealed class Settings
         ExcludedApps = value.ExcludedApps; PauseKey = value.PauseKey; ClipboardInsertion = value.ClipboardInsertion;
         AnalyticsConsent = value.AnalyticsConsent; CharactersPerMinute = value.CharactersPerMinute;
         AutomaticBackups = value.AutomaticBackups;
+        NumberShortcuts = value.NumberShortcuts;
     }
 }
 public sealed record Archive(int SchemaVersion, List<Shortcut> Shortcuts, List<Category> Categories);

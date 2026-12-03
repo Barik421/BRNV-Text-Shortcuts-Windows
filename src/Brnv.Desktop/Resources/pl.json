@@ -54,7 +54,7 @@
   "Backup": "Utwórz kopię bazy",
   "Restore": "Przywróć kopię bazy",
   "ResetStats": "Wyzeruj statystyki",
-  "About": "BRNV Text Shortcuts · 0.1.0 · Bezpłatnie, offline",
+  "About": "BRNV Text Shortcuts · {0} · Bezpłatnie, offline",
   "CloudUnavailable": "Synchronizacja w chmurze jest jeszcze niedostępna. Funkcje lokalne nie wymagają konta.",
   "InvalidShortcut": "Wpisz nazwę, tekst i wyzwalacz o długości 2–64 znaków bez spacji.",
   "DuplicateTrigger": "Ten wyzwalacz jest już używany.",
@@ -136,5 +136,8 @@
   "LastBackup": "Ostatnia udana kopia",
   "NoAutomaticCopies": "Brak kopii",
   "BackupRunning": "Tworzenie kopii…",
-  "AutoBackupFailed": "Nie udało się utworzyć lub usunąć starych kopii automatycznych. Sprawdź wolne miejsce i dostęp do folderu; ponowna próba nastąpi w ciągu godziny."
+  "AutoBackupFailed": "Nie udało się utworzyć lub usunąć starych kopii automatycznych. Sprawdź wolne miejsce i dostęp do folderu; ponowna próba nastąpi w ciągu godziny.",
+  "OpenBackupFolder": "Otwórz folder kopii",
+  "NumberShortcuts": "Pokazuj numery skrótów",
+  "ActivationFailed": "Nie udało się otworzyć działającej aplikacji. Może się jeszcze uruchamiać lub zamykać. Poczekaj chwilę i spróbuj ponownie."
 }

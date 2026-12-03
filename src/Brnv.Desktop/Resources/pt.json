@@ -54,7 +54,7 @@
   "Backup": "Criar backup do banco de dados",
   "Restore": "Restaurar backup do banco de dados",
   "ResetStats": "Redefinir estatísticas",
-  "About": "BRNV Text Shortcuts · 0.1.0 · Gratuito, funciona offline",
+  "About": "BRNV Text Shortcuts · {0} · Gratuito, funciona offline",
   "CloudUnavailable": "A sincronização na nuvem ainda não está disponível. As funções locais não exigem conta.",
   "InvalidShortcut": "Informe nome, texto e um gatilho de 2–64 caracteres sem espaços.",
   "DuplicateTrigger": "Este gatilho já está em uso.",
@@ -136,5 +136,8 @@
   "LastBackup": "Última cópia bem-sucedida",
   "NoAutomaticCopies": "Ainda não há cópias",
   "BackupRunning": "Criando backup…",
-  "AutoBackupFailed": "Não foi possível criar ou limpar as cópias automáticas. Verifique o espaço livre e o acesso à pasta; nova tentativa em até uma hora."
+  "AutoBackupFailed": "Não foi possível criar ou limpar as cópias automáticas. Verifique o espaço livre e o acesso à pasta; nova tentativa em até uma hora.",
+  "OpenBackupFolder": "Abrir pasta de backups",
+  "NumberShortcuts": "Mostrar números dos atalhos",
+  "ActivationFailed": "Não foi possível abrir o aplicativo em execução. Ele pode estar iniciando ou fechando. Aguarde um momento e tente novamente."
 }

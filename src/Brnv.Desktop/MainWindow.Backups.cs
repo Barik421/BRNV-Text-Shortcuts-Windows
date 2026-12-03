@@ -17,7 +17,10 @@ public partial class MainWindow
         panel.Children.Add(backupStatus);
         restoreAutomatic = new Button { Content = L["Restore"], HorizontalAlignment = HorizontalAlignment.Left };
         restoreAutomatic.Click += (_, _) => { if (app.AutomaticCopies.FirstOrDefault() is { } copy) RestoreBackup(copy.Path); };
-        panel.Children.Add(restoreAutomatic); RefreshBackupStatus();
+        var actions = new WrapPanel(); panel.Children.Add(actions);
+        actions.Children.Add(restoreAutomatic);
+        Button(actions, "OpenBackupFolder", () => Run(App.OpenBackupDirectory));
+        RefreshBackupStatus();
     }
     public void RefreshBackupStatus()
     {

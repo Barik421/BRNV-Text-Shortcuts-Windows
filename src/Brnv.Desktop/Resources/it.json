@@ -54,7 +54,7 @@
   "Backup": "Crea backup del database",
   "Restore": "Ripristina backup del database",
   "ResetStats": "Azzera statistiche",
-  "About": "BRNV Text Shortcuts · 0.1.0 · Gratuito, funziona offline",
+  "About": "BRNV Text Shortcuts · {0} · Gratuito, funziona offline",
   "CloudUnavailable": "La sincronizzazione cloud non è ancora disponibile. Le funzioni locali non richiedono un account.",
   "InvalidShortcut": "Inserisci nome, testo e un attivatore di 2–64 caratteri senza spazi.",
   "DuplicateTrigger": "Questo attivatore è già in uso.",
@@ -136,5 +136,8 @@
   "LastBackup": "Ultima copia riuscita",
   "NoAutomaticCopies": "Nessuna copia",
   "BackupRunning": "Creazione del backup…",
-  "AutoBackupFailed": "Impossibile creare o ripulire le copie automatiche. Controlla lo spazio libero e l’accesso alla cartella; nuovo tentativo entro un’ora."
+  "AutoBackupFailed": "Impossibile creare o ripulire le copie automatiche. Controlla lo spazio libero e l’accesso alla cartella; nuovo tentativo entro un’ora.",
+  "OpenBackupFolder": "Apri cartella dei backup",
+  "NumberShortcuts": "Mostra i numeri delle scorciatoie",
+  "ActivationFailed": "Impossibile aprire l’app in esecuzione. Potrebbe essere in avvio o in chiusura. Attendi e riprova."
 }

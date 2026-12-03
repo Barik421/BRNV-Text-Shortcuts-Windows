@@ -97,12 +97,14 @@ public sealed class AutomaticBackupTests : IDisposable
         Seed(); var service = Service(); await service.CheckAsync(true, start);
         Assert.Single((await service.CheckAsync(true, start.AddDays(-1))).Copies);
     }
-    [Fact] public void PreferenceDefaultsOffAndPersistsAndCopies()
+    [Fact] public void PreferenceDefaultsOnAndRespectsExplicitOptOut()
     {
-        Assert.False(JsonSerializer.Deserialize<Settings>("{}")!.AutomaticBackups);
+        Assert.True(JsonSerializer.Deserialize<Settings>("{}")!.AutomaticBackups);
         var settings = new Settings(); settings.CopyFrom(new Settings { AutomaticBackups = true }); Assert.True(settings.AutomaticBackups);
         using var db = new Repository(Database); db.SaveSettings(settings); Assert.True(db.LoadSettings().AutomaticBackups);
-        settings.CopyFrom(new Settings()); Assert.False(settings.AutomaticBackups);
+        settings.CopyFrom(new Settings { AutomaticBackups = false }); Assert.False(settings.AutomaticBackups);
+        db.SaveSettings(settings); Assert.False(db.LoadSettings().AutomaticBackups);
+        Assert.False(JsonSerializer.Deserialize<Settings>("{\"AutomaticBackups\":false}")!.AutomaticBackups);
     }
     private void SetVersion(int version)
     {

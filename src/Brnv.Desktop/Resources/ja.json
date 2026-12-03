@@ -54,7 +54,7 @@
   "Backup": "データベースをバックアップ",
   "Restore": "バックアップを復元",
   "ResetStats": "統計をリセット",
-  "About": "BRNV Text Shortcuts · 0.1.0 · 無料・オフライン対応",
+  "About": "BRNV Text Shortcuts · {0} · 無料・オフライン対応",
   "CloudUnavailable": "クラウド同期はまだ利用できません。ローカル機能にアカウントは不要です。",
   "InvalidShortcut": "名前、置換テキスト、空白を含まない2～64文字のトリガーを入力してください。",
   "DuplicateTrigger": "このトリガーは既に使われています。",
@@ -136,5 +136,8 @@
   "LastBackup": "前回の成功したコピー",
   "NoAutomaticCopies": "コピーはまだありません",
   "BackupRunning": "バックアップを作成中…",
-  "AutoBackupFailed": "自動コピーの作成または整理に失敗しました。空き容量とフォルダーへのアクセスを確認してください。1時間以内に再試行します。"
+  "AutoBackupFailed": "自動コピーの作成または整理に失敗しました。空き容量とフォルダーへのアクセスを確認してください。1時間以内に再試行します。",
+  "OpenBackupFolder": "バックアップフォルダーを開く",
+  "NumberShortcuts": "ショートカット番号を表示",
+  "ActivationFailed": "実行中のアプリを開けませんでした。起動中または終了中の可能性があります。少し待ってから再試行してください。"
 }

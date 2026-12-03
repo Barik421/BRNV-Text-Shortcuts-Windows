@@ -162,7 +162,7 @@ public sealed class Repository : IDisposable
     public void Backup(string path)
     {
         if (Path.GetFullPath(path).Equals(Path.GetFullPath(connection.DataSource), StringComparison.OrdinalIgnoreCase)) throw new ValidationException("InvalidArchive");
-        using var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ToString()); target.Open(); connection.BackupDatabase(target);
+        using var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()); target.Open(); connection.BackupDatabase(target);
     }
     public void Restore(string path)
     {
