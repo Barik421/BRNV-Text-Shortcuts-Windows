@@ -49,8 +49,8 @@
   "TypingSpeed": "Szacowana szybkość pisania (znaki/minutę)",
   "Analytics": "Zezwalaj na anonimową analitykę, gdy będzie dostępna",
   "AnalyticsNote": "Analityka nie jest skonfigurowana. Ta wersja nie wysyła danych analitycznych.",
-  "Import": "Importuj JSON / CSV",
-  "Export": "Eksportuj JSON / CSV",
+  "Import": "Importuj",
+  "Export": "Eksportuj",
   "Backup": "Utwórz kopię bazy",
   "Restore": "Przywróć kopię bazy",
   "ResetStats": "Wyzeruj statystyki",
@@ -148,5 +148,13 @@
   "ImportTemplates": "Znaleziono polecenia szablonów. W BRNV pozostaną tekstem i nie będą wykonywane. Sprawdź lub wyklucz wpisy.",
   "ImportRowError": "Wpis {0}: {1}",
   "NativeImportNote": "To archiwum BRNV. Identyfikatory i foldery są zachowane; konflikt anuluje cały import.",
-  "IncludeImport": "Uwzględnij w imporcie"
+  "IncludeImport": "Uwzględnij w imporcie",
+  "ImportJson": "Importuj JSON",
+  "ImportCsv": "Importuj CSV",
+  "ExportJson": "Eksportuj JSON",
+  "ExportCsv": "Eksportuj CSV",
+  "ImportFolder": "Importuj folder (JSON)",
+  "ImportToFolder": "Importuj do folderu",
+  "ExportFolder": "Eksportuj folder",
+  "ImportDestination": "Folder docelowy: {0}"
 }

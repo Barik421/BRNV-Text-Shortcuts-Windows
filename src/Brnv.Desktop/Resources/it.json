@@ -49,8 +49,8 @@
   "TypingSpeed": "Velocità stimata (caratteri/minuto)",
   "Analytics": "Consenti analisi anonime quando disponibili",
   "AnalyticsNote": "L'invio di analisi non è configurato. Questa versione non invia dati analitici.",
-  "Import": "Importa JSON / CSV",
-  "Export": "Esporta JSON / CSV",
+  "Import": "Importa",
+  "Export": "Esporta",
   "Backup": "Crea backup del database",
   "Restore": "Ripristina backup del database",
   "ResetStats": "Azzera statistiche",
@@ -148,5 +148,13 @@
   "ImportTemplates": "Sono stati trovati comandi di modello. Rimarranno testo letterale e non verranno eseguiti in BRNV. Controlla o escludi questi record.",
   "ImportRowError": "Record {0}: {1}",
   "NativeImportNote": "Questo è un archivio BRNV. ID e cartelle vengono conservati; i conflitti annullano l’intera importazione.",
-  "IncludeImport": "Includi nell’importazione"
+  "IncludeImport": "Includi nell’importazione",
+  "ImportJson": "Importa JSON",
+  "ImportCsv": "Importa CSV",
+  "ExportJson": "Esporta JSON",
+  "ExportCsv": "Esporta CSV",
+  "ImportFolder": "Importa cartella (JSON)",
+  "ImportToFolder": "Importa nella cartella",
+  "ExportFolder": "Esporta cartella",
+  "ImportDestination": "Cartella di destinazione: {0}"
 }

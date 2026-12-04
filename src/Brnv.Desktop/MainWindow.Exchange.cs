@@ -10,9 +10,22 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow
 {
-    private void ImportShortcuts()
+    private void ExchangeMenu(bool import, Category? folder = null)
     {
-        var dialog = new OpenFileDialog { Filter = "JSON / CSV|*.json;*.csv" };
+        var menu = new ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        foreach (var csv in new[] { false, true })
+        {
+            var item = new MenuItem { Header = L[(import ? "Import" : "Export") + (csv ? "Csv" : "Json")] };
+            item.Click += (_, _) => { if (import) ImportFile(csv, folder); else ExportFile(csv, folder); };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+    private void ImportShortcuts() => ExchangeMenu(true);
+    private void ExportShortcuts() => ExchangeMenu(false);
+    private void ImportFile(bool csv, Category? destination)
+    {
+        var dialog = new OpenFileDialog { Filter = csv ? "CSV|*.csv" : "JSON|*.json" };
         if (dialog.ShowDialog(this) != true) return;
         Run(() =>
         {
@@ -20,20 +33,21 @@ public partial class MainWindow
             string content;
             try { content = File.ReadAllText(dialog.FileName, new UTF8Encoding(false, true)); }
             catch (DecoderFallbackException) { throw new ValidationException("UnsupportedImport"); }
-            PreviewImport(ShortcutExchange.Read(content, Path.GetExtension(dialog.FileName).Equals(".csv", StringComparison.OrdinalIgnoreCase)));
+            PreviewImport(ShortcutExchange.Read(content, csv), destination);
         });
     }
-    private void ExportShortcuts()
+    private void ExportFile(bool csv, Category? folder)
     {
-        var dialog = new SaveFileDialog { Filter = "BRNV JSON|*.json|CSV|*.csv", DefaultExt = ".json", AddExtension = true };
+        var dialog = new SaveFileDialog { Filter = csv ? "CSV|*.csv" : "BRNV JSON|*.json", DefaultExt = csv ? ".csv" : ".json", AddExtension = true };
         if (dialog.ShowDialog(this) != true) return;
         Run(() =>
         {
-            var csv = Path.GetExtension(dialog.FileName).Equals(".csv", StringComparison.OrdinalIgnoreCase);
-            File.WriteAllText(dialog.FileName, csv ? ShortcutExchange.ExportCsv(repository.Shortcuts(), repository.Categories()) : repository.Export(), new UTF8Encoding(csv));
+            var archive = folder == null ? new Archive(1, repository.Shortcuts().ToList(), repository.Categories().ToList())
+                : ShortcutExchange.ExportFolder(repository.Shortcuts(), folder);
+            File.WriteAllText(dialog.FileName, csv ? ShortcutExchange.ExportCsv(archive.Shortcuts, archive.Categories) : JsonSerializer.Serialize(archive), new UTF8Encoding(csv));
         });
     }
-    private void PreviewImport(ImportPreview preview)
+    private void PreviewImport(ImportPreview preview, Category? destination = null)
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) return;
         vm.Section = "Editor"; editorTitle = "Import"; UpdateLabels(); Subtitle.Visibility = Visibility.Collapsed; SelectNavigation("Settings");
@@ -42,6 +56,7 @@ public partial class MainWindow
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top); layout.Children.Add(header);
         header.Children.Add(new TextBlock { Text = string.Format(L["ImportCount"], preview.Native?.Shortcuts.Count ?? preview.Rows.Count), FontSize = 20, Margin = new Thickness(0, 0, 0, 10) });
         Label(header, "ImportReview");
+        if (destination != null) header.Children.Add(new TextBlock { Text = string.Format(L["ImportDestination"], destination.Name), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         if (preview.FormattingRemoved) Label(header, "ImportFormatting");
         if (preview.TemplatesPresent) Label(header, "ImportTemplates");
         var footer = new StackPanel { Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(footer, Dock.Bottom); layout.Children.Add(footer);
@@ -58,16 +73,23 @@ public partial class MainWindow
                     try { Validation.Shortcut(new Shortcut { Name = string.IsNullOrWhiteSpace(row.Name) ? row.Trigger : row.Name, Trigger = row.Trigger, Text = row.Text }, []); }
                     catch (ValidationException ex) { error.Text = string.Format(L["ImportRowError"], i + 1, L[ex.Message]); return; }
                 }
-                var archive = preview.Prepare(repository.Categories());
+                var archive = preview.Prepare(destination == null ? repository.Categories() : []);
+                if (destination != null)
+                {
+                    // Validate the source before removing its folder structure.
+                    using var validation = new Brnv.Storage.Repository(":memory:");
+                    validation.Import(JsonSerializer.Serialize(archive));
+                    archive = ShortcutExchange.IntoFolder(archive, destination);
+                }
                 var combined = repository.Shortcuts().Concat(archive.Shortcuts).GroupBy(s => s.Id).Select(g => g.Last());
                 if (!vm.Preferences.DelimiterMode && TriggerMatcher.HasOverlap(combined)) throw new ValidationException("Overlap");
-                repository.Import(JsonSerializer.Serialize(archive)); vm.Reload(); editorIsDirty = null; ShowPage("All");
+                repository.Import(JsonSerializer.Serialize(archive)); vm.Reload(); editorIsDirty = null; ShowPage(destination == null ? "All" : "Folder", destination?.Id);
                 MessageBox.Show(this, L["Done"], Title);
             }
             catch (Exception ex) { error.Text = ErrorText(ex); }
         });
-        Button(actions, "Cancel", () => { editorIsDirty = null; ShowPage("Settings"); });
-        if (preview.Native != null) { Label(header, "NativeImportNote"); return; }
+        Button(actions, "Cancel", () => { editorIsDirty = null; ShowPage(destination == null ? "Settings" : "Folder", destination?.Id); });
+        if (preview.Native != null) { if (destination == null) Label(header, "NativeImportNote"); return; }
         var body = new Grid { Margin = new Thickness(0, 12, 0, 0) };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) }); body.ColumnDefinitions.Add(new ColumnDefinition()); layout.Children.Add(body);
         var list = new ListBox { Margin = new Thickness(0, 0, 16, 0) }; body.Children.Add(list);
@@ -81,7 +103,7 @@ public partial class MainWindow
             var name = Field(detail, "Name", row, nameof(row.Name)); name.TextChanged += (_, _) => item.Content = $"{list.Items.IndexOf(item) + 1}. {name.Text}";
             Field(detail, "Trigger", row, nameof(row.Trigger));
             var text = Field(detail, "Text", row, nameof(row.Text)); text.AcceptsReturn = true; text.Height = 160; text.TextWrapping = TextWrapping.Wrap; text.VerticalContentAlignment = VerticalAlignment.Top; text.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            Field(detail, "FolderName", row, nameof(row.Folder));
+            if (destination == null) Field(detail, "FolderName", row, nameof(row.Folder));
             Check(detail, "Enabled", row, nameof(row.Enabled)); Check(detail, "Favorite", row, nameof(row.Favorite));
         };
         list.SelectedIndex = 0; Motion.Reveal(EditorHost);

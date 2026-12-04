@@ -49,8 +49,8 @@
   "TypingSpeed": "Estimated typing speed (characters per minute)",
   "Analytics": "Allow anonymous product analytics when available",
   "AnalyticsNote": "No analytics transport is configured. No analytics is sent in this release.",
-  "Import": "Import JSON / CSV",
-  "Export": "Export JSON / CSV",
+  "Import": "Import",
+  "Export": "Export",
   "Backup": "Create database backup",
   "Restore": "Restore database backup",
   "ResetStats": "Reset statistics",
@@ -148,5 +148,13 @@
   "ImportTemplates": "Template commands were found. They will remain literal text and will not run in BRNV. Review or exclude these records.",
   "ImportRowError": "Record {0}: {1}",
   "NativeImportNote": "This is a BRNV archive. IDs and folders are preserved; conflicts cancel the whole import.",
-  "IncludeImport": "Include in import"
+  "IncludeImport": "Include in import",
+  "ImportJson": "Import JSON",
+  "ImportCsv": "Import CSV",
+  "ExportJson": "Export JSON",
+  "ExportCsv": "Export CSV",
+  "ImportFolder": "Import folder (JSON)",
+  "ImportToFolder": "Import into folder",
+  "ExportFolder": "Export folder",
+  "ImportDestination": "Destination folder: {0}"
 }

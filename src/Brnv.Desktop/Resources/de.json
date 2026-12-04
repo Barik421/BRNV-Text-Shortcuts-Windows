@@ -49,8 +49,8 @@
   "TypingSpeed": "Geschätzte Tippgeschwindigkeit (Zeichen/Minute)",
   "Analytics": "Anonyme Produktanalyse erlauben, sobald verfügbar",
   "AnalyticsNote": "Keine Analyseübertragung eingerichtet. Diese Version sendet keine Analysedaten.",
-  "Import": "JSON / CSV importieren",
-  "Export": "JSON / CSV exportieren",
+  "Import": "importieren",
+  "Export": "exportieren",
   "Backup": "Datenbank sichern",
   "Restore": "Datenbanksicherung wiederherstellen",
   "ResetStats": "Statistik zurücksetzen",
@@ -148,5 +148,13 @@
   "ImportTemplates": "Vorlagenbefehle gefunden. Sie bleiben in BRNV wörtlicher Text und werden nicht ausgeführt. Einträge prüfen oder ausschließen.",
   "ImportRowError": "Eintrag {0}: {1}",
   "NativeImportNote": "Dies ist ein BRNV-Archiv. IDs und Ordner bleiben erhalten; Konflikte brechen den gesamten Import ab.",
-  "IncludeImport": "In Import aufnehmen"
+  "IncludeImport": "In Import aufnehmen",
+  "ImportJson": "importieren JSON",
+  "ImportCsv": "importieren CSV",
+  "ExportJson": "exportieren JSON",
+  "ExportCsv": "exportieren CSV",
+  "ImportFolder": "Ordner importieren (JSON)",
+  "ImportToFolder": "In Ordner importieren",
+  "ExportFolder": "Ordner exportieren",
+  "ImportDestination": "Zielordner: {0}"
 }

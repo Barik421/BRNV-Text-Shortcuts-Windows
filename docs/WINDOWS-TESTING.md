@@ -44,3 +44,10 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Local parser check of both supplied export structures: 28 JSON and 48 CSV records recognized; one invalid record per file retained for review. Actual content was not imported into the working library or committed.
 - [x] Published application opens and Settings displays version 0.3.0 and JSON / CSV actions; file picker offers both extensions.
 - [ ] Complete native preview edit/exclude/cancel and export-picker round trip. UI automation could not reliably target the owned file dialog; it was cancelled without importing data. Core round trips and transactional conflict rejection are covered by automated tests.
+
+## Folder exchange 0.3.1 verification
+
+- [x] Release build without warnings/errors; 84 automated tests passed on Windows.
+- [x] Tests cover scoped folder export, empty-folder JSON transfer, destination mapping without source mutation, repeat import and atomic rejection of conflicting existing records.
+- [x] Published Windows UI: Folders page shows import/export actions and separate JSON/CSV export choices.
+- [ ] Complete native file save/import round trip and destination preview cancellation. No real library content was imported or exported during this check.

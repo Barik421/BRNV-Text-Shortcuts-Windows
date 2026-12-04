@@ -49,8 +49,8 @@
   "TypingSpeed": "예상 입력 속도 (분당 문자 수)",
   "Analytics": "사용 가능해지면 익명 제품 분석 허용",
   "AnalyticsNote": "분석 전송이 설정되지 않았습니다. 이 버전은 분석 데이터를 보내지 않습니다.",
-  "Import": "JSON / CSV 가져오기",
-  "Export": "JSON / CSV 내보내기",
+  "Import": "가져오기",
+  "Export": "내보내기",
   "Backup": "데이터베이스 백업",
   "Restore": "데이터베이스 백업 복원",
   "ResetStats": "통계 초기화",
@@ -148,5 +148,13 @@
   "ImportTemplates": "템플릿 명령을 발견했습니다. BRNV에서는 일반 텍스트로 유지되며 실행되지 않습니다. 해당 항목을 확인하거나 제외하세요.",
   "ImportRowError": "항목 {0}: {1}",
   "NativeImportNote": "BRNV 아카이브입니다. ID와 폴더를 유지하며 충돌 시 전체 가져오기를 취소합니다.",
-  "IncludeImport": "가져오기에 포함"
+  "IncludeImport": "가져오기에 포함",
+  "ImportJson": "가져오기 JSON",
+  "ImportCsv": "가져오기 CSV",
+  "ExportJson": "내보내기 JSON",
+  "ExportCsv": "내보내기 CSV",
+  "ImportFolder": "폴더 가져오기 (JSON)",
+  "ImportToFolder": "폴더로 가져오기",
+  "ExportFolder": "폴더 내보내기",
+  "ImportDestination": "대상 폴더: {0}"
 }

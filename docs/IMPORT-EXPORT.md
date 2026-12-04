@@ -1,5 +1,9 @@
 # Import and export
 
+In 0.3.1, Import and Export each open an explicit JSON or CSV choice. They are separate formats, not a combined file. The Folders page offers Import folder (JSON), and each folder has import/export actions, also available inside the opened folder. Export includes only that folder's active shortcuts. A standalone folder JSON preserves its ID/name and empty folders; legacy parent links are omitted because the UI uses flat folders. CSV still cannot represent an empty folder.
+
+Import from inside a folder places all reviewed records into that destination. Source data is validated before folder mapping, and existing records are never silently moved or overwritten. A conflicting identity still rejects the complete operation. Importing a standalone folder JSON from the Folders page preserves the original folder instead. On completion or cancellation of a destination import, navigation returns to that folder.
+
 Settings accepts BRNV JSON schema 1, version-7 `folders/snippets` JSON with `name`, `shortcut`, `type`, `text`, and optional HTML fallback, and comma-separated CSV. Headerless CSV uses `trigger,text` or `trigger,text,name`; headered BRNV CSV uses `id,name,trigger,text,folder,enabled,favorite`. UTF-8, quoted commas, escaped quotes, multiline text, spaces and emoji are preserved. Files are limited to 20 MB.
 
 External imports open a review page before any database write. Edit individual entries or exclude them. Empty triggers/text must be fixed or excluded; conflicts reject the entire operation rather than overwrite existing shortcuts. Reimporting unchanged external records uses deterministic IDs to avoid duplicates. Folder names match existing folders exactly; ambiguous matches require renaming the incoming folder. The three-column layout follows the [Text Blaze CSV guidance](https://community.blaze.today/t/creating-snippets-from-imported-excel-file/24285).

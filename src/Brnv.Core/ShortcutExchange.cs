@@ -56,6 +56,13 @@ public sealed record ImportPreview(Archive? Native, List<ImportRow> Rows, bool F
 
 public static class ShortcutExchange
 {
+    public static Archive ExportFolder(IEnumerable<Shortcut> shortcuts, Category folder) =>
+        new(1, shortcuts.Where(s => !s.Deleted && s.CategoryId == folder.Id).Select(s => s with { }).ToList(),
+            [folder with { ParentId = null }]);
+
+    public static Archive IntoFolder(Archive archive, Category destination) =>
+        new(archive.SchemaVersion, archive.Shortcuts.Select(s => s with { CategoryId = destination.Id }).ToList(), [destination]);
+
     public static ImportPreview Read(string content, bool csv)
     {
         if (content.Length > 20_000_000) throw new ValidationException("InvalidArchive");

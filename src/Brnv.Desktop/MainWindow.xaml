@@ -111,7 +111,7 @@
             </Grid>
           </Border>
         </DockPanel>
-        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><StackPanel x:Name="FolderActions" Orientation="Horizontal" Visibility="Collapsed"><Button Content="{Binding L[BackFolders]}" Click="BackFolders"/><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></StackPanel>
+        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[BackFolders]}" Click="BackFolders"/><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/><Button Content="{Binding L[Import]}" Click="FolderImport"/><Button Content="{Binding L[Export]}" Click="FolderExport"/></WrapPanel>
           <ComboBox SelectedIndex="{Binding Sort}" AutomationProperties.Name="{Binding L[Sort]}">
             <ComboBoxItem Content="{Binding L[NameSort]}" />
             <ComboBoxItem Content="{Binding L[UsageSort]}" />

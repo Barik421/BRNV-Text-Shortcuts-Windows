@@ -49,8 +49,8 @@
   "TypingSpeed": "估计打字速度（字符／分钟）",
   "Analytics": "可用时允许匿名产品分析",
   "AnalyticsNote": "尚未配置分析传输。此版本不发送分析数据。",
-  "Import": "导入 JSON / CSV",
-  "Export": "导出 JSON / CSV",
+  "Import": "导入",
+  "Export": "导出",
   "Backup": "备份数据库",
   "Restore": "恢复数据库备份",
   "ResetStats": "重置统计",
@@ -148,5 +148,13 @@
   "ImportTemplates": "发现模板命令。它们会保留为文本，不会在 BRNV 中执行。请检查或排除这些记录。",
   "ImportRowError": "记录 {0}：{1}",
   "NativeImportNote": "这是 BRNV 归档。保留 ID 和文件夹；若有冲突，将取消整个导入。",
-  "IncludeImport": "包含在导入中"
+  "IncludeImport": "包含在导入中",
+  "ImportJson": "导入 JSON",
+  "ImportCsv": "导入 CSV",
+  "ExportJson": "导出 JSON",
+  "ExportCsv": "导出 CSV",
+  "ImportFolder": "导入文件夹 (JSON)",
+  "ImportToFolder": "导入到文件夹",
+  "ExportFolder": "导出文件夹",
+  "ImportDestination": "目标文件夹：{0}"
 }

@@ -14,6 +14,14 @@ public partial class MainWindow
         public bool Selected { get; set; }
     }
     private void BackFolders(object sender, RoutedEventArgs e) => ShowPage("Categories");
+    private void FolderImport(object sender, RoutedEventArgs e)
+    {
+        if (repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter) is { } folder) ExchangeMenu(true, folder);
+    }
+    private void FolderExport(object sender, RoutedEventArgs e)
+    {
+        if (repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter) is { } folder) ExchangeMenu(false, folder);
+    }
     private void AddExisting(object sender, RoutedEventArgs e)
     {
         if (repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter) is { } folder) FolderForm(folder);
@@ -34,6 +42,7 @@ public partial class MainWindow
     private void BuildCategories()
     {
         Button(Page, "NewCategory", () => FolderForm(null));
+        Button(Page, "ImportFolder", () => ImportFile(false, null));
         Label(Page, "FolderNote");
         var counts = repository.Shortcuts().Where(s => s.CategoryId.HasValue).GroupBy(s => s.CategoryId!.Value).ToDictionary(g => g.Key, g => g.Count());
         foreach (var folder in repository.Categories().OrderBy(c => c.Name))
@@ -52,6 +61,8 @@ public partial class MainWindow
                 System.Windows.Automation.AutomationProperties.SetName(action, L[key]);
                 action.Click += (_, _) => Run(execute); actions.Children.Add(action);
             }
+            Action("ImportToFolder", "Import", () => ExchangeMenu(true, folder));
+            Action("ExportFolder", "Export", () => ExchangeMenu(false, folder));
             Action("Edit", "Edit", () => RenameFolderForm(folder));
             Action("Delete", "Delete", () => { if (!Confirm("ConfirmDeleteFolder")) return; repository.DeleteFolder(folder.Id); vm.Reload(); ShowPage("Categories"); });
             container.Children.Add(button); Page.Children.Add(container);

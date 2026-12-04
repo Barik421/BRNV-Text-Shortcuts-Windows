@@ -7,6 +7,48 @@ namespace Brnv.Tests;
 
 public sealed class ExchangeTests
 {
+    [Fact] public void FolderExportIncludesOnlyItsActiveShortcutsAndRoundTrips()
+    {
+        var folder = new Category(Guid.NewGuid(), "Selected", Guid.NewGuid());
+        var inside = new Shortcut { Name = "Inside", Trigger = ";in", Text = "Hello 👋", CategoryId = folder.Id };
+        var outside = new Shortcut { Name = "Outside", Trigger = ";out", Text = "Other" };
+        var archive = ShortcutExchange.ExportFolder([inside, outside, inside with { Id = Guid.NewGuid(), Deleted = true }], folder);
+        Assert.Equal(inside.Id, Assert.Single(archive.Shortcuts).Id);
+        Assert.Null(Assert.Single(archive.Categories).ParentId);
+        using var db = new Repository(":memory:"); db.Import(JsonSerializer.Serialize(archive));
+        Assert.Equal(folder.Id, Assert.Single(db.Categories()).Id);
+        Assert.Equal(inside.Text, Assert.Single(db.Shortcuts()).Text);
+    }
+    [Fact] public void EmptyFolderCanBeTransferredInJson()
+    {
+        var folder = new Category(Guid.NewGuid(), "Empty");
+        var archive = ShortcutExchange.ExportFolder([], folder);
+        var preview = ShortcutExchange.Read(JsonSerializer.Serialize(archive), false);
+        using var db = new Repository(":memory:"); db.Import(JsonSerializer.Serialize(preview.Prepare([])));
+        Assert.Empty(db.Shortcuts()); Assert.Equal(folder, Assert.Single(db.Categories()));
+    }
+    [Fact] public void ImportDestinationPreservesIdentityWithoutMutatingSource()
+    {
+        var source = new Category(Guid.NewGuid(), "Source"); var destination = new Category(Guid.NewGuid(), "Destination");
+        var shortcut = new Shortcut { Name = "Move", Trigger = ";move", Text = "Text", CategoryId = source.Id };
+        var archive = new Archive(1, [shortcut], [source]);
+        var mapped = ShortcutExchange.IntoFolder(archive, destination);
+        Assert.Equal(destination, Assert.Single(mapped.Categories));
+        Assert.Equal(shortcut.Id, Assert.Single(mapped.Shortcuts).Id);
+        Assert.Equal(destination.Id, mapped.Shortcuts[0].CategoryId);
+        Assert.Equal(source.Id, shortcut.CategoryId);
+        using var db = new Repository(":memory:"); db.Import(JsonSerializer.Serialize(mapped)); db.Import(JsonSerializer.Serialize(mapped));
+        Assert.Single(db.Shortcuts());
+    }
+    [Fact] public void ImportDestinationDoesNotSilentlyMoveExistingRecords()
+    {
+        var source = new Category(Guid.NewGuid(), "Source"); var target = new Category(Guid.NewGuid(), "Target");
+        var archive = new Archive(1, [new() { Name = "Keep", Trigger = ";keep", Text = "Original", CategoryId = source.Id }], [source]);
+        using var db = new Repository(":memory:"); db.Import(JsonSerializer.Serialize(archive));
+        Assert.Throws<ValidationException>(() => db.Import(JsonSerializer.Serialize(ShortcutExchange.IntoFolder(archive, target))));
+        Assert.Equal(source.Id, Assert.Single(db.Shortcuts()).CategoryId);
+        Assert.Single(db.Categories());
+    }
     private static string External(string text = "  Hello 👋\r\nNext  ", string type = "text", string html = "") =>
         JsonSerializer.Serialize(new { version = 7, folders = new[] { new { name = "Work", snippets = new[] { new { name = "Greeting", shortcut = ";hello", type, text, html } } } } });
     [Fact] public void FolderJsonPreservesTextFolderAndStableIds()

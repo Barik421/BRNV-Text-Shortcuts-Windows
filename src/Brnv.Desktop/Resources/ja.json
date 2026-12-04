@@ -49,8 +49,8 @@
   "TypingSpeed": "推定入力速度（文字／分）",
   "Analytics": "利用可能になった際に匿名の製品分析を許可",
   "AnalyticsNote": "分析データ送信は未設定です。このバージョンでは送信しません。",
-  "Import": "JSON / CSVをインポート",
-  "Export": "JSON / CSVをエクスポート",
+  "Import": "をインポート",
+  "Export": "をエクスポート",
   "Backup": "データベースをバックアップ",
   "Restore": "バックアップを復元",
   "ResetStats": "統計をリセット",
@@ -148,5 +148,13 @@
   "ImportTemplates": "テンプレートコマンドが見つかりました。BRNVでは文字列のままで実行されません。項目を確認するか除外してください。",
   "ImportRowError": "項目{0}：{1}",
   "NativeImportNote": "BRNVアーカイブです。IDとフォルダーは保持され、競合があるとインポート全体が中止されます。",
-  "IncludeImport": "インポートに含める"
+  "IncludeImport": "インポートに含める",
+  "ImportJson": "をインポート JSON",
+  "ImportCsv": "をインポート CSV",
+  "ExportJson": "をエクスポート JSON",
+  "ExportCsv": "をエクスポート CSV",
+  "ImportFolder": "フォルダーをインポート (JSON)",
+  "ImportToFolder": "フォルダーにインポート",
+  "ExportFolder": "フォルダーをエクスポート",
+  "ImportDestination": "インポート先: {0}"
 }
