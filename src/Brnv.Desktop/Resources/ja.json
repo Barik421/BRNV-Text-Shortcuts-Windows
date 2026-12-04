@@ -156,5 +156,8 @@
   "ImportFolder": "フォルダーをインポート (JSON)",
   "ImportToFolder": "フォルダーにインポート",
   "ExportFolder": "フォルダーをエクスポート",
-  "ImportDestination": "インポート先: {0}"
+  "ImportDestination": "インポート先: {0}",
+  "ExchangeFolder": "インポート / エクスポートするフォルダー",
+  "ExchangeFormat": "ファイル形式",
+  "ExchangeHelp": "すべてのショートカット：ライブラリをエクスポートするか、ファイル内のフォルダーを保持します。フォルダーを選ぶと、その内容だけをエクスポートし、インポート先もそのフォルダーになります。JSON は空のフォルダーを保持し、CSV はテキストの項目を保存します。"
 }

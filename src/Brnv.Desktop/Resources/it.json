@@ -156,5 +156,8 @@
   "ImportFolder": "Importa cartella (JSON)",
   "ImportToFolder": "Importa nella cartella",
   "ExportFolder": "Esporta cartella",
-  "ImportDestination": "Cartella di destinazione: {0}"
+  "ImportDestination": "Cartella di destinazione: {0}",
+  "ExchangeFolder": "Cartella per importazione / esportazione",
+  "ExchangeFormat": "Formato del file",
+  "ExchangeHelp": "Tutte le scorciatoie: esporta la libreria o conserva le cartelle del file. Una cartella selezionata limita l'esportazione e riceve le scorciatoie importate. JSON conserva le cartelle vuote; CSV contiene voci di testo."
 }

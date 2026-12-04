@@ -69,7 +69,7 @@ There is no network transport in this release. The matcher retains only a prefix
 
 ## Next steps
 
-Version 0.3.0 adds external import review and CSV exchange. See [supported formats](docs/IMPORT-EXPORT.md) for compatibility and limitations.
+Version 0.3.2 centralizes folder/format selection in Settings and marks favorites with a filled button star. See [supported formats](docs/IMPORT-EXPORT.md) and [release preparation](docs/RELEASE.md). `./packaging/Build-Portable.ps1` produces a tested portable ZIP and SHA-256 checksum; the application is still an unsigned preview.
 
 Complete the [Windows manual checklist](docs/WINDOWS-TESTING.md), profile large libraries, harden insertion under real keyboard layouts, then verify the extension's OAuth project and shared cloud schema before implementing synchronization. Prepare signed MSIX and Store startup integration only after compatibility testing; see [packaging notes](docs/MSIX.md). No credentials are needed to build or run locally.
 

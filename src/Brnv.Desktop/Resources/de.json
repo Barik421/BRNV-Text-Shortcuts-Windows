@@ -156,5 +156,8 @@
   "ImportFolder": "Ordner importieren (JSON)",
   "ImportToFolder": "In Ordner importieren",
   "ExportFolder": "Ordner exportieren",
-  "ImportDestination": "Zielordner: {0}"
+  "ImportDestination": "Zielordner: {0}",
+  "ExchangeFolder": "Ordner für Import / Export",
+  "ExchangeFormat": "Dateiformat",
+  "ExchangeHelp": "Alle Shortcuts: Bibliothek exportieren oder Ordner aus der Datei beibehalten. Ein gewählter Ordner begrenzt den Export und nimmt importierte Shortcuts auf. JSON erhält leere Ordner, CSV enthält Texteinträge."
 }

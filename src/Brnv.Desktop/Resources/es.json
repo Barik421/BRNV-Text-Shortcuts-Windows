@@ -156,5 +156,8 @@
   "ImportFolder": "Importar carpeta (JSON)",
   "ImportToFolder": "Importar a carpeta",
   "ExportFolder": "Exportar carpeta",
-  "ImportDestination": "Carpeta de destino: {0}"
+  "ImportDestination": "Carpeta de destino: {0}",
+  "ExchangeFolder": "Carpeta para importar / exportar",
+  "ExchangeFormat": "Formato de archivo",
+  "ExchangeHelp": "Todos los atajos: exporta la biblioteca o conserva las carpetas del archivo. Una carpeta seleccionada limita la exportación y recibe los atajos importados. JSON conserva carpetas vacías; CSV contiene registros de texto."
 }

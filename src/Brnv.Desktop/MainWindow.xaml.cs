@@ -161,9 +161,8 @@ public partial class MainWindow : Window
         var backups = SettingsCard("AutomaticBackups", "Folder");
         BuildBackupControls(backups, s);
         var data = SettingsCard("DataManagement", "Folder");
+        BuildExchangeControls(data);
         var row = new WrapPanel(); data.Children.Add(row);
-        Button(row, "Import", ImportShortcuts);
-        Button(row, "Export", ExportShortcuts);
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
         Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => RestoreBackup(path)));
         Page.Children.Add(new TextBlock { Text = string.Format(L["About"], typeof(MainWindow).Assembly.GetName().Version!.ToString(3)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 5) });

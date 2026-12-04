@@ -27,6 +27,10 @@ Per the product owner's updated direction, finish the local application, interac
 
 ## Phase 1 hardening — before a public preview
 
+- [x] Central Settings folder/format selection for import/export; favorite state on the filled star button.
+- [x] Reproducible portable ZIP preparation with build/test gates, version consistency check, SHA-256 and release/privacy documentation; CI publishes ZIP and test reports.
+- [ ] Complete remaining release gates in [RELEASE.md](docs/RELEASE.md); 0.3.2 remains an unsigned preview.
+
 - [ ] Execute the full native compatibility matrix on Windows 10 and 11. Automated core tests do not establish native compatibility.
 - [ ] Profile startup, memory, hook duration and large-library search/import. Move heavy repository operations off the dispatcher using serialized ownership.
 - [ ] Expand native regression harness for focus/caret changes, high-rate typing, clipboard managers, non-US layouts and partial SendInput failure.

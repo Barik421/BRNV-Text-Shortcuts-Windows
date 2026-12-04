@@ -111,7 +111,7 @@
             </Grid>
           </Border>
         </DockPanel>
-        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[BackFolders]}" Click="BackFolders"/><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/><Button Content="{Binding L[Import]}" Click="FolderImport"/><Button Content="{Binding L[Export]}" Click="FolderExport"/></WrapPanel>
+        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[BackFolders]}" Click="BackFolders"/><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></WrapPanel>
           <ComboBox SelectedIndex="{Binding Sort}" AutomationProperties.Name="{Binding L[Sort]}">
             <ComboBoxItem Content="{Binding L[NameSort]}" />
             <ComboBoxItem Content="{Binding L[UsageSort]}" />
@@ -136,7 +136,17 @@
                   <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
                       <Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowFavorite" ToolTip="{Binding DataContext.L[Favorite],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[Favorite],RelativeSource={RelativeSource AncestorType=Window}}">
-                        <local:Icon Style="{StaticResource Icon}" Kind="Star" />
+                        <local:Icon Kind="Star" Filled="{Binding Favorite}">
+                          <local:Icon.Style>
+                            <Style TargetType="local:Icon" BasedOn="{StaticResource Icon}">
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Favorite}" Value="True">
+                                  <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </local:Icon.Style>
+                        </local:Icon>
                       </Button>
 
                       <Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowMove" ToolTip="{Binding DataContext.L[MoveFolder],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[MoveFolder],RelativeSource={RelativeSource AncestorType=Window}}"><local:Icon Style="{StaticResource Icon}" Kind="Folder"/></Button>
@@ -163,18 +173,6 @@
                     <TextBlock Text="{Binding Category}" Foreground="{DynamicResource SecondaryBrush}" Margin="0,0,18,0" />
                     <local:Icon Style="{StaticResource Icon}" Foreground="{DynamicResource SecondaryBrush}" Margin="0,0,6,0" Kind="Chart" Width="12" Height="12" />
                     <TextBlock Text="{Binding UsageCount}" Foreground="{DynamicResource SecondaryBrush}" />
-                    <local:Icon Foreground="{DynamicResource AccentBrush}" Margin="16,0,0,0" Kind="Star">
-                      <local:Icon.Style>
-                        <Style TargetType="local:Icon" BasedOn="{StaticResource Icon}">
-                          <Setter Property="Visibility" Value="Collapsed" />
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding Favorite}" Value="True">
-                              <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </local:Icon.Style>
-                    </local:Icon>
                     <Border Background="{DynamicResource MutedBrush}" CornerRadius="8" Padding="10,5" Margin="16,0,0,0" VerticalAlignment="Center">
                       <Border.Style>
                         <Style TargetType="Border">

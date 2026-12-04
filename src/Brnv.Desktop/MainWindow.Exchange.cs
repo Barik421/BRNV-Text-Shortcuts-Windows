@@ -10,19 +10,27 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow
 {
-    private void ExchangeMenu(bool import, Category? folder = null)
+    private Guid? exchangeFolderId;
+    private bool exchangeCsv;
+    private void BuildExchangeControls(Panel panel)
     {
-        var menu = new ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
-        foreach (var csv in new[] { false, true })
-        {
-            var item = new MenuItem { Header = L[(import ? "Import" : "Export") + (csv ? "Csv" : "Json")] };
-            item.Click += (_, _) => { if (import) ImportFile(csv, folder); else ExportFile(csv, folder); };
-            menu.Items.Add(item);
-        }
-        menu.IsOpen = true;
+        Label(panel, "ExchangeFolder");
+        var choices = new[] { new Category(Guid.Empty, L["All"]) }.Concat(repository.Categories().OrderBy(c => c.Name)).ToList();
+        var folder = new ComboBox { ItemsSource = choices, DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = exchangeFolderId ?? Guid.Empty };
+        if (folder.SelectedIndex < 0) folder.SelectedIndex = 0;
+        System.Windows.Automation.AutomationProperties.SetName(folder, L["ExchangeFolder"]);
+        panel.Children.Add(folder);
+        folder.SelectionChanged += (_, _) => exchangeFolderId = folder.SelectedValue is Guid id && id != Guid.Empty ? id : null;
+        Label(panel, "ExchangeFormat");
+        var format = new ComboBox { ItemsSource = new[] { "JSON", "CSV" }, SelectedIndex = exchangeCsv ? 1 : 0 };
+        System.Windows.Automation.AutomationProperties.SetName(format, L["ExchangeFormat"]);
+        panel.Children.Add(format); format.SelectionChanged += (_, _) => exchangeCsv = format.SelectedIndex == 1;
+        Label(panel, "ExchangeHelp");
+        Category? SelectedFolder() => folder.SelectedItem is Category c && c.Id != Guid.Empty ? c : null;
+        var actions = new WrapPanel(); panel.Children.Add(actions);
+        Button(actions, "Import", () => ImportFile(format.SelectedIndex == 1, SelectedFolder()));
+        Button(actions, "Export", () => ExportFile(format.SelectedIndex == 1, SelectedFolder()));
     }
-    private void ImportShortcuts() => ExchangeMenu(true);
-    private void ExportShortcuts() => ExchangeMenu(false);
     private void ImportFile(bool csv, Category? destination)
     {
         var dialog = new OpenFileDialog { Filter = csv ? "CSV|*.csv" : "JSON|*.json" };
@@ -83,12 +91,12 @@ public partial class MainWindow
                 }
                 var combined = repository.Shortcuts().Concat(archive.Shortcuts).GroupBy(s => s.Id).Select(g => g.Last());
                 if (!vm.Preferences.DelimiterMode && TriggerMatcher.HasOverlap(combined)) throw new ValidationException("Overlap");
-                repository.Import(JsonSerializer.Serialize(archive)); vm.Reload(); editorIsDirty = null; ShowPage(destination == null ? "All" : "Folder", destination?.Id);
+                repository.Import(JsonSerializer.Serialize(archive)); vm.Reload(); editorIsDirty = null; ShowPage("Settings");
                 MessageBox.Show(this, L["Done"], Title);
             }
             catch (Exception ex) { error.Text = ErrorText(ex); }
         });
-        Button(actions, "Cancel", () => { editorIsDirty = null; ShowPage(destination == null ? "Settings" : "Folder", destination?.Id); });
+        Button(actions, "Cancel", () => { editorIsDirty = null; ShowPage("Settings"); });
         if (preview.Native != null) { if (destination == null) Label(header, "NativeImportNote"); return; }
         var body = new Grid { Margin = new Thickness(0, 12, 0, 0) };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) }); body.ColumnDefinitions.Add(new ColumnDefinition()); layout.Children.Add(body);

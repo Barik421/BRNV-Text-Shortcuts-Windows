@@ -156,5 +156,8 @@
   "ImportFolder": "Import folder (JSON)",
   "ImportToFolder": "Import into folder",
   "ExportFolder": "Export folder",
-  "ImportDestination": "Destination folder: {0}"
+  "ImportDestination": "Destination folder: {0}",
+  "ExchangeFolder": "Folder for import / export",
+  "ExchangeFormat": "File format",
+  "ExchangeHelp": "All shortcuts: export the library or keep folders from the imported file. A selected folder limits export and receives imported shortcuts. JSON preserves empty folders; CSV contains text records."
 }

@@ -51,3 +51,12 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Tests cover scoped folder export, empty-folder JSON transfer, destination mapping without source mutation, repeat import and atomic rejection of conflicting existing records.
 - [x] Published Windows UI: Folders page shows import/export actions and separate JSON/CSV export choices.
 - [ ] Complete native file save/import round trip and destination preview cancellation. No real library content was imported or exported during this check.
+
+## Settings and release preparation 0.3.2
+
+- [x] Release build: zero warnings/errors; all 84 automated tests passed on Windows.
+- [x] NuGet vulnerability query, including transitive dependencies: none reported by the configured nuget.org source at verification time.
+- [x] Portable build script completed; ZIP contains executable, README, privacy and release notes; SHA-256 verified and no database/backup entries found.
+- [x] Native Windows UI: favorite has filled red button star, nonfavorites have outline stars, duplicate lower star removed.
+- [x] Native Windows UI: Settings shows all-shortcuts/folder selector, separate format selector and actions; folder dropdown opens with available folders.
+- [ ] Native import/export submission and full Windows compatibility matrix remain release gates. This visual check did not modify shortcut records.

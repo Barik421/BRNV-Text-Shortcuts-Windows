@@ -42,6 +42,8 @@ public sealed class Icon : Control
 
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(nameof(Kind), typeof(string), typeof(Icon), new FrameworkPropertyMetadata("Library", FrameworkPropertyMetadataOptions.AffectsRender));
     public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); }
+    public static readonly DependencyProperty FilledProperty = DependencyProperty.Register(nameof(Filled), typeof(bool), typeof(Icon), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+    public bool Filled { get => (bool)GetValue(FilledProperty); set => SetValue(FilledProperty, value); }
     static Icon()
     {
         WidthProperty.OverrideMetadata(typeof(Icon), new FrameworkPropertyMetadata(18.0));
@@ -52,15 +54,15 @@ public sealed class Icon : Control
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
-        Draw(dc, Kind, Foreground, ActualWidth, ActualHeight);
+        Draw(dc, Kind, Foreground, ActualWidth, ActualHeight, Filled);
     }
-    private static void Draw(DrawingContext dc, string kind, Brush brush, double width, double height)
+    private static void Draw(DrawingContext dc, string kind, Brush brush, double width, double height, bool filled = false)
     {
         var scale = Math.Min(width, height) / 24;
         dc.PushTransform(new TranslateTransform((width - scale * 24) / 2, (height - scale * 24) / 2));
         dc.PushTransform(new ScaleTransform(scale, scale));
         var pen = new Pen(brush, 1.8) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-        dc.DrawGeometry(null, pen, Shapes[kind]);
+        dc.DrawGeometry(filled ? brush : null, pen, Shapes[kind]);
         dc.Pop(); dc.Pop();
     }
     public static Icon Create(string kind, double size = 18) => new() { Kind = kind, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };

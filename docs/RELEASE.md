@@ -1,0 +1,27 @@
+# Release preparation
+
+Current version: **0.3.2**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+
+## Changes
+
+- Settings now owns import/export: choose all shortcuts or an individual folder, choose JSON or CSV, then import or export. Folder-page exchange buttons have been removed.
+- Import keeps source folders when all shortcuts is selected, or maps reviewed records into the selected destination. It still rejects conflicts instead of silently overwriting records.
+- Favorite shortcuts use a filled accent-colored star on the favorite button. The extra star below the text has been removed.
+
+## Build a portable preview
+
+On Windows with the .NET 10 SDK, run `./packaging/Build-Portable.ps1`. It verifies application/package versions, builds, tests, publishes self-contained win-x64 binaries into a fresh staging directory and produces a versioned ZIP plus SHA-256 in `artifacts`. README, privacy information and these release notes are included. Only the script's own staging directory is removed. No signing keys, real user data, account configuration or Store identity are needed. The checksum detects file changes; it is not a digital signature or publisher authentication.
+
+Extract to a user-writable directory and run Brnv.Desktop.exe. Exit the old process from its tray menu before replacing binaries. Local data stays in the existing per-user data directory. Back up the library before updating or rolling back; an old version must never open a future database schema. Do not copy databases into the distributed ZIP.
+
+## Gates before a public release
+
+- [ ] Complete the Windows 10/11 application matrix, keyboard-layout, focus, password-field, clipboard, tray and startup checks in WINDOWS-TESTING.md.
+- [ ] Complete native import/export/backup/restore round trips on an isolated test profile; test a real upgrade and rollback using disposable data.
+- [ ] Review accessibility, high DPI, light/dark/system themes and translations with native speakers.
+- [ ] Measure startup, idle memory/CPU, hook behavior and large imports; address UI blocking for large files.
+- [ ] Review final branding and privacy policy; configure an authorized signing identity before signed distribution.
+- [ ] Last stage: implement and verify optional Google sign-in and cross-device/extension synchronization, as required for the intended full release. Shared OAuth app-data access remains unverified.
+- [ ] Last stage: real Store publisher identity, packaged startup integration and signed MSIX install/update/uninstall/certification checks. No submission yet.
+
+No live analytics or cloud transport is enabled. All implemented local functionality remains free and offline. Automated tests are necessary but do not establish native compatibility or Store certification.

@@ -1,4 +1,4 @@
-# Privacy — development build 0.2.0
+# Privacy — local preview
 
 ## What this build does
 
@@ -19,6 +19,8 @@ Unicode insertion leaves the clipboard untouched. Optional clipboard insertion t
 An expansion is counted when the insertion method reports success. Windows cannot independently confirm the final editor content. Character estimates count Unicode scalar values, subtract trigger length and clamp at zero. Time estimates divide saved characters by the configurable characters-per-minute assumption. Dates use the current local calendar; travel/time-zone changes can affect day grouping. Personal statistics do not depend on developer analytics consent. Reset removes local daily records and per-shortcut usage counters.
 
 ## User controls and data lifecycle
+
+Import/export supports BRNV JSON and documented external JSON/CSV structures. Processing and preview stay on the device. Settings selects the whole library or a folder; folder export includes only that folder's shortcuts. Imported HTML may become plain text; third-party template commands are not executed. Exports contain shortcut content in readable form and should only be shared intentionally.
 
 Pause from the tray or Ctrl+Alt+F8 by default, exclude applications, disable shortcuts, or exit to stop hooks. Use JSON export for portable shortcuts/categories, database backup for the full local library, and reset statistics for counters. JSON import does not merge usage totals. Restore retains this installation's device identifier and clears restored analytics consent. A separate pre-restore database copy is retained locally in the recovery subfolder for each successful validation/restore attempt. These copies are not automatically pruned. Automatic backups are enabled by default for new settings or settings without this field. An explicitly saved opt-out remains respected. When enabled and the application is running, it checks at startup, after settings are saved and hourly, and creates a copy when the last automatic copy is at least 24 hours old. Only the latest two completed automatic copies are retained in the backups subfolder; older automatic copies are removed only after a new copy succeeds. Manual and recovery copies are not pruned. Disabling keeps existing copies and allows an in-progress copy to finish. Backup work runs locally without network access.
 

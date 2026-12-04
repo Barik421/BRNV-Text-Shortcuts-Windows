@@ -156,5 +156,8 @@
   "ImportFolder": "Importar pasta (JSON)",
   "ImportToFolder": "Importar para a pasta",
   "ExportFolder": "Exportar pasta",
-  "ImportDestination": "Pasta de destino: {0}"
+  "ImportDestination": "Pasta de destino: {0}",
+  "ExchangeFolder": "Pasta para importar / exportar",
+  "ExchangeFormat": "Formato do arquivo",
+  "ExchangeHelp": "Todos os atalhos: exporta a biblioteca ou mantém as pastas do arquivo. Uma pasta selecionada limita a exportação e recebe os atalhos importados. JSON mantém pastas vazias; CSV contém registros de texto."
 }
