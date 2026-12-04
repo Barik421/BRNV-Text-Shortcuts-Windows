@@ -49,8 +49,8 @@
   "TypingSpeed": "Velocidade estimada (caracteres/minuto)",
   "Analytics": "Permitir análises anônimas quando disponíveis",
   "AnalyticsNote": "As análises não estão configuradas. Esta versão não envia dados analíticos.",
-  "Import": "Importar JSON",
-  "Export": "Exportar JSON",
+  "Import": "Importar JSON / CSV",
+  "Export": "Exportar JSON / CSV",
   "Backup": "Criar backup do banco de dados",
   "Restore": "Restaurar backup do banco de dados",
   "ResetStats": "Redefinir estatísticas",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "Não foi possível criar ou limpar as cópias automáticas. Verifique o espaço livre e o acesso à pasta; nova tentativa em até uma hora.",
   "OpenBackupFolder": "Abrir pasta de backups",
   "NumberShortcuts": "Mostrar números dos atalhos",
-  "ActivationFailed": "Não foi possível abrir o aplicativo em execução. Ele pode estar iniciando ou fechando. Aguarde um momento e tente novamente."
+  "ActivationFailed": "Não foi possível abrir o aplicativo em execução. Ele pode estar iniciando ou fechando. Aguarde um momento e tente novamente.",
+  "UnsupportedImport": "Formato não compatível. Use JSON BRNV, JSON de pastas e trechos versão 7 ou CSV UTF-8 compatível separado por vírgulas.",
+  "ImportEmpty": "Nenhum atalho selecionado para importar.",
+  "ImportCount": "Atalhos para revisar: {0}",
+  "ImportReview": "Revise os registros antes de importar. Corrija gatilhos vazios ou exclua registros. Atalhos existentes não são sobrescritos.",
+  "ImportFormatting": "A formatação foi convertida em texto simples. Revise as quebras de linha e o conteúdo; imagens, estilos e links podem ser perdidos.",
+  "ImportTemplates": "Comandos de modelo encontrados. Eles permanecerão como texto literal e não serão executados no BRNV. Revise ou exclua esses registros.",
+  "ImportRowError": "Registro {0}: {1}",
+  "NativeImportNote": "Este é um arquivo BRNV. IDs e pastas são preservados; conflitos cancelam toda a importação.",
+  "IncludeImport": "Incluir na importação"
 }

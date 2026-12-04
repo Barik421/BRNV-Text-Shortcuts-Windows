@@ -11,7 +11,7 @@ A free, offline-first Windows text expansion application. Create `;hello`, give 
 - Tray menu, close/minimize to tray, single instance, optional unpackaged Windows startup.
 - Light, dark and system themes in Settings (System by default). English, Ukrainian, German, Polish, Spanish, French, Portuguese, Italian, Japanese, Korean and Simplified Chinese, with system-language selection and English fallback.
 - Local daily/device counters, time estimates, daily/weekly/monthly charts and statistics reset.
-- Versioned JSON import/export, SQLite backups and validated restore with a recovery backup.
+- Versioned BRNV JSON and CSV import/export, reviewed external imports, SQLite backups and validated restore with a recovery backup.
 - Consent-gated analytics abstraction with no network transport; unavailable authentication/sync providers and unrestricted free feature access.
 
 This is a Phase 1 development build, not a certified public release. Google sign-in, cloud synchronization, live analytics, advanced templates and billing are not implemented. See [ROADMAP.md](ROADMAP.md).
@@ -68,6 +68,8 @@ There is no network transport in this release. The matcher retains only a prefix
 - Corrupt databases are preserved instead of silently overwritten. Preserve the data directory and recover from a known-good backup. No automatic repair of damaged SQLite pages is claimed.
 
 ## Next steps
+
+Version 0.3.0 adds external import review and CSV exchange. See [supported formats](docs/IMPORT-EXPORT.md) for compatibility and limitations.
 
 Complete the [Windows manual checklist](docs/WINDOWS-TESTING.md), profile large libraries, harden insertion under real keyboard layouts, then verify the extension's OAuth project and shared cloud schema before implementing synchronization. Prepare signed MSIX and Store startup integration only after compatibility testing; see [packaging notes](docs/MSIX.md). No credentials are needed to build or run locally.
 

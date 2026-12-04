@@ -49,8 +49,8 @@
   "TypingSpeed": "Estimated typing speed (characters per minute)",
   "Analytics": "Allow anonymous product analytics when available",
   "AnalyticsNote": "No analytics transport is configured. No analytics is sent in this release.",
-  "Import": "Import JSON",
-  "Export": "Export JSON",
+  "Import": "Import JSON / CSV",
+  "Export": "Export JSON / CSV",
   "Backup": "Create database backup",
   "Restore": "Restore database backup",
   "ResetStats": "Reset statistics",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "Could not create or clean up automatic backups. Check free disk space and folder access; retry runs within an hour.",
   "OpenBackupFolder": "Open backup folder",
   "NumberShortcuts": "Show shortcut numbers",
-  "ActivationFailed": "Could not open the running app. It may still be starting or closing. Wait a moment and try again."
+  "ActivationFailed": "Could not open the running app. It may still be starting or closing. Wait a moment and try again.",
+  "UnsupportedImport": "Unsupported file format. Use a BRNV JSON, a version-7 folder/snippet JSON, or a supported UTF-8 comma-separated CSV.",
+  "ImportEmpty": "No shortcuts selected for import.",
+  "ImportCount": "Shortcuts to review: {0}",
+  "ImportReview": "Review the records before importing. Fix missing triggers or exclude records. Existing shortcuts are never overwritten.",
+  "ImportFormatting": "Formatting was converted to plain text. Review line breaks and content; images, styling and links may be lost.",
+  "ImportTemplates": "Template commands were found. They will remain literal text and will not run in BRNV. Review or exclude these records.",
+  "ImportRowError": "Record {0}: {1}",
+  "NativeImportNote": "This is a BRNV archive. IDs and folders are preserved; conflicts cancel the whole import.",
+  "IncludeImport": "Include in import"
 }

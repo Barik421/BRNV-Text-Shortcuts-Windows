@@ -49,8 +49,8 @@
   "TypingSpeed": "Szacowana szybkość pisania (znaki/minutę)",
   "Analytics": "Zezwalaj na anonimową analitykę, gdy będzie dostępna",
   "AnalyticsNote": "Analityka nie jest skonfigurowana. Ta wersja nie wysyła danych analitycznych.",
-  "Import": "Importuj JSON",
-  "Export": "Eksportuj JSON",
+  "Import": "Importuj JSON / CSV",
+  "Export": "Eksportuj JSON / CSV",
   "Backup": "Utwórz kopię bazy",
   "Restore": "Przywróć kopię bazy",
   "ResetStats": "Wyzeruj statystyki",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "Nie udało się utworzyć lub usunąć starych kopii automatycznych. Sprawdź wolne miejsce i dostęp do folderu; ponowna próba nastąpi w ciągu godziny.",
   "OpenBackupFolder": "Otwórz folder kopii",
   "NumberShortcuts": "Pokazuj numery skrótów",
-  "ActivationFailed": "Nie udało się otworzyć działającej aplikacji. Może się jeszcze uruchamiać lub zamykać. Poczekaj chwilę i spróbuj ponownie."
+  "ActivationFailed": "Nie udało się otworzyć działającej aplikacji. Może się jeszcze uruchamiać lub zamykać. Poczekaj chwilę i spróbuj ponownie.",
+  "UnsupportedImport": "Nieobsługiwany format. Użyj JSON BRNV, JSON folderów i fragmentów w wersji 7 lub obsługiwanego CSV UTF-8 rozdzielanego przecinkami.",
+  "ImportEmpty": "Nie wybrano skrótów do importu.",
+  "ImportCount": "Skróty do sprawdzenia: {0}",
+  "ImportReview": "Sprawdź wpisy przed importem. Popraw brakujące wyzwalacze lub wyklucz wpisy. Istniejące skróty nie zostaną nadpisane.",
+  "ImportFormatting": "Formatowanie zamieniono na zwykły tekst. Sprawdź podziały wierszy i treść; obrazy, style i linki mogą zostać utracone.",
+  "ImportTemplates": "Znaleziono polecenia szablonów. W BRNV pozostaną tekstem i nie będą wykonywane. Sprawdź lub wyklucz wpisy.",
+  "ImportRowError": "Wpis {0}: {1}",
+  "NativeImportNote": "To archiwum BRNV. Identyfikatory i foldery są zachowane; konflikt anuluje cały import.",
+  "IncludeImport": "Uwzględnij w imporcie"
 }

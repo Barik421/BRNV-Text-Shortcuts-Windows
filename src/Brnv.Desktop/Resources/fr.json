@@ -49,8 +49,8 @@
   "TypingSpeed": "Vitesse de frappe estimée (caractères/minute)",
   "Analytics": "Autoriser les statistiques anonymes du produit quand disponibles",
   "AnalyticsNote": "L'envoi de données analytiques n'est pas configuré. Cette version n'en envoie pas.",
-  "Import": "Importer JSON",
-  "Export": "Exporter JSON",
+  "Import": "Importer JSON / CSV",
+  "Export": "Exporter JSON / CSV",
   "Backup": "Sauvegarder la base de données",
   "Restore": "Restaurer la sauvegarde",
   "ResetStats": "Réinitialiser les statistiques",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "Impossible de créer ou de nettoyer les copies automatiques. Vérifiez l’espace libre et l’accès au dossier ; nouvel essai dans l’heure.",
   "OpenBackupFolder": "Ouvrir le dossier des sauvegardes",
   "NumberShortcuts": "Afficher les numéros des raccourcis",
-  "ActivationFailed": "Impossible d’ouvrir l’application en cours. Elle démarre ou se ferme peut-être. Patientez puis réessayez."
+  "ActivationFailed": "Impossible d’ouvrir l’application en cours. Elle démarre ou se ferme peut-être. Patientez puis réessayez.",
+  "UnsupportedImport": "Format non pris en charge. Utilisez JSON BRNV, JSON de dossiers/extraits version 7 ou CSV UTF-8 compatible séparé par des virgules.",
+  "ImportEmpty": "Aucun raccourci sélectionné pour l’importation.",
+  "ImportCount": "Raccourcis à vérifier : {0}",
+  "ImportReview": "Vérifiez les entrées avant l’importation. Corrigez les déclencheurs vides ou excluez des entrées. Les raccourcis existants ne sont jamais écrasés.",
+  "ImportFormatting": "La mise en forme a été convertie en texte brut. Vérifiez le contenu et les sauts de ligne ; images, styles et liens peuvent être perdus.",
+  "ImportTemplates": "Des commandes de modèle ont été trouvées. Elles resteront du texte et ne seront pas exécutées dans BRNV. Vérifiez ou excluez ces entrées.",
+  "ImportRowError": "Entrée {0} : {1}",
+  "NativeImportNote": "Il s’agit d’une archive BRNV. Identifiants et dossiers sont conservés ; un conflit annule toute l’importation.",
+  "IncludeImport": "Inclure dans l’importation"
 }

@@ -49,8 +49,8 @@
   "TypingSpeed": "Velocità stimata (caratteri/minuto)",
   "Analytics": "Consenti analisi anonime quando disponibili",
   "AnalyticsNote": "L'invio di analisi non è configurato. Questa versione non invia dati analitici.",
-  "Import": "Importa JSON",
-  "Export": "Esporta JSON",
+  "Import": "Importa JSON / CSV",
+  "Export": "Esporta JSON / CSV",
   "Backup": "Crea backup del database",
   "Restore": "Ripristina backup del database",
   "ResetStats": "Azzera statistiche",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "Impossibile creare o ripulire le copie automatiche. Controlla lo spazio libero e l’accesso alla cartella; nuovo tentativo entro un’ora.",
   "OpenBackupFolder": "Apri cartella dei backup",
   "NumberShortcuts": "Mostra i numeri delle scorciatoie",
-  "ActivationFailed": "Impossibile aprire l’app in esecuzione. Potrebbe essere in avvio o in chiusura. Attendi e riprova."
+  "ActivationFailed": "Impossibile aprire l’app in esecuzione. Potrebbe essere in avvio o in chiusura. Attendi e riprova.",
+  "UnsupportedImport": "Formato non supportato. Usa JSON BRNV, JSON di cartelle e frammenti versione 7 o CSV UTF-8 supportato separato da virgole.",
+  "ImportEmpty": "Nessuna scorciatoia selezionata per l’importazione.",
+  "ImportCount": "Scorciatoie da controllare: {0}",
+  "ImportReview": "Controlla i record prima di importare. Correggi i trigger vuoti o escludi i record. Le scorciatoie esistenti non vengono sovrascritte.",
+  "ImportFormatting": "La formattazione è stata convertita in testo semplice. Controlla contenuto e interruzioni di riga; immagini, stili e link possono andare persi.",
+  "ImportTemplates": "Sono stati trovati comandi di modello. Rimarranno testo letterale e non verranno eseguiti in BRNV. Controlla o escludi questi record.",
+  "ImportRowError": "Record {0}: {1}",
+  "NativeImportNote": "Questo è un archivio BRNV. ID e cartelle vengono conservati; i conflitti annullano l’intera importazione.",
+  "IncludeImport": "Includi nell’importazione"
 }

@@ -49,8 +49,8 @@
   "TypingSpeed": "估计打字速度（字符／分钟）",
   "Analytics": "可用时允许匿名产品分析",
   "AnalyticsNote": "尚未配置分析传输。此版本不发送分析数据。",
-  "Import": "导入 JSON",
-  "Export": "导出 JSON",
+  "Import": "导入 JSON / CSV",
+  "Export": "导出 JSON / CSV",
   "Backup": "备份数据库",
   "Restore": "恢复数据库备份",
   "ResetStats": "重置统计",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "无法创建或清理自动备份。请检查可用空间和文件夹访问权限，将在一小时内重试。",
   "OpenBackupFolder": "打开备份文件夹",
   "NumberShortcuts": "显示快捷文本编号",
-  "ActivationFailed": "无法打开正在运行的应用。它可能正在启动或关闭，请稍等后重试。"
+  "ActivationFailed": "无法打开正在运行的应用。它可能正在启动或关闭，请稍等后重试。",
+  "UnsupportedImport": "不支持此格式。请选择 BRNV JSON、版本7的文件夹及片段 JSON，或受支持的 UTF-8 逗号分隔 CSV。",
+  "ImportEmpty": "未选择要导入的快捷文本。",
+  "ImportCount": "待检查的快捷文本：{0}",
+  "ImportReview": "导入前请检查记录。修正空触发词或排除记录。现有快捷文本不会被覆盖。",
+  "ImportFormatting": "格式已转换为纯文本。请检查换行和内容，图片、样式和链接可能丢失。",
+  "ImportTemplates": "发现模板命令。它们会保留为文本，不会在 BRNV 中执行。请检查或排除这些记录。",
+  "ImportRowError": "记录 {0}：{1}",
+  "NativeImportNote": "这是 BRNV 归档。保留 ID 和文件夹；若有冲突，将取消整个导入。",
+  "IncludeImport": "包含在导入中"
 }

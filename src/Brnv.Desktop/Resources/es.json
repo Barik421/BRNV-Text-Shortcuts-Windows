@@ -49,8 +49,8 @@
   "TypingSpeed": "Velocidad estimada (caracteres/minuto)",
   "Analytics": "Permitir analítica anónima cuando esté disponible",
   "AnalyticsNote": "La analítica no está configurada. Esta versión no envía datos analíticos.",
-  "Import": "Importar JSON",
-  "Export": "Exportar JSON",
+  "Import": "Importar JSON / CSV",
+  "Export": "Exportar JSON / CSV",
   "Backup": "Crear copia de la base de datos",
   "Restore": "Restaurar copia de la base de datos",
   "ResetStats": "Restablecer estadísticas",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "No se pudieron crear o limpiar las copias automáticas. Comprueba el espacio libre y el acceso a la carpeta; se reintentará en una hora.",
   "OpenBackupFolder": "Abrir carpeta de copias",
   "NumberShortcuts": "Mostrar números de los atajos",
-  "ActivationFailed": "No se pudo abrir la aplicación en ejecución. Puede estar iniciándose o cerrándose. Espera un momento e inténtalo de nuevo."
+  "ActivationFailed": "No se pudo abrir la aplicación en ejecución. Puede estar iniciándose o cerrándose. Espera un momento e inténtalo de nuevo.",
+  "UnsupportedImport": "Formato no compatible. Usa JSON de BRNV, JSON de carpetas y fragmentos versión 7 o CSV UTF-8 compatible separado por comas.",
+  "ImportEmpty": "No hay atajos seleccionados para importar.",
+  "ImportCount": "Atajos para revisar: {0}",
+  "ImportReview": "Revisa los registros antes de importar. Corrige los activadores vacíos o excluye registros. Los atajos existentes no se sobrescriben.",
+  "ImportFormatting": "El formato se convirtió a texto sin formato. Revisa los saltos de línea y el contenido; pueden perderse imágenes, estilos y enlaces.",
+  "ImportTemplates": "Se encontraron comandos de plantilla. Se conservarán como texto literal y no se ejecutarán en BRNV. Revisa o excluye estos registros.",
+  "ImportRowError": "Registro {0}: {1}",
+  "NativeImportNote": "Este es un archivo BRNV. Se conservan los ID y carpetas; los conflictos cancelan toda la importación.",
+  "IncludeImport": "Incluir en la importación"
 }

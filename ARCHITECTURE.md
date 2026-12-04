@@ -51,3 +51,7 @@ The desktop awaits any in-flight copy before restore, suspends scheduling after 
 ## Single-instance activation
 
 A session-local mutex guards the database/UI instance. Abandoned mutex ownership can be recovered. A second interactive launch connects to a current-user-only named pipe scoped to the Windows session, receives the primary PID, grants foreground activation and requests Open with a single byte. No command-line data, file paths or text are transferred. The primary dispatcher restores the existing window and tray, preserving its page/editor state. Startup-mode duplicates exit quietly; failed activation has a bounded timeout. The listener is cancelled at shutdown. TaskbarCreated re-registers the tray icon after Explorer restarts.
+
+## External shortcut exchange
+
+`ShortcutExchange` in Core reads documented external formats into an editable `ImportPreview`. Desktop collects review changes, then passes a validated native archive through the existing transactional repository importer. No separate database write path or cloud transport is introduced. External records without IDs receive deterministic namespace hashes of triggers; folder names reuse unique existing matches. Conflicting identities or duplicate triggers are rejected, not merged. BRNV CSV preserves record IDs while names, text, flags and folder names round-trip; native JSON remains the library exchange format and SQLite backups remain full recovery artifacts. See docs/IMPORT-EXPORT.md for supported schemas and conversion limits.

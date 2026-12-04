@@ -37,3 +37,10 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [ ] Startup time, idle CPU/memory and hook latency under 10,000+ shortcuts; large import responsiveness.
 - [ ] Signed MSIX install/update/uninstall and data retention, correct real publisher and branding.
 - [ ] Verified desktop/extension OAuth data sharing, real authentication and sync before full public release.
+
+## Import/export 0.3.0 verification
+
+- [x] Release build: zero warnings/errors; 80 automated tests passed on Windows.
+- [x] Local parser check of both supplied export structures: 28 JSON and 48 CSV records recognized; one invalid record per file retained for review. Actual content was not imported into the working library or committed.
+- [x] Published application opens and Settings displays version 0.3.0 and JSON / CSV actions; file picker offers both extensions.
+- [ ] Complete native preview edit/exclude/cancel and export-picker round trip. UI automation could not reliably target the owned file dialog; it was cancelled without importing data. Core round trips and transactional conflict rejection are covered by automated tests.

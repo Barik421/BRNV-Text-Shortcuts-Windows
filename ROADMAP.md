@@ -20,6 +20,7 @@ Per the product owner's updated direction, finish the local application, interac
 - [x] Flat folder creation, bulk assignment and per-card move actions; legacy parent metadata preserved.
 - [x] Global prefix matching, Unicode/clipboard insertion, exclusions, focus/mouse resets, pause hotkey and tray lifecycle.
 - [x] JSON import/export; transactional local saves; schema v1 initialization; online backup/restore.
+- [x] CSV import/export and version-7 folders/snippets JSON adapter; external import review, editable selection and safe conflict rejection.
 - [x] Device/day usage counters, estimated characters/minutes, local usage charts and reset.
 - [x] No-op analytics with consent and strict event/property allowlists; unavailable cloud providers; free entitlement abstraction.
 - [x] Core/storage automated tests, Windows CI, documentation and MSIX preparation files.

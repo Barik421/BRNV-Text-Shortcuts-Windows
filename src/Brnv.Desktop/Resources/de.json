@@ -49,8 +49,8 @@
   "TypingSpeed": "Geschätzte Tippgeschwindigkeit (Zeichen/Minute)",
   "Analytics": "Anonyme Produktanalyse erlauben, sobald verfügbar",
   "AnalyticsNote": "Keine Analyseübertragung eingerichtet. Diese Version sendet keine Analysedaten.",
-  "Import": "JSON importieren",
-  "Export": "JSON exportieren",
+  "Import": "JSON / CSV importieren",
+  "Export": "JSON / CSV exportieren",
   "Backup": "Datenbank sichern",
   "Restore": "Datenbanksicherung wiederherstellen",
   "ResetStats": "Statistik zurücksetzen",
@@ -139,5 +139,14 @@
   "AutoBackupFailed": "Automatische Kopien konnten nicht erstellt oder bereinigt werden. Speicherplatz und Ordnerzugriff prüfen; erneuter Versuch innerhalb einer Stunde.",
   "OpenBackupFolder": "Sicherungsordner öffnen",
   "NumberShortcuts": "Shortcut-Nummern anzeigen",
-  "ActivationFailed": "Die laufende App konnte nicht geöffnet werden. Sie startet oder beendet sich möglicherweise noch. Bitte kurz warten und erneut versuchen."
+  "ActivationFailed": "Die laufende App konnte nicht geöffnet werden. Sie startet oder beendet sich möglicherweise noch. Bitte kurz warten und erneut versuchen.",
+  "UnsupportedImport": "Nicht unterstütztes Format. Verwenden Sie BRNV-JSON, Ordner/Snippet-JSON Version 7 oder unterstütztes kommagetrenntes UTF-8-CSV.",
+  "ImportEmpty": "Keine Shortcuts für den Import ausgewählt.",
+  "ImportCount": "Zu prüfende Shortcuts: {0}",
+  "ImportReview": "Einträge vor dem Import prüfen. Fehlende Auslöser korrigieren oder Einträge ausschließen. Bestehende Shortcuts werden nicht überschrieben.",
+  "ImportFormatting": "Formatierung wurde in Klartext umgewandelt. Zeilenumbrüche und Inhalt prüfen; Bilder, Gestaltung und Links können verloren gehen.",
+  "ImportTemplates": "Vorlagenbefehle gefunden. Sie bleiben in BRNV wörtlicher Text und werden nicht ausgeführt. Einträge prüfen oder ausschließen.",
+  "ImportRowError": "Eintrag {0}: {1}",
+  "NativeImportNote": "Dies ist ein BRNV-Archiv. IDs und Ordner bleiben erhalten; Konflikte brechen den gesamten Import ab.",
+  "IncludeImport": "In Import aufnehmen"
 }

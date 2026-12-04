@@ -1,0 +1,11 @@
+# Import and export
+
+Settings accepts BRNV JSON schema 1, version-7 `folders/snippets` JSON with `name`, `shortcut`, `type`, `text`, and optional HTML fallback, and comma-separated CSV. Headerless CSV uses `trigger,text` or `trigger,text,name`; headered BRNV CSV uses `id,name,trigger,text,folder,enabled,favorite`. UTF-8, quoted commas, escaped quotes, multiline text, spaces and emoji are preserved. Files are limited to 20 MB.
+
+External imports open a review page before any database write. Edit individual entries or exclude them. Empty triggers/text must be fixed or excluded; conflicts reject the entire operation rather than overwrite existing shortcuts. Reimporting unchanged external records uses deterministic IDs to avoid duplicates. Folder names match existing folders exactly; ambiguous matches require renaming the incoming folder. The three-column layout follows the [Text Blaze CSV guidance](https://community.blaze.today/t/creating-snippets-from-imported-excel-file/24285).
+
+HTML becomes plain text with a warning. A supplied plain-text alternative is preferred; otherwise a basic HTML conversion preserves common paragraph and line breaks and decodes entities. Styles, images and link targets are not retained; complex HTML may need manual correction. Dynamic commands are not executed or translated, and recognizable commands produce a warning. Detection is heuristic, so review every imported entry before use.
+
+Keep BRNV JSON for library transfers: it preserves folder identities and empty folders. CSV is a portable text exchange, not a complete backup: folder IDs, empty folders, revisions, timestamps and usage history are not preserved. JSON imports also reset usage counters. Use a database backup for full local recovery. CSV exports retain literal content, including formula-like prefixes; import text columns as text when opening them in spreadsheet software. Compatibility is limited to these documented structures, not every export from every expander.
+
+Parsing and validation run locally. Supplied user files are not included in source or test fixtures. Automated tests use synthetic data for round trips, malformed input, missing triggers, HTML conversion, conflicts, folder ambiguity and repeat imports. Preview cancellation does not write to the library.
