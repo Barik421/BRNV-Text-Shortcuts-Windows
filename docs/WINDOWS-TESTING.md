@@ -75,3 +75,9 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Native Windows: Save Settings stays in the page header at the top and after scrolling to the bottom; no duplicate footer save button.
 - [x] Native Windows: Enter from the empty shortcut name field invoked Save validation without creating a record. Enter in the replacement editor added a newline; the synthetic draft was cancelled.
 - [ ] Native successful Settings save via Enter, final import via Enter, and dropdown Escape precedence still need dedicated interaction checks.
+## Responsive layout and future plans 0.3.5
+
+- [x] Release build: zero warnings/errors; 88 automated tests passed, including free basic-sync policy, quota overflow and account/workspace role boundaries.
+- [x] Isolated WPF rendering on Windows with synthetic data: library, statistics, settings and editor at 900x620 and 1200x820 logical window sizes, Ukrainian/light theme. Narrow card actions occupy a separate row; settings header Save and editor footer remain visible. This was a layout/render check, not an end-to-end interaction test.
+- [ ] Physical high-DPI monitors (125%, 150%, 200%), mixed-DPI monitor changes, all translations and dark-theme responsive screenshots still require verification. Rendering at 96 DPI does not establish those results.
+- [ ] Real authentication, cross-platform sync, purchase verification, account switching and corporate authorization are not implemented or tested end to end.

@@ -10,6 +10,9 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow : Window
 {
+    public static readonly DependencyProperty IsCompactProperty = DependencyProperty.Register(
+        nameof(IsCompact), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
+    public bool IsCompact { get => (bool)GetValue(IsCompactProperty); private set => SetValue(IsCompactProperty, value); }
     private readonly MainViewModel vm;
     private readonly Repository repository;
     private readonly App app;
@@ -20,6 +23,8 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel vm, Repository repository, App app)
     {
         InitializeComponent(); this.vm = vm; this.repository = repository; this.app = app; DataContext = vm;
+        SizeChanged += (_, _) => UpdateResponsiveLayout();
+        UpdateResponsiveLayout();
         UpdateLabels();
         KeyDown += (_, e) =>
         {
@@ -30,6 +35,13 @@ public partial class MainWindow : Window
         };
         Closing += (_, e) => { if (!app.Exiting && vm.Preferences.CloseToTray) { e.Cancel = true; Hide(); } else app.ExitApplication(); };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && vm.Preferences.MinimizeToTray) Hide(); };
+    }
+    private void UpdateResponsiveLayout()
+    {
+        IsCompact = ActualWidth > 0 && ActualWidth < 1100;
+        SidebarColumn.Width = new GridLength(IsCompact ? 210 : 236);
+        MainContent.Margin = IsCompact ? new Thickness(20) : new Thickness(36, 28, 36, 28);
+        Heading.FontSize = IsCompact ? 24 : 30;
     }
     public void ShowPage(string section, Guid? folderId = null)
     {

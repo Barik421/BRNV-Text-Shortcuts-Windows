@@ -1,8 +1,11 @@
 # Release preparation
 
-Current version: **0.3.4**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.5**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Narrow windows use smaller page margins and move shortcut actions below the name. Statistics cards adapt their column count; the sidebar can scroll when height is constrained. Headers wrap instead of clipping.
+- Added future Free/Pro/Business policy, account/workspace and verified-entitlement contracts. Free basic synchronization is the agreed target; all shipped features remain unrestricted. No cloud or billing service is activated. See MONETIZATION.md.
 
 - Save Settings is pinned in the fixed page header and acts as the default Enter action on Settings. Save buttons in editors and the final import confirmation also use the WPF default action; multiline text keeps Enter for newlines.
 - Escape returns from an open folder to Folders. Focused controls handle Escape first so an open dropdown can close without navigating away.

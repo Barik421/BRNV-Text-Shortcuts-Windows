@@ -59,3 +59,6 @@ Per the product owner's updated direction, finish the local application, interac
 ## Phase 4 — future
 
 macOS adapter, dynamic automation, shared libraries and team workspaces, optional Pro/Business entitlements and Microsoft Store purchases. All implemented features remain free in the initial release. Cross-platform purchase verification may require a centralized service; local flags cannot enforce paid licensing securely.
+## Agreed future plans
+
+Free includes unlimited local use and future basic cross-platform synchronization. Pro adds advanced capabilities; Business adds shared libraries and team administration. Core policy/contracts and tests are prepared; authentication, transport, account isolation and verified billing remain unfinished. See [MONETIZATION.md](docs/MONETIZATION.md). No paid limits are active.

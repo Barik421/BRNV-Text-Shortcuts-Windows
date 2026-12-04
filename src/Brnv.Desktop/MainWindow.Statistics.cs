@@ -16,6 +16,7 @@ public partial class MainWindow
         var today = DateOnly.FromDateTime(DateTime.Today);
         var valid = days.Where(x => x.Day <= today).ToArray();
         var metrics = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -12, 12) };
+        metrics.SizeChanged += (_, _) => metrics.Columns = metrics.ActualWidth < 420 ? 1 : metrics.ActualWidth < 700 ? 2 : 3;
         Page.Children.Add(metrics);
         void Metric(string key, string value)
         {
