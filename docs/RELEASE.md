@@ -1,8 +1,11 @@
 # Release preparation
 
-Current version: **0.3.3**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.4**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Save Settings is pinned in the fixed page header and acts as the default Enter action on Settings. Save buttons in editors and the final import confirmation also use the WPF default action; multiline text keeps Enter for newlines.
+- Escape returns from an open folder to Folders. Focused controls handle Escape first so an open dropdown can close without navigating away.
 
 - The folder Back button now sits to the left of the folder heading; it is no longer in the filter/action row.
 - Added a repeatable 300-shortcut lifecycle stress test using an isolated on-disk database, Unicode, long whitespace, large multiline content, search/filter, trigger matching, JSON/CSV round trips and backup recovery.

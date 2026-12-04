@@ -21,6 +21,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent(); this.vm = vm; this.repository = repository; this.app = app; DataContext = vm;
         UpdateLabels();
+        KeyDown += (_, e) =>
+        {
+            // Bubble after focused controls: Escape closes an open dropdown first.
+            if (!e.IsRepeat && e.Key == System.Windows.Input.Key.Escape &&
+                System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None && vm.Section == "Folder")
+            { e.Handled = true; ShowPage("Categories"); }
+        };
         Closing += (_, e) => { if (!app.Exiting && vm.Preferences.CloseToTray) { e.Cancel = true; Hide(); } else app.ExitApplication(); };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && vm.Preferences.MinimizeToTray) Hide(); };
     }
@@ -46,6 +53,8 @@ public partial class MainWindow : Window
     private void UpdateLabels()
     {
         FolderBackButton.Visibility = vm.Section == "Folder" ? Visibility.Visible : Visibility.Collapsed;
+        SaveSettingsHeader.Visibility = vm.Section == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+        SaveSettingsHeader.IsDefault = vm.Section == "Settings";
         Heading.Text = vm.Section == "Folder" ? repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter)?.Name ?? L["Categories"] : L[vm.Section == "Editor" ? editorTitle : vm.Section];
         Subtitle.Visibility = vm.Section is "All" or "Favorites" or "Recent" or "Folder" ? Visibility.Collapsed : Visibility.Visible;
         Subtitle.Text = L[vm.Section switch { "Editor" => "EditorSubtitle", "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
@@ -167,8 +176,12 @@ public partial class MainWindow : Window
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
         Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => RestoreBackup(path)));
         Page.Children.Add(new TextBlock { Text = string.Format(L["About"], typeof(MainWindow).Assembly.GetName().Version!.ToString(3)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 5) });
-        Button(Page, "SaveSettings", () => Run(() => { app.SaveSettings(s); UpdateLabels(); ShowPage("Settings"); }));
     }
+    private void SaveSettingsClick(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (vm.Section != "Settings" || settingsDraft == null) return;
+        app.SaveSettings(settingsDraft); UpdateLabels(); ShowPage("Settings");
+    });
     private void FileAction(bool save, string filter, Action<string> action) => Run(() => { if (save) { var dialog = new SaveFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } else { var dialog = new OpenFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } });
     private bool Confirm(string key) => MessageBox.Show(this, L[key], L["Confirm"], MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     private string ErrorText(Exception ex) => L[ex is ValidationException ? ex.Message : "Error"];
@@ -186,7 +199,7 @@ public partial class MainWindow : Window
     {
         Label(panel, key); var combo = new ComboBox { ItemsSource = options.Select(x => new { Value = x, Label = Localization.Languages.GetValueOrDefault(x, L[x]) }), DisplayMemberPath = "Label", SelectedValuePath = "Value" }; combo.SetBinding(ComboBox.SelectedValueProperty, new Binding(property) { Source = source, Mode = BindingMode.TwoWay }); panel.Children.Add(combo);
     }
-    private void Button(Panel panel, string key, Action action) { var button = new Button { Content = L[key], HorizontalAlignment = HorizontalAlignment.Left }; if (key is "Save" or "SaveSettings") button.Style = (Style)FindResource("Primary"); button.Click += (_, _) => action(); panel.Children.Add(button); }
+    private void Button(Panel panel, string key, Action action) { var button = new Button { Content = L[key], HorizontalAlignment = HorizontalAlignment.Left, IsDefault = key == "Save" || (key == "Import" && vm.Section == "Editor") }; if (key is "Save" or "SaveSettings") button.Style = (Style)FindResource("Primary"); button.Click += (_, _) => action(); panel.Children.Add(button); }
 }
 
 

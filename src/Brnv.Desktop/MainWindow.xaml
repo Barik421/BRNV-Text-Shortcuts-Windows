@@ -68,6 +68,7 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="44" Height="44" Click="OpenQuickMenu" ToolTip="{Binding L[QuickMenu]}" AutomationProperties.Name="{Binding L[QuickMenu]}">
           <local:Icon Style="{StaticResource Icon}" Kind="More" />
         </Button>
+        <Button x:Name="SaveSettingsHeader" DockPanel.Dock="Right" Content="{Binding L[SaveSettings]}" Style="{StaticResource Primary}" Click="SaveSettingsClick" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,12,0" />
         <Button x:Name="FolderBackButton" DockPanel.Dock="Left" Content="{Binding L[BackFolders]}" Click="BackFolders" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,16,0" />
         <StackPanel>
           <TextBlock x:Name="Heading" FontSize="30" FontWeight="SemiBold" />

@@ -67,3 +67,11 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Release build without warnings/errors; 85 automated tests passed, including the isolated 300-shortcut lifecycle stress test. See STRESS-300.md for measurements and limits.
 - [x] Portable ZIP and checksum produced; existing local build folders updated.
 - [ ] Reverse import into external expander products remains unverified; BRNV JSON export is not their JSON schema.
+
+## Fixed header and keyboard actions 0.3.4
+
+- [x] Release build without warnings/errors; all 85 automated tests passed.
+- [x] Native Windows: Escape from an open folder returned to Folders.
+- [x] Native Windows: Save Settings stays in the page header at the top and after scrolling to the bottom; no duplicate footer save button.
+- [x] Native Windows: Enter from the empty shortcut name field invoked Save validation without creating a record. Enter in the replacement editor added a newline; the synthetic draft was cancelled.
+- [ ] Native successful Settings save via Enter, final import via Enter, and dropdown Escape precedence still need dedicated interaction checks.
