@@ -1,5 +1,9 @@
 # Import and export
 
+## Compatibility direction
+
+Import support is not a promise of bidirectional compatibility. BRNV reads the supplied version-7 JSON structure and headerless two/three-column CSV. BRNV JSON export uses its own schema 1, not the source product's schema. BRNV CSV export is headered and uses seven columns; other products may need explicit column mapping (trigger, text, name) and may ignore the rest. Reverse imports into the source applications have not been tested. HTML styles and third-party dynamic commands do not round-trip as functional formatting/automation.
+
 In 0.3.2, Settings contains a folder selector (all shortcuts or a particular folder), a JSON/CSV format selector, and Import/Export buttons. They are separate formats, not a combined file. These actions have been removed from the Folders page. Export includes only the selected folder's active shortcuts or the whole library. A standalone folder JSON preserves its ID/name and empty folders; legacy parent links are omitted because the UI uses flat folders. CSV still cannot represent an empty folder. Selection is remembered while the window remains open and does not change library data by itself.
 
 Import with a selected folder places all reviewed records into that destination. Source data is validated before folder mapping, and existing records are never silently moved or overwritten. A conflicting identity still rejects the complete operation. Import with all shortcuts selected preserves folders from the file. Completion or cancellation returns to Settings.

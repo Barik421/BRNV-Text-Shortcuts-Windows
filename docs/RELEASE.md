@@ -1,8 +1,11 @@
 # Release preparation
 
-Current version: **0.3.2**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.3**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- The folder Back button now sits to the left of the folder heading; it is no longer in the filter/action row.
+- Added a repeatable 300-shortcut lifecycle stress test using an isolated on-disk database, Unicode, long whitespace, large multiline content, search/filter, trigger matching, JSON/CSV round trips and backup recovery.
 
 - Settings now owns import/export: choose all shortcuts or an individual folder, choose JSON or CSV, then import or export. Folder-page exchange buttons have been removed.
 - Import keeps source folders when all shortcuts is selected, or maps reviewed records into the selected destination. It still rejects conflicts instead of silently overwriting records.

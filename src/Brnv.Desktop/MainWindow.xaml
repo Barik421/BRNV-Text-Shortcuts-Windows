@@ -68,6 +68,7 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="44" Height="44" Click="OpenQuickMenu" ToolTip="{Binding L[QuickMenu]}" AutomationProperties.Name="{Binding L[QuickMenu]}">
           <local:Icon Style="{StaticResource Icon}" Kind="More" />
         </Button>
+        <Button x:Name="FolderBackButton" DockPanel.Dock="Left" Content="{Binding L[BackFolders]}" Click="BackFolders" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,16,0" />
         <StackPanel>
           <TextBlock x:Name="Heading" FontSize="30" FontWeight="SemiBold" />
           <TextBlock x:Name="Subtitle" Text="{Binding L[LibrarySubtitle]}" Foreground="{DynamicResource SecondaryBrush}" Margin="0,7,0,0" />
@@ -111,7 +112,7 @@
             </Grid>
           </Border>
         </DockPanel>
-        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[BackFolders]}" Click="BackFolders"/><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></WrapPanel>
+        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></WrapPanel>
           <ComboBox SelectedIndex="{Binding Sort}" AutomationProperties.Name="{Binding L[Sort]}">
             <ComboBoxItem Content="{Binding L[NameSort]}" />
             <ComboBoxItem Content="{Binding L[UsageSort]}" />

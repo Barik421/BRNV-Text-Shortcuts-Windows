@@ -14,6 +14,81 @@ public sealed class HardeningTests(ITestOutputHelper output) : IDisposable
     private Repository Open(string name = "library.db") => new(Path.Combine(directory, name));
     private static Shortcut Sample(string text, string trigger = ";sample") => new() { Name = "Synthetic", Trigger = trigger, Text = text };
     [Fact]
+    public void ThreeHundredShortcutsFullLifecycleStress()
+    {
+        using var db = Open("stress300.db");
+        var folders = Enumerable.Range(0, 6).Select(i => db.CreateFolder($"Stress folder {i}", [])).ToArray();
+        var values = Enumerable.Range(0, 300).Select(i => new Shortcut
+        {
+            Name = $"Stress {i:D3}", Trigger = $";stress{i:D3}", CategoryId = folders[i % 6].Id,
+            Text = $"  marker{i:D3} 👋🏽 👨‍👩‍👧‍👦 🇺🇦\r\n\t" + new string(' ', i % 10 == 0 ? 10000 : 20) +
+                string.Concat(Enumerable.Repeat("Unicode Україна 中文, \"quote\"\r\n", i % 10 == 0 ? 1000 : 2)) + "  end  ",
+            Favorite = i % 3 == 0, Enabled = i % 10 != 0
+        }).ToArray();
+        var timer = Stopwatch.StartNew();
+        foreach (var value in values) db.Save(value);
+        output.WriteLine($"300 individual SQLite saves: {timer.Elapsed.TotalMilliseconds:F1} ms");
+        Assert.Equal(300, db.Shortcuts().Count);
+        using (var reopened = Open("stress300.db"))
+            Assert.Equal(values.OrderBy(s => s.Id).Select(s => s.Text), reopened.Shortcuts().OrderBy(s => s.Id).Select(s => s.Text));
+
+        timer.Restart(); var vm = new MainViewModel(db, new Settings { NumberShortcuts = true });
+        for (var i = 0; i < 300; i++)
+        {
+            vm.Search = $"marker{i:D3}";
+            Assert.Equal(values[i].Id, Assert.Single(vm.Items).Model.Id);
+        }
+        output.WriteLine($"ViewModel load and 300 content searches: {timer.Elapsed.TotalMilliseconds:F1} ms");
+        vm.Search = ""; vm.Section = "Favorites"; vm.Refresh(false); Assert.Equal(100, vm.Items.Count);
+        vm.Section = "All"; vm.CategoryFilter = folders[0].Id; Assert.Equal(50, vm.Items.Count);
+        vm.CategoryFilter = null; vm.Filter = 2; Assert.Equal(30, vm.Items.Count);
+        vm.Filter = 0; vm.Sort = 1; Assert.Equal(300, vm.Items.Count);
+        Assert.All(vm.Items, row => Assert.True(row.Text.Length <= 241));
+
+        timer.Restart(); var matcher = new TriggerMatcher(); matcher.Configure(values);
+        for (var repeat = 0; repeat < 100; repeat++)
+            foreach (var value in values)
+            {
+                matcher.Reset(); Shortcut? match = null;
+                foreach (var c in value.Trigger) match = matcher.Feed(c);
+                Assert.Equal(value.Enabled ? value.Id : (Guid?)null, match?.Id);
+            }
+        output.WriteLine($"30,000 trigger attempts (27,000 enabled): {timer.Elapsed.TotalMilliseconds:F1} ms");
+        foreach (var value in values)
+        {
+            var rebuilt = new string(TextInsertion.Batches(value.Text).SelectMany(b => b).Select(s => s.Value).ToArray());
+            Assert.Equal(value.Text.Replace("\r\n", "\n"), rebuilt);
+        }
+        timer.Restart();
+        using var jsonDb = Open("stress300-json.db"); jsonDb.Import(db.Export()); jsonDb.Import(db.Export());
+        var csv = ShortcutExchange.ExportCsv(db.Shortcuts(), db.Categories());
+        var preview = ShortcutExchange.Read(csv, true);
+        using var csvDb = Open("stress300-csv.db");
+        csvDb.Import(JsonSerializer.Serialize(preview.Prepare([])));
+        csvDb.Import(JsonSerializer.Serialize(preview.Prepare(csvDb.Categories())));
+        foreach (var target in new[] { jsonDb, csvDb })
+        {
+            var restored = target.Shortcuts().ToDictionary(s => s.Id);
+            Assert.Equal(300, restored.Count); Assert.Equal(6, target.Categories().Count);
+            foreach (var value in values)
+            {
+                Assert.Equal(value.Text, restored[value.Id].Text);
+                Assert.Equal(value.Trigger, restored[value.Id].Trigger);
+                Assert.Equal(value.Favorite, restored[value.Id].Favorite);
+                Assert.Equal(value.Enabled, restored[value.Id].Enabled);
+            }
+        }
+        output.WriteLine($"JSON/CSV export, import and repeat imports: {timer.Elapsed.TotalMilliseconds:F1} ms");
+        var folderArchive = ShortcutExchange.ExportFolder(values, folders[0]); Assert.Equal(50, folderArchive.Shortcuts.Count);
+        var backup = Path.Combine(directory, "stress300.brnvbackup"); db.Backup(backup);
+        timer.Restart();
+        foreach (var value in values.Take(30)) db.Save(value with { Text = "Edited" });
+        foreach (var value in values.Skip(30).Take(30)) db.Delete(value with { });
+        Assert.Equal(270, db.Shortcuts().Count); db.Restore(backup);
+        Assert.Equal(values.OrderBy(s => s.Id).Select(s => s.Text), db.Shortcuts().OrderBy(s => s.Id).Select(s => s.Text));
+        output.WriteLine($"30 edits, 30 deletions and restore of all 300: {timer.Elapsed.TotalMilliseconds:F1} ms");
+    }
+    [Fact]
     public void NumberingDefaultsOffPersistsAndFollowsVisibleOrder()
     {
         using var db = Open();

@@ -60,3 +60,10 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Native Windows UI: favorite has filled red button star, nonfavorites have outline stars, duplicate lower star removed.
 - [x] Native Windows UI: Settings shows all-shortcuts/folder selector, separate format selector and actions; folder dropdown opens with available folders.
 - [ ] Native import/export submission and full Windows compatibility matrix remain release gates. This visual check did not modify shortcut records.
+
+## Back navigation and stress test 0.3.3
+
+- [x] Windows native UI: Back is left of the folder heading; clicking it returns to Folders and hides the header Back button.
+- [x] Release build without warnings/errors; 85 automated tests passed, including the isolated 300-shortcut lifecycle stress test. See STRESS-300.md for measurements and limits.
+- [x] Portable ZIP and checksum produced; existing local build folders updated.
+- [ ] Reverse import into external expander products remains unverified; BRNV JSON export is not their JSON schema.

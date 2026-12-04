@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private void Navigate(object sender, RoutedEventArgs e) => ShowPage((string)((RadioButton)sender).Tag);
     private void UpdateLabels()
     {
+        FolderBackButton.Visibility = vm.Section == "Folder" ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = vm.Section == "Folder" ? repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter)?.Name ?? L["Categories"] : L[vm.Section == "Editor" ? editorTitle : vm.Section];
         Subtitle.Visibility = vm.Section is "All" or "Favorites" or "Recent" or "Folder" ? Visibility.Collapsed : Visibility.Visible;
         Subtitle.Text = L[vm.Section switch { "Editor" => "EditorSubtitle", "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
