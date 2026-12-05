@@ -1,8 +1,12 @@
 # Release preparation
 
-Current version: **0.3.5**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.6**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Minimum window height is now 500 logical pixels; initial size is bounded by the primary working area where it meets the 900x500 minimum. Sidebar labels and settings-card headings wrap when space is constrained.
+- Explicit PerMonitorV2 DPI declaration (with PerMonitor fallback). Physical mixed-DPI monitor testing remains a release gate.
+- Added an isolated Windows layout-check executable and CI step covering all 11 languages, short/normal windows, essential save-button bounds, editor scrolling and statistics columns. It renders synthetic pages at 125/150/200%; it does not change Windows display settings.
 
 - Narrow windows use smaller page margins and move shortcut actions below the name. Statistics cards adapt their column count; the sidebar can scroll when height is constrained. Headers wrap instead of clipping.
 - Added future Free/Pro/Business policy, account/workspace and verified-entitlement contracts. Free basic synchronization is the agreed target; all shipped features remain unrestricted. No cloud or billing service is activated. See MONETIZATION.md.

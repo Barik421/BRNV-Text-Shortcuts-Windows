@@ -23,6 +23,9 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel vm, Repository repository, App app)
     {
         InitializeComponent(); this.vm = vm; this.repository = repository; this.app = app; DataContext = vm;
+        // WPF work-area dimensions are device-independent units, like Width/Height.
+        Width = Math.Max(MinWidth, Math.Min(Width, SystemParameters.WorkArea.Width));
+        Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height));
         SizeChanged += (_, _) => UpdateResponsiveLayout();
         UpdateResponsiveLayout();
         UpdateLabels();
@@ -39,7 +42,8 @@ public partial class MainWindow : Window
     private void UpdateResponsiveLayout()
     {
         IsCompact = ActualWidth > 0 && ActualWidth < 1100;
-        SidebarColumn.Width = new GridLength(IsCompact ? 210 : 236);
+        // Keep enough room for navigation labels even when a vertical scrollbar appears.
+        SidebarColumn.Width = new GridLength(236);
         MainContent.Margin = IsCompact ? new Thickness(20) : new Thickness(36, 28, 36, 28);
         Heading.FontSize = IsCompact ? 24 : 30;
     }
@@ -155,10 +159,10 @@ public partial class MainWindow : Window
     private StackPanel SettingsCard(string title, string glyph)
     {
         var panel = new StackPanel();
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
         var icon = Brnv.Desktop.Icon.Create(glyph, 20); icon.Margin = new Thickness(0, 0, 12, 0);
         icon.SetResourceReference(Brnv.Desktop.Icon.ForegroundProperty, "AccentBrush");
-        header.Children.Add(icon); header.Children.Add(new TextBlock { Text = L[title], FontWeight = FontWeights.SemiBold, FontSize = 18 }); panel.Children.Add(header);
+        header.Children.Add(icon); header.Children.Add(new TextBlock { Text = L[title], FontWeight = FontWeights.SemiBold, FontSize = 18, TextWrapping = TextWrapping.Wrap }); panel.Children.Add(header);
         var card = new Border { CornerRadius = new CornerRadius(20), Padding = new Thickness(24), Margin = new Thickness(0, 0, 0, 18), BorderThickness = new Thickness(1), Child = panel };
         card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush"); card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush"); Page.Children.Add(card); return panel;
     }
@@ -213,6 +217,3 @@ public partial class MainWindow : Window
     }
     private void Button(Panel panel, string key, Action action) { var button = new Button { Content = L[key], HorizontalAlignment = HorizontalAlignment.Left, IsDefault = key == "Save" || (key == "Import" && vm.Section == "Editor") }; if (key is "Save" or "SaveSettings") button.Style = (Style)FindResource("Primary"); button.Click += (_, _) => action(); panel.Children.Add(button); }
 }
-
-
-

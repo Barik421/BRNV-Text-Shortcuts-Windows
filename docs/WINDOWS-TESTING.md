@@ -81,3 +81,10 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Isolated WPF rendering on Windows with synthetic data: library, statistics, settings and editor at 900x620 and 1200x820 logical window sizes, Ukrainian/light theme. Narrow card actions occupy a separate row; settings header Save and editor footer remain visible. This was a layout/render check, not an end-to-end interaction test.
 - [ ] Physical high-DPI monitors (125%, 150%, 200%), mixed-DPI monitor changes, all translations and dark-theme responsive screenshots still require verification. Rendering at 96 DPI does not establish those results.
 - [ ] Real authentication, cross-platform sync, purchase verification, account switching and corporate authorization are not implemented or tested end to end.
+
+## Display checks 0.3.6
+
+- [x] Release build: zero warnings/errors; 88 unit tests passed.
+- [x] Isolated Windows WPF checks: 88 layout cases across all 11 languages at 900x500 and 1200x820; 24 Ukrainian/light-theme renders at 125/150/200%. Essential save actions, editor scrolling and statistics column counts checked automatically.
+- [x] Inspected synthetic narrow-window screenshots; fixed clipped sidebar text and allowed settings-card headings to wrap.
+- [ ] Physical Windows scale changes and mixed-DPI monitor transitions remain unverified. Render tests are not physical monitor tests. See DISPLAY-TESTING.md.

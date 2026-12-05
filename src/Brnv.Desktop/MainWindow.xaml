@@ -1,4 +1,4 @@
-<Window x:Class="Brnv.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="BRNV Text Shortcuts" Style="{StaticResource {x:Type Window}}" Width="1200" Height="820" MinWidth="900" MinHeight="620" WindowStartupLocation="CenterScreen" xmlns:local="clr-namespace:Brnv.Desktop">
+<Window x:Class="Brnv.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="BRNV Text Shortcuts" Style="{StaticResource {x:Type Window}}" Width="1200" Height="820" MinWidth="900" MinHeight="500" WindowStartupLocation="CenterScreen" xmlns:local="clr-namespace:Brnv.Desktop">
   <Grid>
     <Grid.ColumnDefinitions>
       <ColumnDefinition x:Name="SidebarColumn" Width="236" />
@@ -18,45 +18,45 @@
             </StackPanel>
           </StackPanel>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="All" Click="Navigate" IsChecked="True">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Library" />
-              <TextBlock Text="{Binding L[All]}" />
-            </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[All]}" />
+            </DockPanel>
           </RadioButton>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Favorites" Click="Navigate">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Star" />
-              <TextBlock Text="{Binding L[Favorites]}" />
-            </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[Favorites]}" />
+            </DockPanel>
           </RadioButton>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Categories" Click="Navigate">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Folder" />
-              <TextBlock Text="{Binding L[Categories]}" />
-            </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[Categories]}" />
+            </DockPanel>
           </RadioButton>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Statistics" Click="Navigate">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Chart" />
-              <TextBlock Text="{Binding L[Statistics]}" />
-            </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[Statistics]}" />
+            </DockPanel>
           </RadioButton>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Settings" Click="Navigate">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Settings" />
-              <TextBlock Text="{Binding L[Settings]}" />
-            </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[Settings]}" />
+            </DockPanel>
           </RadioButton>
         </StackPanel>
         <StackPanel VerticalAlignment="Bottom" Margin="12,16,0,0">
           <Button Click="OpenExtension" ToolTip="{Binding L[ChromeExtension]}" Padding="10,9" Margin="-4,0,0,16">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,9,0" Kind="Globe" Width="15" Height="15" />
-              <TextBlock Text="{Binding L[ChromeExtension]}" FontSize="12" />
-            </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[ChromeExtension]}" FontSize="12" />
+            </DockPanel>
           </Button>
           <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding L[LocalOnly]}" FontSize="11" Foreground="{DynamicResource SecondaryBrush}" Margin="0,7,0,0" />
+          <TextBlock TextWrapping="Wrap" Text="{Binding L[LocalOnly]}" FontSize="11" Foreground="{DynamicResource SecondaryBrush}" Margin="0,7,0,0" />
         </StackPanel>
       </DockPanel>
       </ScrollViewer>

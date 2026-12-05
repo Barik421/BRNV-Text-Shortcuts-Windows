@@ -1,0 +1,99 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Brnv.Core;
+using Brnv.Desktop;
+using Brnv.Storage;
+using Localization = Brnv.Desktop.Localization;
+
+// Isolated Windows layout smoke check. No real profile, hooks, tray, accounts or startup.
+// Render DPI exercises rasterization, not actual WM_DPICHANGED/mixed-monitor behavior.
+internal static class Program
+{
+    [STAThread] private static void Main()
+    {
+        var output = Path.GetFullPath("artifacts/layout-checks"); Directory.CreateDirectory(output);
+        var database = Path.Combine(output, $"synthetic-{Guid.NewGuid():N}.db");
+        try
+        {
+            var app = new LayoutApp();
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Brnv.Desktop;component/Theme.xaml", UriKind.Relative) });
+            using var repository = new Repository(database);
+            repository.Save(new Shortcut { Name = "Synthetic long shortcut name for layout checks", Trigger = ";layout", Text = "Synthetic multiline text\nUnicode: 🙂 Україна", Favorite = true });
+            Localization.Current.SetLanguage("uk");
+            var vm = new MainViewModel(repository, new Settings { CloseToTray = true });
+            var cases = 0;
+            foreach (var language in Localization.Languages.Keys)
+            foreach (var size in new[] { (Width: 900, Height: 500), (Width: 1200, Height: 820) })
+            foreach (var page in new[] { "All", "Statistics", "Settings", "Editor" })
+            {
+                Localization.Current.SetLanguage(language);
+                var window = new MainWindow(vm, repository, app); window.Show();
+                window.Width = size.Width; window.Height = size.Height;
+                if (page == "Editor") window.CreateShortcut(); else window.ShowPage(page);
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                window.UpdateLayout();
+                // Complete reveal animations without changing OS animation preferences.
+                foreach (var name in new[] { "Library", "Other", "EditorHost" })
+                {
+                    var element = (UIElement)window.FindName(name);
+                    element.BeginAnimation(UIElement.OpacityProperty, null);
+                    element.RenderTransform = Transform.Identity;
+                }
+                window.UpdateLayout();
+                AssertInside(window, (FrameworkElement)window.FindName("Heading"));
+                if (page == "Settings") AssertInside(window, (FrameworkElement)window.FindName("SaveSettingsHeader"));
+                if (page == "Editor")
+                {
+                    var host = (FrameworkElement)window.FindName("EditorHost");
+                    var save = Descendants(host).OfType<Button>().Single(b => b.IsDefault);
+                    AssertInside(window, save);
+                    if (!Descendants(host).OfType<ScrollViewer>().Any(s => s.ScrollableHeight > 0) && size.Height == 500)
+                        throw new InvalidOperationException("Short editor must expose scrolling.");
+                }
+                if (page == "Statistics")
+                {
+                    var metrics = Descendants((DependencyObject)window.FindName("Page")).OfType<UniformGrid>().First();
+                    if (metrics.Columns != (size.Width == 900 ? 2 : 3)) throw new InvalidOperationException("Unexpected statistics columns.");
+                }
+                if (language == "uk")
+                    foreach (var scale in new[] { 1.25, 1.5, 2.0 })
+                    {
+                        foreach (var visual in Descendants(window).OfType<UIElement>()) visual.InvalidateVisual();
+                        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                        var bitmap = new RenderTargetBitmap((int)(window.ActualWidth * scale), (int)(window.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                        bitmap.Render(window);
+                        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                        using var stream = File.Create(Path.Combine(output, $"{page}-{size.Width}x{size.Height}-{(int)(100 * scale)}.png")); encoder.Save(stream);
+                    }
+                window.Hide(); cases++;
+            }
+            Console.WriteLine($"PASS: {cases} layout cases; 24 renders at 125/150/200%. Physical DPI transitions remain manual checks.");
+        }
+        finally
+        {
+            // Exact synthetic paths only; never enumerate or delete user databases.
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" }) File.Delete(database + suffix);
+        }
+    }
+    private static void AssertInside(Window window, FrameworkElement element)
+    {
+        var bounds = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
+        if (!element.IsVisible || bounds.Width < 1 || bounds.Height < 1 || bounds.Left < 0 || bounds.Top < 0 || bounds.Right > window.ActualWidth + 1 || bounds.Bottom > window.ActualHeight + 1)
+            throw new InvalidOperationException($"Essential control outside window: {element.GetType().Name}");
+    }
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i); yield return child;
+            foreach (var descendant in Descendants(child)) yield return descendant;
+        }
+    }
+    private sealed class LayoutApp : App { protected override void OnStartup(StartupEventArgs e) { } }
+}
