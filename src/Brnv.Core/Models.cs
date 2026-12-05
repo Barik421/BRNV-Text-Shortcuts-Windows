@@ -16,7 +16,10 @@ public sealed record Shortcut
     public long UsageCount { get; set; }
     public DateTimeOffset? LastUsed { get; set; }
 }
-public sealed record Category(Guid Id, string Name, Guid? ParentId = null);
+public sealed record Category(Guid Id, string Name, Guid? ParentId = null)
+{
+    public bool Pinned { get; init; }
+}
 public sealed record UsageDay(string DeviceId, DateOnly Day, long Count, long Characters);
 public sealed class Settings
 {

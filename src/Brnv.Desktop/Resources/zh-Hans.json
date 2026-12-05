@@ -167,5 +167,9 @@
   "DeleteSelected": "删除所选",
   "ConfirmDeleteSelected": "删除所选的 {0} 个快捷短语？",
   "SelectShortcut": "选择快捷短语",
-  "SelectMode": "选择"
+  "SelectMode": "选择",
+  "PinFolders": "置顶",
+  "UnpinFolders": "取消置顶",
+  "SelectFolder": "选择文件夹",
+  "ConfirmDeleteFolders": "删除 {0} 个文件夹？快捷短语将保留在全部列表中。"
 }

@@ -36,7 +36,7 @@ public sealed class Repository : IDisposable
         return values;
     }
     public List<Shortcut> Shortcuts(bool includeDeleted = false) => Read<Shortcut>("SELECT body FROM shortcuts" + (includeDeleted ? "" : " WHERE deleted=0"));
-    public List<Category> Categories() => Read<Category>("SELECT body FROM categories");
+    public List<Category> Categories() => Read<Category>("SELECT body FROM categories").OrderByDescending(c => c.Pinned).ThenBy(c => c.Name).ToList();
     public Settings LoadSettings() => Read<Settings>("SELECT body FROM settings WHERE id=1").FirstOrDefault() ?? new Settings();
     public void SaveSettings(Settings value) => Execute("INSERT OR REPLACE INTO settings VALUES(1,$body)", null, ("$body", JsonSerializer.Serialize(value)));
     public void Save(Shortcut value)
@@ -82,16 +82,29 @@ public sealed class Repository : IDisposable
         Execute("UPDATE categories SET body=$body WHERE id=$id", tx, ("$body", JsonSerializer.Serialize(folder with { Name = name })), ("$id", id.ToString()));
         tx.Commit();
     }
-    public void DeleteFolder(Guid id)
+    public void PinFolders(IEnumerable<Guid> folderIds, bool pinned)
     {
-        var folders = Categories();
-        if (!folders.Any(c => c.Id == id)) throw new ValidationException("InvalidCategory");
-        var shortcuts = Shortcuts(true).Where(s => s.CategoryId == id).ToArray();
+        var ids = folderIds.ToHashSet();
         using var tx = connection.BeginTransaction();
+        var folders = Read<Category>("SELECT body FROM categories", tx).Where(c => ids.Contains(c.Id)).ToArray();
+        if (folders.Length != ids.Count) throw new ValidationException("InvalidCategory");
+        foreach (var folder in folders)
+            Execute("UPDATE categories SET body=$body WHERE id=$id", tx, ("$body", JsonSerializer.Serialize(folder with { Pinned = pinned })), ("$id", folder.Id.ToString()));
+        tx.Commit();
+    }
+    public void DeleteFolder(Guid id) => DeleteFolders([id]);
+    public void DeleteFolders(IEnumerable<Guid> folderIds)
+    {
+        var ids = folderIds.ToHashSet();
+        using var tx = connection.BeginTransaction();
+        var folders = Read<Category>("SELECT body FROM categories", tx);
+        if (folders.Count(c => ids.Contains(c.Id)) != ids.Count) throw new ValidationException("InvalidCategory");
+        var shortcuts = Read<Shortcut>("SELECT body FROM shortcuts", tx).Where(s => s.CategoryId.HasValue && ids.Contains(s.CategoryId.Value));
         foreach (var s in shortcuts) { s.CategoryId = null; s.Modified = DateTimeOffset.UtcNow; s.Revision++; Put(s, tx); }
-        foreach (var child in folders.Where(c => c.ParentId == id))
+        foreach (var child in folders.Where(c => !ids.Contains(c.Id) && c.ParentId.HasValue && ids.Contains(c.ParentId.Value)))
             Execute("UPDATE categories SET body=$body WHERE id=$id", tx, ("$body", JsonSerializer.Serialize(child with { ParentId = null })), ("$id", child.Id.ToString()));
-        Execute("DELETE FROM categories WHERE id=$id", tx, ("$id", id.ToString())); tx.Commit();
+        foreach (var id in ids) Execute("DELETE FROM categories WHERE id=$id", tx, ("$id", id.ToString()));
+        tx.Commit();
     }
     private void AssignFolder(IEnumerable<Guid> shortcutIds, Guid? folderId, Category? created)
     {

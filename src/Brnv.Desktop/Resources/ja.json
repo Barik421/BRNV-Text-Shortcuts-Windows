@@ -167,5 +167,9 @@
   "DeleteSelected": "選択項目を削除",
   "ConfirmDeleteSelected": "選択したショートカット {0} 件を削除しますか？",
   "SelectShortcut": "ショートカットを選択",
-  "SelectMode": "選択"
+  "SelectMode": "選択",
+  "PinFolders": "上部に固定",
+  "UnpinFolders": "固定を解除",
+  "SelectFolder": "フォルダーを選択",
+  "ConfirmDeleteFolders": "{0} 個のフォルダーを削除しますか？ショートカットは一覧に残ります。"
 }

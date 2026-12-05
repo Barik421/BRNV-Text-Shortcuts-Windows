@@ -167,5 +167,9 @@
   "DeleteSelected": "Usuń wybrane",
   "ConfirmDeleteSelected": "Usunąć wybrane skróty ({0})?",
   "SelectShortcut": "Wybierz skrót",
-  "SelectMode": "Wybierz"
+  "SelectMode": "Wybierz",
+  "PinFolders": "Przypnij na górze",
+  "UnpinFolders": "Odepnij",
+  "SelectFolder": "Wybierz folder",
+  "ConfirmDeleteFolders": "Usunąć {0} folderów? Skróty pozostaną na liście wszystkich skrótów."
 }

@@ -1,8 +1,13 @@
 # Release preparation
 
-Current version: **0.3.9**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.10**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Library filters and selection controls share 44-unit heights and equal vertical margins, including Favorites.
+- Folders now support selection mode, Select all/Ctrl+A, Escape to leave selection, bulk pin/unpin and confirmed bulk deletion. Pinned folders sort first and display an accented pin action. Deleting folders retains their shortcuts in All shortcuts.
+- Folder pin state is an additive optional boolean in existing category JSON (default false for older records). Existing database tables/schema remain unchanged; native JSON export and backups preserve the field.
+
 
 - Selection is now an explicit mode: Select shows checkboxes and bulk actions, Cancel/Escape clears and hides them. Cards toggle selection in this mode; normal clicks still edit outside it. Ctrl+A enters selection mode.
 - Centered the checkbox mark, standardized toolbar button height to 42, clarified the Ukrainian folder action, and right-aligned the selection count.

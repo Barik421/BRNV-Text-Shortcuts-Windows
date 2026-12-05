@@ -167,5 +167,9 @@
   "DeleteSelected": "Supprimer la sélection",
   "ConfirmDeleteSelected": "Supprimer les {0} raccourcis sélectionnés ?",
   "SelectShortcut": "Sélectionner le raccourci",
-  "SelectMode": "Sélectionner"
+  "SelectMode": "Sélectionner",
+  "PinFolders": "Épingler en haut",
+  "UnpinFolders": "Désépingler",
+  "SelectFolder": "Sélectionner le dossier",
+  "ConfirmDeleteFolders": "Supprimer {0} dossiers ? Les raccourcis resteront dans la liste générale."
 }

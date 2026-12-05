@@ -167,5 +167,9 @@
   "DeleteSelected": "Auswahl löschen",
   "ConfirmDeleteSelected": "{0} ausgewählte Shortcuts löschen?",
   "SelectShortcut": "Shortcut auswählen",
-  "SelectMode": "Auswählen"
+  "SelectMode": "Auswählen",
+  "PinFolders": "Oben anheften",
+  "UnpinFolders": "Loslösen",
+  "SelectFolder": "Ordner auswählen",
+  "ConfirmDeleteFolders": "{0} Ordner löschen? Die Shortcuts bleiben in Alle Shortcuts."
 }

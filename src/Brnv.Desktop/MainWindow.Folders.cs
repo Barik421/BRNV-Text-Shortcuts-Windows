@@ -33,17 +33,22 @@ public partial class MainWindow
     }
     private void BuildCategories()
     {
-        Button(Page, "NewCategory", () => FolderForm(null));
+        BuildFolderSelectionToolbar();
         Label(Page, "FolderNote");
         var counts = repository.Shortcuts().Where(s => s.CategoryId.HasValue).GroupBy(s => s.CategoryId!.Value).ToDictionary(g => g.Key, g => g.Count());
-        foreach (var folder in repository.Categories().OrderBy(c => c.Name))
+        foreach (var folder in repository.Categories())
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             var icon = Brnv.Desktop.Icon.Create("Folder", 22); icon.Margin = new Thickness(0, 0, 14, 0); row.Children.Add(icon);
             row.Children.Add(new TextBlock { Text = folder.Name + " · " + counts.GetValueOrDefault(folder.Id), TextWrapping = TextWrapping.Wrap });
             var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(18), Margin = new Thickness(0, 6, 0, 6) };
-            button.Click += (_, _) => ShowPage("Folder", folder.Id);
             var container = new DockPanel();
+            var selection = new CheckBox { Style = (Style)FindResource("SelectionCheck"), IsChecked = selectedFolders.Contains(folder.Id), Margin = new Thickness(0, 0, 12, 0), Visibility = selectingFolders ? Visibility.Visible : Visibility.Collapsed };
+            System.Windows.Automation.AutomationProperties.SetName(selection, L["SelectFolder"]);
+            selection.Checked += (_, _) => { selectedFolders.Add(folder.Id); updateFolderSelection?.Invoke(); };
+            selection.Unchecked += (_, _) => { selectedFolders.Remove(folder.Id); updateFolderSelection?.Invoke(); };
+            DockPanel.SetDock(selection, Dock.Left); container.Children.Add(selection);
+            button.Click += (_, _) => { if (selectingFolders) selection.IsChecked = selection.IsChecked != true; else ShowPage("Folder", folder.Id); };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(actions, Dock.Right); container.Children.Add(actions);
             void Action(string key, string kind, Action execute)
@@ -53,6 +58,8 @@ public partial class MainWindow
                 action.Click += (_, _) => Run(execute); actions.Children.Add(action);
             }
             Action("Edit", "Edit", () => RenameFolderForm(folder));
+            Action(folder.Pinned ? "UnpinFolders" : "PinFolders", "Pin", () => { repository.PinFolders([folder.Id], !folder.Pinned); vm.Reload(); RefreshFolderSelectionPage(); });
+            if (folder.Pinned) ((Button)actions.Children[^1]).SetResourceReference(Control.ForegroundProperty, "AccentBrush");
             Action("Delete", "Delete", () => { if (!Confirm("ConfirmDeleteFolder")) return; repository.DeleteFolder(folder.Id); vm.Reload(); ShowPage("Categories"); });
             container.Children.Add(button); Page.Children.Add(container);
         }

@@ -116,12 +116,12 @@
           </Border>
         </DockPanel>
         <StackPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></WrapPanel>
-          <ComboBox SelectedIndex="{Binding Sort}" AutomationProperties.Name="{Binding L[Sort]}">
+          <ComboBox Style="{StaticResource LibraryFilter}" SelectedIndex="{Binding Sort}" AutomationProperties.Name="{Binding L[Sort]}">
             <ComboBoxItem Content="{Binding L[NameSort]}" />
             <ComboBoxItem Content="{Binding L[UsageSort]}" />
             <ComboBoxItem Content="{Binding L[ModifiedSort]}" />
           </ComboBox>
-          <ComboBox SelectedIndex="{Binding Filter}" AutomationProperties.Name="{Binding L[AllStatus]}">
+          <ComboBox Style="{StaticResource LibraryFilter}" SelectedIndex="{Binding Filter}" AutomationProperties.Name="{Binding L[AllStatus]}">
             <ComboBoxItem Content="{Binding L[AllStatus]}" />
             <ComboBoxItem Content="{Binding L[EnabledOnly]}" />
             <ComboBoxItem Content="{Binding L[DisabledOnly]}" />

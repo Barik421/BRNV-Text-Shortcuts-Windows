@@ -167,5 +167,9 @@
   "DeleteSelected": "Delete selected",
   "ConfirmDeleteSelected": "Delete {0} selected shortcuts?",
   "SelectShortcut": "Select shortcut",
-  "SelectMode": "Select"
+  "SelectMode": "Select",
+  "PinFolders": "Pin to top",
+  "UnpinFolders": "Unpin",
+  "SelectFolder": "Select folder",
+  "ConfirmDeleteFolders": "Delete {0} folders? Their shortcuts will remain in All shortcuts."
 }

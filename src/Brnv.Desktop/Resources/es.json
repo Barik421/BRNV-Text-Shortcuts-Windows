@@ -167,5 +167,9 @@
   "DeleteSelected": "Eliminar seleccionados",
   "ConfirmDeleteSelected": "¿Eliminar {0} atajos seleccionados?",
   "SelectShortcut": "Seleccionar atajo",
-  "SelectMode": "Seleccionar"
+  "SelectMode": "Seleccionar",
+  "PinFolders": "Fijar arriba",
+  "UnpinFolders": "Desfijar",
+  "SelectFolder": "Seleccionar carpeta",
+  "ConfirmDeleteFolders": "¿Eliminar {0} carpetas? Los atajos permanecerán en la lista general."
 }

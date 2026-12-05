@@ -167,5 +167,9 @@
   "DeleteSelected": "선택 항목 삭제",
   "ConfirmDeleteSelected": "선택한 단축어 {0}개를 삭제하시겠습니까?",
   "SelectShortcut": "단축어 선택",
-  "SelectMode": "선택"
+  "SelectMode": "선택",
+  "PinFolders": "상단에 고정",
+  "UnpinFolders": "고정 해제",
+  "SelectFolder": "폴더 선택",
+  "ConfirmDeleteFolders": "폴더 {0}개를 삭제하시겠습니까? 단축어는 전체 목록에 남습니다."
 }

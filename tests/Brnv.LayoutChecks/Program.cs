@@ -44,7 +44,16 @@ internal static class Program
             if (vm.IsSelecting) throw new InvalidOperationException("Selection mode must start off.");
             modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             navigationWindow.UpdateLayout();
-            if (!vm.IsSelecting || Math.Abs(modeButton.ActualHeight - 42) > 1) throw new InvalidOperationException("Selection button mode/height failed.");
+            if (!vm.IsSelecting || Math.Abs(modeButton.ActualHeight - 44) > 1) throw new InvalidOperationException("Selection button mode/height failed.");
+            foreach (var section in new[] { "All", "Favorites" })
+            {
+                navigationWindow.ShowPage(section); navigationWindow.UpdateLayout();
+                var filter = Descendants(library).OfType<ComboBox>().First();
+                if (Math.Abs(filter.ActualHeight - modeButton.ActualHeight) > 1 ||
+                    Math.Abs(filter.TranslatePoint(new Point(), navigationWindow).Y - modeButton.TranslatePoint(new Point(), navigationWindow).Y) > 1)
+                    throw new InvalidOperationException("Library filter and selection button must align.");
+            }
+            navigationWindow.ShowPage("All"); modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); navigationWindow.UpdateLayout();
             var selectAll = Descendants(library).OfType<Button>().Single(b => Equals(b.Content, Localization.Current["SelectAll"]));
             selectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (vm.MarkedCount != 1) throw new InvalidOperationException("Select-all button failed.");
@@ -63,7 +72,22 @@ internal static class Program
                 using (var stream = File.Create(Path.Combine(output, "selection-mode.png"))) encoder.Save(stream);
                 modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); navigationWindow.UpdateLayout();
                 if (vm.IsSelecting || vm.HasMarked || checkbox.IsVisible) throw new InvalidOperationException("Leaving selection mode must hide and clear checkboxes.");
-                navigationWindow.Hide(); Console.WriteLine("PASS: selection mode, button height, checkbox binding, clearing and editor Escape."); return;
+                repository.CreateFolder("Another synthetic folder", []); navigationWindow.ShowPage("Categories"); navigationWindow.UpdateLayout();
+                void FolderAction(string key)
+                {
+                    var page = (FrameworkElement)navigationWindow.FindName("Page");
+                    Descendants(page).OfType<Button>().Single(b => Equals(b.Content, Localization.Current[key])).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    navigationWindow.UpdateLayout();
+                }
+                FolderAction("SelectMode"); FolderAction("SelectAll"); FolderAction("PinFolders");
+                if (repository.Categories().Any(c => !c.Pinned)) throw new InvalidOperationException("Folder bulk pin failed.");
+                FolderAction("SelectAll");
+                var other = (UIElement)navigationWindow.FindName("Other"); other.BeginAnimation(UIElement.OpacityProperty, null); other.RenderTransform = Transform.Identity;
+                bitmap = new RenderTargetBitmap(1200, 820, 96, 96, PixelFormats.Pbgra32); bitmap.Render(navigationWindow);
+                encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using (var stream = File.Create(Path.Combine(output, "folder-selection.png"))) encoder.Save(stream);
+                FolderAction("UnpinFolders"); if (repository.Categories().Any(c => c.Pinned)) throw new InvalidOperationException("Folder unpin failed.");
+                navigationWindow.Hide(); Console.WriteLine("PASS: All/Favorites alignment, selection, editor Escape and folder bulk pin/unpin."); return;
             }
             navigationWindow.Hide();
             var cases = 0;

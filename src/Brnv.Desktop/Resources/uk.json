@@ -167,5 +167,9 @@
   "DeleteSelected": "Видалити вибрані",
   "ConfirmDeleteSelected": "Видалити вибрані шорткати ({0})?",
   "SelectShortcut": "Вибрати шорткат",
-  "SelectMode": "Вибрати"
+  "SelectMode": "Вибрати",
+  "PinFolders": "Закріпити зверху",
+  "UnpinFolders": "Відкріпити",
+  "SelectFolder": "Вибрати папку",
+  "ConfirmDeleteFolders": "Видалити папки ({0})? Шорткати залишаться в загальному списку."
 }

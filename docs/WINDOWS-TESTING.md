@@ -108,3 +108,9 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Release build without warnings/errors; five targeted selection tests passed. No full locale/layout matrix was rerun for this UI adjustment.
 - [x] Targeted WPF check: selection mode activation, 42-unit button height, select-all checkbox binding, clearing/hiding checkboxes on exit and clean-editor Escape return. Inspected Ukrainian selection-mode render.
 - [ ] Physical keyboard interactions and other display/theme combinations remain manual checks.
+
+## Folder selection and toolbar alignment 0.3.10
+
+- [x] Release build without warnings/errors; seven targeted folder/shortcut selection tests passed. Checked pin persistence/order, legacy JSON compatibility, native export, invalid batch rejection and shortcut preservation on folder deletion.
+- [x] Targeted WPF check: equal filter/button height and top position in All/Favorites; folder Select all, pin and unpin actions work against a synthetic database. Inspected folder-selection render.
+- [ ] Physical-keyboard folder Ctrl+A/Escape and deletion-confirmation interaction remain manual checks. No full language/display matrix was rerun.

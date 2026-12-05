@@ -167,5 +167,9 @@
   "DeleteSelected": "Excluir selecionados",
   "ConfirmDeleteSelected": "Excluir {0} atalhos selecionados?",
   "SelectShortcut": "Selecionar atalho",
-  "SelectMode": "Selecionar"
+  "SelectMode": "Selecionar",
+  "PinFolders": "Fixar no topo",
+  "UnpinFolders": "Desafixar",
+  "SelectFolder": "Selecionar pasta",
+  "ConfirmDeleteFolders": "Excluir {0} pastas? Os atalhos permanecerão na lista geral."
 }

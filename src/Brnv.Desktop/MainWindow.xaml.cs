@@ -37,12 +37,17 @@ public partial class MainWindow : Window
             if (e.Key == System.Windows.Input.Key.Escape && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None)
             {
                 if (vm.Section == "Editor" && editorBack != null) { e.Handled = true; editorBack(); }
+                else if (vm.Section == "Categories" && selectingFolders) { e.Handled = true; selectingFolders = false; selectedFolders.Clear(); RefreshFolderSelectionPage(); }
                 else if (Library.Visibility == Visibility.Visible && vm.IsSelecting) { e.Handled = true; vm.IsSelecting = false; }
                 else if (vm.Section == "Folder") { e.Handled = true; ShowPage("Categories"); }
             }
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (!e.IsRepeat && vm.Section == "Categories" && e.Key == System.Windows.Input.Key.A &&
+                System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
+                System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
+            { e.Handled = true; selectingFolders = true; selectedFolders.UnionWith(repository.Categories().Select(f => f.Id)); RefreshFolderSelectionPage(); return; }
             if (!e.IsRepeat && Library.Visibility == Visibility.Visible && e.Key == System.Windows.Input.Key.A &&
                 System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
                 System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
@@ -62,6 +67,7 @@ public partial class MainWindow : Window
     public void ShowPage(string section, Guid? folderId = null)
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) { SelectNavigation(vm.Section); return; }
+        selectingFolders = false; selectedFolders.Clear(); updateFolderSelection = null;
         editorIsDirty = null; editorBack = null; vm.IsSelecting = false; vm.MarkAll(false); EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
         vm.Section = section; vm.CategoryFilter = section == "Folder" ? folderId : null; vm.Refresh(); Heading.Text = L[section];
         var library = section is "All" or "Favorites" or "Recent" or "Folder";

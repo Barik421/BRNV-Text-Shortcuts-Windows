@@ -167,5 +167,9 @@
   "DeleteSelected": "Elimina selezionati",
   "ConfirmDeleteSelected": "Eliminare {0} scorciatoie selezionate?",
   "SelectShortcut": "Seleziona scorciatoia",
-  "SelectMode": "Seleziona"
+  "SelectMode": "Seleziona",
+  "PinFolders": "Fissa in alto",
+  "UnpinFolders": "Rimuovi fissaggio",
+  "SelectFolder": "Seleziona cartella",
+  "ConfirmDeleteFolders": "Eliminare {0} cartelle? Le scorciatoie resteranno nell’elenco generale."
 }
