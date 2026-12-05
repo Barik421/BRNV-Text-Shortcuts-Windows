@@ -37,7 +37,7 @@ public partial class MainWindow : Window
             if (e.Key == System.Windows.Input.Key.Escape && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None)
             {
                 if (vm.Section == "Editor" && editorBack != null) { e.Handled = true; editorBack(); }
-                else if (Library.Visibility == Visibility.Visible && vm.HasMarked) { e.Handled = true; vm.MarkAll(false); }
+                else if (Library.Visibility == Visibility.Visible && vm.IsSelecting) { e.Handled = true; vm.IsSelecting = false; }
                 else if (vm.Section == "Folder") { e.Handled = true; ShowPage("Categories"); }
             }
         };
@@ -46,7 +46,7 @@ public partial class MainWindow : Window
             if (!e.IsRepeat && Library.Visibility == Visibility.Visible && e.Key == System.Windows.Input.Key.A &&
                 System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
                 System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
-            { e.Handled = true; vm.MarkAll(true); }
+            { e.Handled = true; vm.IsSelecting = true; vm.MarkAll(true); }
         };
         Closing += (_, e) => { if (!app.Exiting && vm.Preferences.CloseToTray) { e.Cancel = true; Hide(); } else app.ExitApplication(); };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && vm.Preferences.MinimizeToTray) Hide(); };
@@ -62,7 +62,7 @@ public partial class MainWindow : Window
     public void ShowPage(string section, Guid? folderId = null)
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) { SelectNavigation(vm.Section); return; }
-        editorIsDirty = null; editorBack = null; vm.MarkAll(false); EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
+        editorIsDirty = null; editorBack = null; vm.IsSelecting = false; vm.MarkAll(false); EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
         vm.Section = section; vm.CategoryFilter = section == "Folder" ? folderId : null; vm.Refresh(); Heading.Text = L[section];
         var library = section is "All" or "Favorites" or "Recent" or "Folder";
         Library.Visibility = library ? Visibility.Visible : Visibility.Collapsed; Other.Visibility = library ? Visibility.Collapsed : Visibility.Visible;
@@ -116,14 +116,14 @@ public partial class MainWindow : Window
         {
             if (source is System.Windows.Controls.Primitives.ButtonBase) return;
             if (source is ListBoxItem { DataContext: MainViewModel.ShortcutRow row })
-            { e.Handled = true; if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control) row.Marked = !row.Marked; else Edit(row.Model with { }); return; }
+            { e.Handled = true; if (vm.IsSelecting || System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control) { vm.IsSelecting = true; row.Marked = !row.Marked; } else Edit(row.Model with { }); return; }
             source = source is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
         }
     }
     private void CardKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == System.Windows.Input.Key.Enter && e.OriginalSource is ListBoxItem { DataContext: MainViewModel.ShortcutRow row })
-        { e.Handled = true; Edit(row.Model with { }); }
+        { e.Handled = true; if (vm.IsSelecting) row.Marked = !row.Marked; else Edit(row.Model with { }); }
     }
     private void DuplicateShortcut(object sender, RoutedEventArgs e)
     {

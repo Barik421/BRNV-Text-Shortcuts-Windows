@@ -10,6 +10,15 @@ public sealed class SelectionTests : IDisposable
     private readonly string directory = Path.Combine(Path.GetTempPath(), "brnv-selection-" + Guid.NewGuid());
     private Repository Open() => new(Path.Combine(directory, "test.db"));
     private static Shortcut Sample(string name, string trigger) => new() { Name = name, Trigger = trigger, Text = "Synthetic" };
+    [Fact] public void SelectionModeStartsOffAndLeavingItClearsMarks()
+    {
+        using var db = Open(); db.Save(Sample("Alpha", ";a"));
+        var vm = new MainViewModel(db, new Settings()); Assert.False(vm.IsSelecting);
+        vm.IsSelecting = true; vm.MarkAll(true); vm.Refresh();
+        Assert.True(vm.IsSelecting); Assert.Single(vm.MarkedIds);
+        vm.IsSelecting = false; Assert.False(vm.HasMarked);
+        vm.IsSelecting = true; Assert.False(vm.HasMarked);
+    }
     [Fact] public void SelectAllRespectsFiltersAndRefreshPreservesOnlyVisibleSelection()
     {
         using var db = Open(); db.Save(Sample("Alpha", ";a")); db.Save(Sample("Beta", ";b"));

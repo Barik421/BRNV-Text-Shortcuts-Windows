@@ -41,6 +41,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public int MarkedCount => Items.Count(x => x.Marked);
     public bool HasMarked => MarkedCount > 0;
     public string SelectionLabel => string.Format(L["SelectedCount"], MarkedCount);
+    private bool isSelecting;
+    public bool IsSelecting
+    {
+        get => isSelecting;
+        set { if (isSelecting == value) return; isSelecting = value; if (!value) MarkAll(false); Notify(); Notify(nameof(SelectionActionLabel)); }
+    }
+    public string SelectionActionLabel => L[IsSelecting ? "Cancel" : "SelectMode"];
     private bool changingSelection;
     private void SelectionChanged() { if (changingSelection) return; Notify(nameof(MarkedCount)); Notify(nameof(HasMarked)); Notify(nameof(SelectionLabel)); }
     public void MarkAll(bool value) { changingSelection = true; try { foreach (var row in Items) row.Marked = value; } finally { changingSelection = false; SelectionChanged(); } }

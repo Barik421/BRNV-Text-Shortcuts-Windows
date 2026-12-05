@@ -166,5 +166,6 @@
   "MoveSelected": "Przenieś do folderu",
   "DeleteSelected": "Usuń wybrane",
   "ConfirmDeleteSelected": "Usunąć wybrane skróty ({0})?",
-  "SelectShortcut": "Wybierz skrót"
+  "SelectShortcut": "Wybierz skrót",
+  "SelectMode": "Wybierz"
 }

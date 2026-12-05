@@ -166,5 +166,6 @@
   "MoveSelected": "移动到文件夹",
   "DeleteSelected": "删除所选",
   "ConfirmDeleteSelected": "删除所选的 {0} 个快捷短语？",
-  "SelectShortcut": "选择快捷短语"
+  "SelectShortcut": "选择快捷短语",
+  "SelectMode": "选择"
 }

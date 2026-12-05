@@ -166,5 +166,6 @@
   "MoveSelected": "フォルダーへ移動",
   "DeleteSelected": "選択項目を削除",
   "ConfirmDeleteSelected": "選択したショートカット {0} 件を削除しますか？",
-  "SelectShortcut": "ショートカットを選択"
+  "SelectShortcut": "ショートカットを選択",
+  "SelectMode": "選択"
 }

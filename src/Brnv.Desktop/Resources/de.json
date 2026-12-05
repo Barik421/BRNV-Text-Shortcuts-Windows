@@ -166,5 +166,6 @@
   "MoveSelected": "In Ordner verschieben",
   "DeleteSelected": "Auswahl löschen",
   "ConfirmDeleteSelected": "{0} ausgewählte Shortcuts löschen?",
-  "SelectShortcut": "Shortcut auswählen"
+  "SelectShortcut": "Shortcut auswählen",
+  "SelectMode": "Auswählen"
 }

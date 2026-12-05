@@ -231,6 +231,11 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <Style x:Key="SelectionToolbarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Height" Value="42" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style x:Key="SelectionCheck" TargetType="CheckBox">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
@@ -238,7 +243,11 @@
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
           <Border x:Name="Box" Width="24" Height="24" CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource MutedBrush}">
-            <Path x:Name="Mark" Data="M 4,10 L 8,14 L 16,5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+            <Viewbox Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Canvas Width="20" Height="20">
+                <Path x:Name="Mark" Data="M 3,10 L 8,15 L 17,5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
+              </Canvas>
+            </Viewbox>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True"><Setter TargetName="Mark" Property="Visibility" Value="Visible"/><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>

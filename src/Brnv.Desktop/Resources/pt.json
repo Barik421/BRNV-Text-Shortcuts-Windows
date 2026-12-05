@@ -166,5 +166,6 @@
   "MoveSelected": "Mover para pasta",
   "DeleteSelected": "Excluir selecionados",
   "ConfirmDeleteSelected": "Excluir {0} atalhos selecionados?",
-  "SelectShortcut": "Selecionar atalho"
+  "SelectShortcut": "Selecionar atalho",
+  "SelectMode": "Selecionar"
 }

@@ -166,5 +166,6 @@
   "MoveSelected": "폴더로 이동",
   "DeleteSelected": "선택 항목 삭제",
   "ConfirmDeleteSelected": "선택한 단축어 {0}개를 삭제하시겠습니까?",
-  "SelectShortcut": "단축어 선택"
+  "SelectShortcut": "단축어 선택",
+  "SelectMode": "선택"
 }

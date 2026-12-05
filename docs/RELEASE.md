@@ -1,8 +1,12 @@
 # Release preparation
 
-Current version: **0.3.8**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.9**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Selection is now an explicit mode: Select shows checkboxes and bulk actions, Cancel/Escape clears and hides them. Cards toggle selection in this mode; normal clicks still edit outside it. Ctrl+A enters selection mode.
+- Centered the checkbox mark, standardized toolbar button height to 42, clarified the Ukrainian folder action, and right-aligned the selection count.
+
 
 - Escape returns from a shortcut editor to its source list/folder, asking before discarding changes. Folder forms and import review also support Escape; focused dropdowns handle Escape first. Cancel in the shortcut editor uses the same guarded return path.
 - Added per-shortcut selection checkboxes, Select all (Ctrl+A outside text fields), selection count, Clear selection, bulk deletion with count confirmation, and bulk move to a chosen folder. Select all applies to the visible filtered list; hidden results are never implicitly included. Ctrl+click also toggles a card's selection.

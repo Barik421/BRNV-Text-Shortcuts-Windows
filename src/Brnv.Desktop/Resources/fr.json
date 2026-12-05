@@ -166,5 +166,6 @@
   "MoveSelected": "Déplacer vers un dossier",
   "DeleteSelected": "Supprimer la sélection",
   "ConfirmDeleteSelected": "Supprimer les {0} raccourcis sélectionnés ?",
-  "SelectShortcut": "Sélectionner le raccourci"
+  "SelectShortcut": "Sélectionner le raccourci",
+  "SelectMode": "Sélectionner"
 }

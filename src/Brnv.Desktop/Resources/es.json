@@ -166,5 +166,6 @@
   "MoveSelected": "Mover a carpeta",
   "DeleteSelected": "Eliminar seleccionados",
   "ConfirmDeleteSelected": "¿Eliminar {0} atajos seleccionados?",
-  "SelectShortcut": "Seleccionar atajo"
+  "SelectShortcut": "Seleccionar atajo",
+  "SelectMode": "Seleccionar"
 }

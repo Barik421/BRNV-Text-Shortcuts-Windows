@@ -14,7 +14,7 @@ using Localization = Brnv.Desktop.Localization;
 // Render DPI exercises rasterization, not actual WM_DPICHANGED/mixed-monitor behavior.
 internal static class Program
 {
-    [STAThread] private static void Main()
+    [STAThread] private static void Main(string[] args)
     {
         var output = Path.GetFullPath("artifacts/layout-checks"); Directory.CreateDirectory(output);
         var database = Path.Combine(output, $"synthetic-{Guid.NewGuid():N}.db");
@@ -40,6 +40,11 @@ internal static class Program
                 throw new InvalidOperationException("Escape must return a clean editor to its source folder.");
             navigationWindow.ShowPage("All"); navigationWindow.UpdateLayout();
             var library = (FrameworkElement)navigationWindow.FindName("Library");
+            var modeButton = Descendants(library).OfType<Button>().Single(b => Equals(b.Content, Localization.Current["SelectMode"]));
+            if (vm.IsSelecting) throw new InvalidOperationException("Selection mode must start off.");
+            modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            navigationWindow.UpdateLayout();
+            if (!vm.IsSelecting || Math.Abs(modeButton.ActualHeight - 42) > 1) throw new InvalidOperationException("Selection button mode/height failed.");
             var selectAll = Descendants(library).OfType<Button>().Single(b => Equals(b.Content, Localization.Current["SelectAll"]));
             selectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (vm.MarkedCount != 1) throw new InvalidOperationException("Select-all button failed.");
@@ -48,6 +53,18 @@ internal static class Program
             if (checkbox.IsChecked != true) throw new InvalidOperationException("Selection checkbox did not reflect select-all.");
             checkbox.IsChecked = false;
             if (vm.HasMarked) throw new InvalidOperationException("Checkbox did not clear selection.");
+            if (args.Contains("--selection-only"))
+            {
+                vm.MarkAll(true); navigationWindow.Width = 1200; navigationWindow.Height = 820;
+                library.BeginAnimation(UIElement.OpacityProperty, null); library.RenderTransform = Transform.Identity;
+                navigationWindow.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); navigationWindow.UpdateLayout();
+                var bitmap = new RenderTargetBitmap(1200, 820, 96, 96, PixelFormats.Pbgra32); bitmap.Render(navigationWindow);
+                var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using (var stream = File.Create(Path.Combine(output, "selection-mode.png"))) encoder.Save(stream);
+                modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); navigationWindow.UpdateLayout();
+                if (vm.IsSelecting || vm.HasMarked || checkbox.IsVisible) throw new InvalidOperationException("Leaving selection mode must hide and clear checkboxes.");
+                navigationWindow.Hide(); Console.WriteLine("PASS: selection mode, button height, checkbox binding, clearing and editor Escape."); return;
+            }
             navigationWindow.Hide();
             var cases = 0;
             foreach (var language in Localization.Languages.Keys)

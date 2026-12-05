@@ -115,7 +115,7 @@
             </Grid>
           </Border>
         </DockPanel>
-        <WrapPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></WrapPanel>
+        <StackPanel Grid.Row="1" Margin="0,16,0,12"><WrapPanel><WrapPanel x:Name="FolderActions" Visibility="Collapsed"><Button Content="{Binding L[AddExisting]}" Click="AddExisting"/></WrapPanel>
           <ComboBox SelectedIndex="{Binding Sort}" AutomationProperties.Name="{Binding L[Sort]}">
             <ComboBoxItem Content="{Binding L[NameSort]}" />
             <ComboBoxItem Content="{Binding L[UsageSort]}" />
@@ -126,12 +126,19 @@
             <ComboBoxItem Content="{Binding L[EnabledOnly]}" />
             <ComboBoxItem Content="{Binding L[DisabledOnly]}" />
           </ComboBox>
-          <Button Content="{Binding L[SelectAll]}" Click="SelectAllShortcuts" ToolTip="Ctrl+A" />
-          <Button Content="{Binding L[ClearSelection]}" Click="ClearShortcutSelection" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
-          <TextBlock Text="{Binding SelectionLabel}" Margin="8,0,12,0" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
-          <Button Content="{Binding L[MoveSelected]}" Click="MoveSelectedShortcuts" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
-          <Button Content="{Binding L[DeleteSelected]}" Click="DeleteSelectedShortcuts" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
+          <Button Content="{Binding SelectionActionLabel}" Style="{StaticResource SelectionToolbarButton}" Click="ToggleSelectionMode" />
         </WrapPanel>
+        <Grid Visibility="{Binding IsSelecting,Converter={StaticResource BooleanVisibility}}" Margin="0,8,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <WrapPanel>
+            <Button Content="{Binding L[SelectAll]}" Style="{StaticResource SelectionToolbarButton}" Click="SelectAllShortcuts" ToolTip="Ctrl+A" />
+            <Button Content="{Binding L[ClearSelection]}" Style="{StaticResource SelectionToolbarButton}" Click="ClearShortcutSelection" IsEnabled="{Binding HasMarked}" />
+            <Button Content="{Binding L[MoveSelected]}" Style="{StaticResource SelectionToolbarButton}" Click="MoveSelectedShortcuts" IsEnabled="{Binding HasMarked}" />
+            <Button Content="{Binding L[DeleteSelected]}" Style="{StaticResource SelectionToolbarButton}" Click="DeleteSelectedShortcuts" IsEnabled="{Binding HasMarked}" />
+          </WrapPanel>
+          <TextBlock Grid.Column="1" Text="{Binding SelectionLabel}" Margin="12,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+        </Grid>
+        </StackPanel>
         <Grid Grid.Row="2">
           <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedRow}" MouseLeftButtonUp="CardClick" KeyDown="CardKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
             <ListBox.ItemTemplate>
@@ -189,7 +196,7 @@
                       </Button>
                     </StackPanel>
                     <DockPanel>
-                      <CheckBox Style="{StaticResource SelectionCheck}" IsChecked="{Binding Marked,Mode=TwoWay}" Margin="0,0,12,0" ToolTip="{Binding DataContext.L[SelectShortcut],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[SelectShortcut],RelativeSource={RelativeSource AncestorType=Window}}" />
+                      <CheckBox Visibility="{Binding DataContext.IsSelecting,RelativeSource={RelativeSource AncestorType=Window},Converter={StaticResource BooleanVisibility}}" Style="{StaticResource SelectionCheck}" IsChecked="{Binding Marked,Mode=TwoWay}" Margin="0,0,12,0" ToolTip="{Binding DataContext.L[SelectShortcut],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[SelectShortcut],RelativeSource={RelativeSource AncestorType=Window}}" />
                       <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                   </Grid>

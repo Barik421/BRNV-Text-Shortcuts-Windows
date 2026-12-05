@@ -163,8 +163,9 @@
   "SelectAll": "Select all",
   "ClearSelection": "Clear selection",
   "SelectedCount": "Selected: {0}",
-  "MoveSelected": "Move to folder",
+  "MoveSelected": "Add to folder…",
   "DeleteSelected": "Delete selected",
   "ConfirmDeleteSelected": "Delete {0} selected shortcuts?",
-  "SelectShortcut": "Select shortcut"
+  "SelectShortcut": "Select shortcut",
+  "SelectMode": "Select"
 }

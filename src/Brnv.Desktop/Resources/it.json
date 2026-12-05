@@ -166,5 +166,6 @@
   "MoveSelected": "Sposta nella cartella",
   "DeleteSelected": "Elimina selezionati",
   "ConfirmDeleteSelected": "Eliminare {0} scorciatoie selezionate?",
-  "SelectShortcut": "Seleziona scorciatoia"
+  "SelectShortcut": "Seleziona scorciatoia",
+  "SelectMode": "Seleziona"
 }

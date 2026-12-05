@@ -102,3 +102,9 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Isolated WPF check: Escape routed from the editor text field returns to its source folder; Select all updates checkboxes and clearing a checkbox updates selection. Layout matrix passed.
 - [ ] Physical-keyboard Ctrl+A, dropdown Escape precedence and dirty-draft confirmation still require manual verification. Ctrl+A should select shortcuts only outside text fields.
 - Bulk actions apply to marked visible records. Filtering drops hidden selection; switching pages clears it. Deletion confirms the count and commits tombstones atomically; moving preserves identity.
+
+## Selection mode 0.3.9
+
+- [x] Release build without warnings/errors; five targeted selection tests passed. No full locale/layout matrix was rerun for this UI adjustment.
+- [x] Targeted WPF check: selection mode activation, 42-unit button height, select-all checkbox binding, clearing/hiding checkboxes on exit and clean-editor Escape return. Inspected Ukrainian selection-mode render.
+- [ ] Physical keyboard interactions and other display/theme combinations remain manual checks.

@@ -5,7 +5,8 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow
 {
-    private void SelectAllShortcuts(object sender, RoutedEventArgs e) => vm.MarkAll(true);
+    private void ToggleSelectionMode(object sender, RoutedEventArgs e) => vm.IsSelecting = !vm.IsSelecting;
+    private void SelectAllShortcuts(object sender, RoutedEventArgs e) { vm.IsSelecting = true; vm.MarkAll(true); }
     private void ClearShortcutSelection(object sender, RoutedEventArgs e) => vm.MarkAll(false);
     private void DeleteSelectedShortcuts(object sender, RoutedEventArgs e)
     {

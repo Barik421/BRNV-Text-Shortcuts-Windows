@@ -163,8 +163,9 @@
   "SelectAll": "Вибрати всі",
   "ClearSelection": "Зняти вибір",
   "SelectedCount": "Вибрано: {0}",
-  "MoveSelected": "До папки",
+  "MoveSelected": "Додати в папку…",
   "DeleteSelected": "Видалити вибрані",
   "ConfirmDeleteSelected": "Видалити вибрані шорткати ({0})?",
-  "SelectShortcut": "Вибрати шорткат"
+  "SelectShortcut": "Вибрати шорткат",
+  "SelectMode": "Вибрати"
 }
