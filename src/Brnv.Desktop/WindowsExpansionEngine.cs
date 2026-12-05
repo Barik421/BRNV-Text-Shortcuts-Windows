@@ -81,8 +81,11 @@ public sealed class WindowsExpansionEngine : IDisposable
         {
             if (safetyTask is { IsCompleted: false }) return;
             safetyTask = Task.Run(() => IsSafe(target));
-            var safe = await safetyTask.WaitAsync(TimeSpan.FromMilliseconds(500));
-            if (!safe || disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) return;
+            // Chromium can initialize its accessibility provider on the first request.
+            // Keep at most one probe alive; physical input/focus changes still cancel insertion.
+            var safe = await safetyTask.WaitAsync(TimeSpan.FromSeconds(2));
+            if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) return;
+            if (!safe) { Failed?.Invoke(); return; }
             var text = shortcut.Text + delimiter;
             if (settings.ClipboardInsertion) await PasteAsync(text, shortcut.Trigger.Length + delimiter.Length, target, stamp);
             else
@@ -114,8 +117,22 @@ public sealed class WindowsExpansionEngine : IDisposable
             using var process = Process.GetProcessById((int)pid);
             if (pid == Environment.ProcessId || settings.ExcludedApps.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(x => string.Equals(Path.GetFileNameWithoutExtension(x), process.ProcessName, StringComparison.OrdinalIgnoreCase))) return false;
             var focus = AutomationElement.FocusedElement;
-            // Fail closed on missing automation support. UIA cannot identify every custom sensitive field.
-            return focus != null && focus.Current.ProcessId == pid && !focus.Current.IsPassword && focus.Current.IsEnabled;
+            // Fail closed if UIA cannot prove that the focused element belongs to
+            // this foreground window. Do not equate renderer PID with browser PID.
+            if (focus == null) return false;
+            var info = focus.Current;
+            IEnumerable<nint> AncestorRoots()
+            {
+                var current = focus;
+                for (var depth = 0; current != null && depth < 64; depth++)
+                {
+                    if (disposed || GetForegroundWindow() != target) yield break;
+                    var handle = (nint)current.Current.NativeWindowHandle;
+                    yield return handle == 0 ? 0 : GetAncestor(handle, 2);
+                    current = TreeWalker.RawViewWalker.GetParent(current);
+                }
+            }
+            return ExpansionTargetPolicy.Allows(info.IsEnabled, info.IsPassword, target, AncestorRoots());
         }
         catch { return false; }
     }
@@ -158,6 +175,7 @@ public sealed class WindowsExpansionEngine : IDisposable
     [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nint message, nint data);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? name);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern short GetKeyState(int key);

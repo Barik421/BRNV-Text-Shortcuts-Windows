@@ -88,3 +88,10 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Isolated Windows WPF checks: 88 layout cases across all 11 languages at 900x500 and 1200x820; 24 Ukrainian/light-theme renders at 125/150/200%. Essential save actions, editor scrolling and statistics column counts checked automatically.
 - [x] Inspected synthetic narrow-window screenshots; fixed clipped sidebar text and allowed settings-card headings to wrap.
 - [ ] Physical Windows scale changes and mixed-DPI monitor transitions remain unverified. Render tests are not physical monitor tests. See DISPLAY-TESTING.md.
+
+## Renderer-hosted inputs and distribution 0.3.7
+
+- [x] Release build without warnings/errors; 91 tests passed, including window ancestry, password/disabled rejection and bounded traversal.
+- [x] Clean self-contained publish and updated ui-update folder contain no ru directory. Removed stale Russian .NET satellite resources from existing build folders, leaving user data untouched.
+- [ ] Physical-keyboard expansion in Chrome and Codex awaits user verification. The PID-equality gate was replaced with foreground-window ancestry proof; no native success is claimed from unit tests.
+- [ ] Password fields, application exclusions, stale focus cancellation and first-accessibility-provider startup need native regression checks in those applications.

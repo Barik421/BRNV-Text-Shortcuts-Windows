@@ -15,6 +15,7 @@ try {
     $staging = Join-Path $root ('artifacts/package-' + [guid]::NewGuid().ToString('N'))
     & $Dotnet publish src/Brnv.Desktop -c Release -r win-x64 --self-contained true -o $staging -m:1
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+    if (Test-Path -LiteralPath (Join-Path $staging 'ru')) { throw 'Russian runtime resources must not be distributed.' }
     Copy-Item README.md,PRIVACY.md,docs/RELEASE.md -Destination $staging
     $zip = Join-Path $root "artifacts/BRNV-Text-Shortcuts-$version-win-x64.zip"
     Compress-Archive -Path "$staging/*" -DestinationPath $zip -Force

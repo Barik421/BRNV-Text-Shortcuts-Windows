@@ -1,8 +1,12 @@
 # Release preparation
 
-Current version: **0.3.6**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.7**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Removed Russian satellite resources from future publish outputs and added a packaging guard. BRNV has no Russian UI locale; the old `ru` directory came from the bundled .NET Windows desktop runtime.
+- Expansion safety now validates focused UI Automation element ancestry against the active native window instead of requiring its process ID to equal the main-window process. This supports renderer-hosted fields while still rejecting password, disabled, excluded and unidentifiable targets. First-provider initialization gets up to two seconds; new typing or focus changes still cancel insertion.
+- This fixes a compatibility gate, not a guarantee of delivery into every app. Chrome and Codex physical-keyboard expansion still require manual verification; injected automation input is intentionally ignored by the hook.
 
 - Minimum window height is now 500 logical pixels; initial size is bounded by the primary working area where it meets the 900x500 minimum. Sidebar labels and settings-card headings wrap when space is constrained.
 - Explicit PerMonitorV2 DPI declaration (with PerMonitor fallback). Physical mixed-DPI monitor testing remains a release gate.
