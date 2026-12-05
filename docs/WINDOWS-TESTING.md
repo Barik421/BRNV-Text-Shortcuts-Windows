@@ -93,5 +93,5 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 
 - [x] Release build without warnings/errors; 91 tests passed, including window ancestry, password/disabled rejection and bounded traversal.
 - [x] Clean self-contained publish and updated ui-update folder contain no ru directory. Removed stale Russian .NET satellite resources from existing build folders, leaving user data untouched.
-- [ ] Physical-keyboard expansion in Chrome and Codex awaits user verification. The PID-equality gate was replaced with foreground-window ancestry proof; no native success is claimed from unit tests.
+- [x] User-reported physical-keyboard check: expansion worked in both Chrome and the Codex prompt after launching the updated 0.3.7 process. This is user confirmation, not an automated native-input test; it does not establish support for all fields or applications.
 - [ ] Password fields, application exclusions, stale focus cancellation and first-accessibility-provider startup need native regression checks in those applications.
