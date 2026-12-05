@@ -95,3 +95,10 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Clean self-contained publish and updated ui-update folder contain no ru directory. Removed stale Russian .NET satellite resources from existing build folders, leaving user data untouched.
 - [x] User-reported physical-keyboard check: expansion worked in both Chrome and the Codex prompt after launching the updated 0.3.7 process. This is user confirmation, not an automated native-input test; it does not establish support for all fields or applications.
 - [ ] Password fields, application exclusions, stale focus cancellation and first-accessibility-provider startup need native regression checks in those applications.
+
+## Selection and Escape 0.3.8
+
+- [x] Release build passed. 94-test suite passed before the additional rollback test; all four targeted SelectionTests subsequently passed, including SQLite rollback on an injected insert failure.
+- [x] Isolated WPF check: Escape routed from the editor text field returns to its source folder; Select all updates checkboxes and clearing a checkbox updates selection. Layout matrix passed.
+- [ ] Physical-keyboard Ctrl+A, dropdown Escape precedence and dirty-draft confirmation still require manual verification. Ctrl+A should select shortcuts only outside text fields.
+- Bulk actions apply to marked visible records. Filtering drops hidden selection; switching pages clears it. Deletion confirms the count and commits tombstones atomically; moving preserves identity.

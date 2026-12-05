@@ -159,5 +159,12 @@
   "ImportDestination": "Dossier de destination : {0}",
   "ExchangeFolder": "Dossier pour importer / exporter",
   "ExchangeFormat": "Format du fichier",
-  "ExchangeHelp": "Tous les raccourcis : exporte la bibliothèque ou conserve les dossiers du fichier. Un dossier sélectionné limite l'export et reçoit les raccourcis importés. JSON conserve les dossiers vides ; CSV contient des entrées texte."
+  "ExchangeHelp": "Tous les raccourcis : exporte la bibliothèque ou conserve les dossiers du fichier. Un dossier sélectionné limite l'export et reçoit les raccourcis importés. JSON conserve les dossiers vides ; CSV contient des entrées texte.",
+  "SelectAll": "Tout sélectionner",
+  "ClearSelection": "Désélectionner",
+  "SelectedCount": "Sélectionnés : {0}",
+  "MoveSelected": "Déplacer vers un dossier",
+  "DeleteSelected": "Supprimer la sélection",
+  "ConfirmDeleteSelected": "Supprimer les {0} raccourcis sélectionnés ?",
+  "SelectShortcut": "Sélectionner le raccourci"
 }

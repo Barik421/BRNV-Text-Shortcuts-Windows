@@ -159,5 +159,12 @@
   "ImportDestination": "Zielordner: {0}",
   "ExchangeFolder": "Ordner für Import / Export",
   "ExchangeFormat": "Dateiformat",
-  "ExchangeHelp": "Alle Shortcuts: Bibliothek exportieren oder Ordner aus der Datei beibehalten. Ein gewählter Ordner begrenzt den Export und nimmt importierte Shortcuts auf. JSON erhält leere Ordner, CSV enthält Texteinträge."
+  "ExchangeHelp": "Alle Shortcuts: Bibliothek exportieren oder Ordner aus der Datei beibehalten. Ein gewählter Ordner begrenzt den Export und nimmt importierte Shortcuts auf. JSON erhält leere Ordner, CSV enthält Texteinträge.",
+  "SelectAll": "Alle auswählen",
+  "ClearSelection": "Auswahl aufheben",
+  "SelectedCount": "Ausgewählt: {0}",
+  "MoveSelected": "In Ordner verschieben",
+  "DeleteSelected": "Auswahl löschen",
+  "ConfirmDeleteSelected": "{0} ausgewählte Shortcuts löschen?",
+  "SelectShortcut": "Shortcut auswählen"
 }

@@ -159,5 +159,12 @@
   "ImportDestination": "대상 폴더: {0}",
   "ExchangeFolder": "가져오기 / 내보내기 폴더",
   "ExchangeFormat": "파일 형식",
-  "ExchangeHelp": "모든 단축어: 라이브러리를 내보내거나 파일의 폴더를 유지합니다. 폴더를 선택하면 해당 폴더만 내보내고 가져온 단축어도 그 폴더에 넣습니다. JSON은 빈 폴더를 유지하며 CSV는 텍스트 항목을 저장합니다."
+  "ExchangeHelp": "모든 단축어: 라이브러리를 내보내거나 파일의 폴더를 유지합니다. 폴더를 선택하면 해당 폴더만 내보내고 가져온 단축어도 그 폴더에 넣습니다. JSON은 빈 폴더를 유지하며 CSV는 텍스트 항목을 저장합니다.",
+  "SelectAll": "모두 선택",
+  "ClearSelection": "선택 해제",
+  "SelectedCount": "선택됨: {0}",
+  "MoveSelected": "폴더로 이동",
+  "DeleteSelected": "선택 항목 삭제",
+  "ConfirmDeleteSelected": "선택한 단축어 {0}개를 삭제하시겠습니까?",
+  "SelectShortcut": "단축어 선택"
 }

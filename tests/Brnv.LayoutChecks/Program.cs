@@ -26,6 +26,29 @@ internal static class Program
             repository.Save(new Shortcut { Name = "Synthetic long shortcut name for layout checks", Trigger = ";layout", Text = "Synthetic multiline text\nUnicode: 🙂 Україна", Favorite = true });
             Localization.Current.SetLanguage("uk");
             var vm = new MainViewModel(repository, new Settings { CloseToTray = true });
+            // Exercise the real bubbling Escape handler from a focused editor field.
+            var navigationWindow = new MainWindow(vm, repository, app); navigationWindow.Show();
+            var folder = repository.CreateFolder("Synthetic navigation folder", []);
+            navigationWindow.ShowPage("Folder", folder.Id); navigationWindow.CreateShortcut();
+            navigationWindow.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            var editor = (FrameworkElement)navigationWindow.FindName("EditorHost");
+            var field = Descendants(editor).OfType<TextBox>().First();
+            field.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(navigationWindow), 0, System.Windows.Input.Key.Escape)
+                { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
+            if (vm.Section != "Folder" || vm.CategoryFilter != folder.Id)
+                throw new InvalidOperationException("Escape must return a clean editor to its source folder.");
+            navigationWindow.ShowPage("All"); navigationWindow.UpdateLayout();
+            var library = (FrameworkElement)navigationWindow.FindName("Library");
+            var selectAll = Descendants(library).OfType<Button>().Single(b => Equals(b.Content, Localization.Current["SelectAll"]));
+            selectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (vm.MarkedCount != 1) throw new InvalidOperationException("Select-all button failed.");
+            navigationWindow.UpdateLayout();
+            var checkbox = Descendants(library).OfType<CheckBox>().First();
+            if (checkbox.IsChecked != true) throw new InvalidOperationException("Selection checkbox did not reflect select-all.");
+            checkbox.IsChecked = false;
+            if (vm.HasMarked) throw new InvalidOperationException("Checkbox did not clear selection.");
+            navigationWindow.Hide();
             var cases = 0;
             foreach (var language in Localization.Languages.Keys)
             foreach (var size in new[] { (Width: 900, Height: 500), (Width: 1200, Height: 820) })

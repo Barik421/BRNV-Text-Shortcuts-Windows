@@ -159,5 +159,12 @@
   "ImportDestination": "Folder docelowy: {0}",
   "ExchangeFolder": "Folder importu / eksportu",
   "ExchangeFormat": "Format pliku",
-  "ExchangeHelp": "Wszystkie skróty: eksport biblioteki lub zachowanie folderów z pliku. Wybrany folder ogranicza eksport i przyjmuje importowane skróty. JSON zachowuje puste foldery; CSV zawiera wpisy tekstowe."
+  "ExchangeHelp": "Wszystkie skróty: eksport biblioteki lub zachowanie folderów z pliku. Wybrany folder ogranicza eksport i przyjmuje importowane skróty. JSON zachowuje puste foldery; CSV zawiera wpisy tekstowe.",
+  "SelectAll": "Zaznacz wszystkie",
+  "ClearSelection": "Wyczyść wybór",
+  "SelectedCount": "Wybrano: {0}",
+  "MoveSelected": "Przenieś do folderu",
+  "DeleteSelected": "Usuń wybrane",
+  "ConfirmDeleteSelected": "Usunąć wybrane skróty ({0})?",
+  "SelectShortcut": "Wybierz skrót"
 }

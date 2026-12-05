@@ -126,6 +126,11 @@
             <ComboBoxItem Content="{Binding L[EnabledOnly]}" />
             <ComboBoxItem Content="{Binding L[DisabledOnly]}" />
           </ComboBox>
+          <Button Content="{Binding L[SelectAll]}" Click="SelectAllShortcuts" ToolTip="Ctrl+A" />
+          <Button Content="{Binding L[ClearSelection]}" Click="ClearShortcutSelection" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
+          <TextBlock Text="{Binding SelectionLabel}" Margin="8,0,12,0" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
+          <Button Content="{Binding L[MoveSelected]}" Click="MoveSelectedShortcuts" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
+          <Button Content="{Binding L[DeleteSelected]}" Click="DeleteSelectedShortcuts" Visibility="{Binding HasMarked,Converter={StaticResource BooleanVisibility}}" />
         </WrapPanel>
         <Grid Grid.Row="2">
           <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedRow}" MouseLeftButtonUp="CardClick" KeyDown="CardKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
@@ -183,7 +188,10 @@
                         <local:Icon Style="{StaticResource Icon}" Kind="Power" />
                       </Button>
                     </StackPanel>
-                    <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <DockPanel>
+                      <CheckBox Style="{StaticResource SelectionCheck}" IsChecked="{Binding Marked,Mode=TwoWay}" Margin="0,0,12,0" ToolTip="{Binding DataContext.L[SelectShortcut],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[SelectShortcut],RelativeSource={RelativeSource AncestorType=Window}}" />
+                      <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
                   </Grid>
                   <TextBlock Grid.Row="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" MaxHeight="44" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryBrush}" Margin="0,8,0,16" />
                   <WrapPanel Grid.Row="2">

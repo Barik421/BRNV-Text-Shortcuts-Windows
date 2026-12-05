@@ -58,6 +58,7 @@ public partial class MainWindow
     private void PreviewImport(ImportPreview preview, Category? destination = null)
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) return;
+        editorBack = () => ShowPage("Settings");
         vm.Section = "Editor"; editorTitle = "Import"; UpdateLabels(); Subtitle.Visibility = Visibility.Collapsed; SelectNavigation("Settings");
         Library.Visibility = Other.Visibility = Visibility.Collapsed; EditorHost.Visibility = Visibility.Visible;
         var layout = new DockPanel(); EditorHost.Content = layout;

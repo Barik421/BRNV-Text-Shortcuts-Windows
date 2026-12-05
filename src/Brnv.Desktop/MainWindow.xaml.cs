@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private Localization L => Localization.Current;
     private Settings? settingsDraft;
     private Func<bool>? editorIsDirty;
+    private Action? editorBack;
     private string editorTitle = "New";
     public MainWindow(MainViewModel vm, Repository repository, App app)
     {
@@ -32,9 +33,20 @@ public partial class MainWindow : Window
         KeyDown += (_, e) =>
         {
             // Bubble after focused controls: Escape closes an open dropdown first.
-            if (!e.IsRepeat && e.Key == System.Windows.Input.Key.Escape &&
-                System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None && vm.Section == "Folder")
-            { e.Handled = true; ShowPage("Categories"); }
+            if (e.IsRepeat) return;
+            if (e.Key == System.Windows.Input.Key.Escape && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None)
+            {
+                if (vm.Section == "Editor" && editorBack != null) { e.Handled = true; editorBack(); }
+                else if (Library.Visibility == Visibility.Visible && vm.HasMarked) { e.Handled = true; vm.MarkAll(false); }
+                else if (vm.Section == "Folder") { e.Handled = true; ShowPage("Categories"); }
+            }
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (!e.IsRepeat && Library.Visibility == Visibility.Visible && e.Key == System.Windows.Input.Key.A &&
+                System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
+                System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
+            { e.Handled = true; vm.MarkAll(true); }
         };
         Closing += (_, e) => { if (!app.Exiting && vm.Preferences.CloseToTray) { e.Cancel = true; Hide(); } else app.ExitApplication(); };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && vm.Preferences.MinimizeToTray) Hide(); };
@@ -50,7 +62,7 @@ public partial class MainWindow : Window
     public void ShowPage(string section, Guid? folderId = null)
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) { SelectNavigation(vm.Section); return; }
-        editorIsDirty = null; EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
+        editorIsDirty = null; editorBack = null; vm.MarkAll(false); EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
         vm.Section = section; vm.CategoryFilter = section == "Folder" ? folderId : null; vm.Refresh(); Heading.Text = L[section];
         var library = section is "All" or "Favorites" or "Recent" or "Folder";
         Library.Visibility = library ? Visibility.Visible : Visibility.Collapsed; Other.Visibility = library ? Visibility.Collapsed : Visibility.Visible;
@@ -104,7 +116,7 @@ public partial class MainWindow : Window
         {
             if (source is System.Windows.Controls.Primitives.ButtonBase) return;
             if (source is ListBoxItem { DataContext: MainViewModel.ShortcutRow row })
-            { e.Handled = true; Edit(row.Model with { }); return; }
+            { e.Handled = true; if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control) row.Marked = !row.Marked; else Edit(row.Model with { }); return; }
             source = source is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
         }
     }
@@ -124,6 +136,7 @@ public partial class MainWindow : Window
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) return;
         var returnSection = vm.Section is "Editor" ? "All" : vm.Section;
         var returnFolder = vm.CategoryFilter;
+        editorBack = () => ShowPage(returnSection, returnFolder);
         var original = value with { };
         editorTitle = string.IsNullOrEmpty(value.Trigger) ? "New" : "Edit";
         vm.Section = "Editor"; SelectNavigation("Editor"); UpdateLabels();
@@ -153,7 +166,7 @@ public partial class MainWindow : Window
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); footer.Children.Add(error);
         var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right }; footer.Children.Add(row);
         Button(row, "Save", () => { try { value.CategoryId = SelectedFolder(); vm.Save(value); ReturnToLibrary(); } catch (Exception ex) { error.Text = ErrorText(ex); } });
-        Button(row, "Cancel", ReturnToLibrary);
+        Button(row, "Cancel", () => editorBack?.Invoke());
         name.Loaded += (_, _) => name.Focus(); Motion.Reveal(EditorHost);
     }
     private StackPanel SettingsCard(string title, string glyph)

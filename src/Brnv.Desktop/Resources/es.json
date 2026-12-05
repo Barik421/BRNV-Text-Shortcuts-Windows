@@ -159,5 +159,12 @@
   "ImportDestination": "Carpeta de destino: {0}",
   "ExchangeFolder": "Carpeta para importar / exportar",
   "ExchangeFormat": "Formato de archivo",
-  "ExchangeHelp": "Todos los atajos: exporta la biblioteca o conserva las carpetas del archivo. Una carpeta seleccionada limita la exportación y recibe los atajos importados. JSON conserva carpetas vacías; CSV contiene registros de texto."
+  "ExchangeHelp": "Todos los atajos: exporta la biblioteca o conserva las carpetas del archivo. Una carpeta seleccionada limita la exportación y recibe los atajos importados. JSON conserva carpetas vacías; CSV contiene registros de texto.",
+  "SelectAll": "Seleccionar todos",
+  "ClearSelection": "Quitar selección",
+  "SelectedCount": "Seleccionados: {0}",
+  "MoveSelected": "Mover a carpeta",
+  "DeleteSelected": "Eliminar seleccionados",
+  "ConfirmDeleteSelected": "¿Eliminar {0} atajos seleccionados?",
+  "SelectShortcut": "Seleccionar atajo"
 }

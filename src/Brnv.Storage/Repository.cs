@@ -28,9 +28,9 @@ public sealed class Repository : IDisposable
         foreach (var (key, value) in values) command.Parameters.AddWithValue(key, value ?? DBNull.Value);
         command.ExecuteNonQuery();
     }
-    private List<T> Read<T>(string sql)
+    private List<T> Read<T>(string sql, SqliteTransaction? tx = null)
     {
-        using var cmd = connection.CreateCommand(); cmd.CommandText = sql;
+        using var cmd = connection.CreateCommand(); cmd.CommandText = sql; cmd.Transaction = tx;
         using var reader = cmd.ExecuteReader(); var values = new List<T>();
         while (reader.Read()) values.Add(JsonSerializer.Deserialize<T>(reader.GetString(0))!);
         return values;
@@ -49,6 +49,16 @@ public sealed class Repository : IDisposable
     private void Put(Shortcut value, SqliteTransaction tx) => Execute("INSERT OR REPLACE INTO shortcuts VALUES($id,$trigger,$deleted,$body)", tx,
         ("$id", value.Id.ToString()), ("$trigger", value.Trigger), ("$deleted", value.Deleted ? 1 : 0), ("$body", JsonSerializer.Serialize(value)));
     public void Delete(Shortcut value) { value.Deleted = true; value.Modified = DateTimeOffset.UtcNow; value.Revision++; using var tx = connection.BeginTransaction(); Put(value, tx); tx.Commit(); }
+    public void DeleteMany(IEnumerable<Guid> shortcutIds)
+    {
+        var ids = shortcutIds.ToHashSet();
+        using var tx = connection.BeginTransaction();
+        var values = Read<Shortcut>("SELECT body FROM shortcuts WHERE deleted=0", tx).Where(s => ids.Contains(s.Id)).ToArray();
+        if (values.Length != ids.Count) throw new ValidationException("InvalidArchive");
+        var now = DateTimeOffset.UtcNow;
+        foreach (var value in values) Put(value with { Deleted = true, Modified = now, Revision = value.Revision + 1 }, tx);
+        tx.Commit();
+    }
     public void SaveCategory(Category value)
     {
         if (string.IsNullOrWhiteSpace(value.Name) || value.ParentId == value.Id || (value.ParentId.HasValue && !Categories().Any(x => x.Id == value.ParentId))) throw new ValidationException("InvalidCategory");

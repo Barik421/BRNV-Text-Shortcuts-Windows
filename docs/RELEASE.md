@@ -1,8 +1,12 @@
 # Release preparation
 
-Current version: **0.3.7**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.8**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Escape returns from a shortcut editor to its source list/folder, asking before discarding changes. Folder forms and import review also support Escape; focused dropdowns handle Escape first. Cancel in the shortcut editor uses the same guarded return path.
+- Added per-shortcut selection checkboxes, Select all (Ctrl+A outside text fields), selection count, Clear selection, bulk deletion with count confirmation, and bulk move to a chosen folder. Select all applies to the visible filtered list; hidden results are never implicitly included. Ctrl+click also toggles a card's selection.
+- Selection survives data refreshes for visible records; changing pages clears it. Bulk deletion validates all IDs and commits tombstones/revisions atomically. Both bulk actions reload the expansion engine.
 
 - Removed Russian satellite resources from future publish outputs and added a packaging guard. BRNV has no Russian UI locale; the old `ru` directory came from the bundled .NET Windows desktop runtime.
 - Expansion safety now validates focused UI Automation element ancestry against the active native window instead of requiring its process ID to equal the main-window process. This supports renderer-hosted fields while still rejecting password, disabled, excluded and unidentifiable targets. First-provider initialization gets up to two seconds; new typing or focus changes still cancel insertion.

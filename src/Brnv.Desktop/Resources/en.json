@@ -159,5 +159,12 @@
   "ImportDestination": "Destination folder: {0}",
   "ExchangeFolder": "Folder for import / export",
   "ExchangeFormat": "File format",
-  "ExchangeHelp": "All shortcuts: export the library or keep folders from the imported file. A selected folder limits export and receives imported shortcuts. JSON preserves empty folders; CSV contains text records."
+  "ExchangeHelp": "All shortcuts: export the library or keep folders from the imported file. A selected folder limits export and receives imported shortcuts. JSON preserves empty folders; CSV contains text records.",
+  "SelectAll": "Select all",
+  "ClearSelection": "Clear selection",
+  "SelectedCount": "Selected: {0}",
+  "MoveSelected": "Move to folder",
+  "DeleteSelected": "Delete selected",
+  "ConfirmDeleteSelected": "Delete {0} selected shortcuts?",
+  "SelectShortcut": "Select shortcut"
 }

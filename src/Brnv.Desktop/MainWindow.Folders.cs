@@ -59,6 +59,7 @@ public partial class MainWindow
     }
     private void RenameFolderForm(Category folder)
     {
+        editorBack = () => ShowPage("Categories");
         vm.Section = "Editor"; editorTitle = "Edit"; UpdateLabels(); Subtitle.Visibility = Visibility.Collapsed; SelectNavigation("Categories");
         Library.Visibility = Other.Visibility = Visibility.Collapsed; EditorHost.Visibility = Visibility.Visible;
         var panel = new StackPanel { Margin = new Thickness(24), MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Left };
@@ -75,6 +76,7 @@ public partial class MainWindow
     private void FolderForm(Category? folder)
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) return;
+        editorBack = () => ShowPage(folder == null ? "Categories" : "Folder", folder?.Id);
         var choices = repository.Shortcuts().Where(s => folder == null || s.CategoryId != folder.Id).OrderBy(s => s.Name)
             .Select(s => new FolderChoice { Id = s.Id, Label = s.Name + "  ·  " + s.Trigger }).ToList();
         vm.Section = "Editor"; editorTitle = folder == null ? "NewCategory" : "AddExisting"; UpdateLabels(); Subtitle.Text = L["SelectShortcuts"]; SelectNavigation("Categories");

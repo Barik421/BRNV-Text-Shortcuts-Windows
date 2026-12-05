@@ -159,5 +159,12 @@
   "ImportDestination": "目标文件夹：{0}",
   "ExchangeFolder": "导入 / 导出的文件夹",
   "ExchangeFormat": "文件格式",
-  "ExchangeHelp": "所有快捷短语：导出整个库或保留导入文件中的文件夹。选择文件夹后，仅导出该文件夹，导入的快捷短语也放入其中。JSON 保留空文件夹；CSV 包含文本记录。"
+  "ExchangeHelp": "所有快捷短语：导出整个库或保留导入文件中的文件夹。选择文件夹后，仅导出该文件夹，导入的快捷短语也放入其中。JSON 保留空文件夹；CSV 包含文本记录。",
+  "SelectAll": "全选",
+  "ClearSelection": "取消选择",
+  "SelectedCount": "已选：{0}",
+  "MoveSelected": "移动到文件夹",
+  "DeleteSelected": "删除所选",
+  "ConfirmDeleteSelected": "删除所选的 {0} 个快捷短语？",
+  "SelectShortcut": "选择快捷短语"
 }
