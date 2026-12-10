@@ -2,6 +2,8 @@
 
 Status: architecture only. All shipped features remain available through `FreeFeatureAccess`. No purchase UI, billing, account service, cloud transport or production entitlement verifier is implemented. Basic synchronization is planned, not available yet.
 
+Decision (11 December 2026): the same BRNV account and service will support Free personal sync and later server-verified Pro/Business entitlements. Google authenticates the user; it is not the billing or sync authority. The service will require operating costs once deployed. See [CLOUD.md](CLOUD.md).
+
 ## Agreed product model
 
 | Plan | Intended scope |

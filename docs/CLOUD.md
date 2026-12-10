@@ -1,5 +1,28 @@
 # Cloud integration decision gate
 
+## Decision (11 December 2026)
+
+Use one BRNV account and one small BRNV sync service for Windows, the Chrome extension and future macOS. Google is the first identity provider, not the database. The service assigns an opaque BRNV account ID after validating a Google OpenID Connect ID token, stores personal-library revisions and later verifies Pro/Business entitlements. All clients use the same versioned document contract. Free users receive basic personal synchronization; local use remains unlimited without sign-in.
+
+Do not use `chrome.storage.sync` or Google Drive `appDataFolder` as the shared source of truth. Chrome storage has no Windows client. Google limits app-data access to the application that created it; access across desktop and extension OAuth clients remains unverified. A Drive-file workaround would still leave Business membership, purchase verification and conflict handling without a trusted authority. The service is the single consistent design for all three platforms. Google Drive could be offered later as optional user-owned backup, not live sync.
+
+The service needs hosting and storage once deployed. Start with a low-cost managed or self-hosted deployment after measuring active accounts and data volume; do not promise permanent zero cost or bind the data contract to one host. No provider, production account, credentials or paid service has been configured yet.
+
+### Authentication and account isolation
+
+- Windows: system-browser Google OAuth authorization code with PKCE, state and loopback redirect; protect refresh credentials per Windows user. Chrome: extension OAuth/identity flow after separately authorized extension work. Both receive a short-lived Google ID token, which the service verifies for issuer, audience, signature, expiry and subject before issuing a BRNV session. Never use email as the account key.
+- The service maps provider subject to an opaque BRNV account ID. Every read/write is authorized against that account or a Business workspace membership. Sign-out revokes the app session and clears protected tokens and the account's cached sync baseline. Signing into a different account must present an explicit import/link choice; it never silently merges the existing local library.
+- Store verified entitlements separately from Google identity and shortcut content. Free local features do not depend on service availability. Business permissions are enforced server-side.
+
+### Sync transaction
+
+1. Local writes commit in SQLite and queue a per-account change; the expansion engine reads local data only.
+2. The client fetches the last acknowledged cloud document and its opaque revision/ETag, then compares it to its account-scoped baseline and current local state. Concurrent edits or delete-versus-edit create explicit conflicts. Tombstones preserve deletions.
+3. If conflict-free, send a conditional write using the fetched revision. The server validates account, schema, IDs, folders, triggers, document size and the revision before atomic commit. On a revision mismatch, refetch and recompute; never overwrite by timestamp alone.
+4. Persist the new baseline and server revision only after the server acknowledges the write. Apply remote changes to SQLite in one transaction, refresh the expansion engine, and retain an undo/recovery copy. Retry transient failures with bounded backoff; no polling in keyboard hooks.
+
+First vertical slice: two Windows test installations/accounts against a disposable test service; verify edit, delete, offline conflict, retry, account switching and recovery. Then adapt Chrome behind the same contract with separate authorization. Public rollout waits for both clients and data migration tests. User shortcut content is sensitive; transport uses HTTPS, server storage needs access controls, retention/deletion policy and backups before launch.
+
 ## Extension audit (10 December 2026)
 
 Read-only inspection of [manifest.json](https://github.com/Barik421/BRNV_Text_Shortcuts/blob/main/manifest.json), [shared/data.js](https://github.com/Barik421/BRNV_Text_Shortcuts/blob/main/shared/data.js) and [background.js](https://github.com/Barik421/BRNV_Text_Shortcuts/blob/main/background.js) on the extension's main branch:
@@ -16,19 +39,4 @@ This document is a draft protocol, not a deployed wire format. Before transport:
 
 To enable one account on both platforms, the extension will eventually need a separately authorized update. Desktop needs a Google OAuth client and external-browser PKCE flow with per-user protected tokens; Chrome needs a compatible sign-in flow. The common cloud namespace must be verified by a two-client read/write test before choosing Drive app-data. Billing/entitlements require a trusted account service independent of cloud storage.
 
-No OAuth or synchronization transport is implemented. No credentials are needed locally. Account navigation is hidden until functional integration is prioritized. The owner has deferred Google sign-in, synchronization and Store publication to the final delivery stage.
-
-Google documents application data as belonging to the application, not as a user-visible shared folder. It cannot be assumed that two unrelated OAuth applications see one another's app data: [Google Drive application data](https://developers.google.com/workspace/drive/api/guides/appdata).
-
-Before choosing appDataFolder:
-
-1. With owner authorization, inspect the extension's OAuth client/project and export format. Do not modify the extension as part of this repository task.
-2. Configure desktop and extension clients under a compatible Google Cloud application/project. Use a test account, minimal `drive.appdata` scope and desktop browser-based PKCE/state flow.
-3. Write a uniquely identified test record from each client, then list/read/update/delete it from the other. Verify account switching and token revocation. A shared account or matching client name is not evidence of shared access.
-4. Record the actual project/client configuration and results without committing tokens/secrets. Compatibility remains **unverified** until this test passes.
-
-If the clients cannot share the same app-data namespace, consider a user-selected Drive file accessible to both explicitly authorized clients using appropriate file-scoped access, or a user-selected folder managed by an existing sync client. Verify permission semantics for both clients first; neither is an automatic drop-in solution. Both can avoid an always-on developer backend. Manual versioned JSON exchange is the current offline alternative.
-
-The future document needs schema version, account namespace, stable IDs, writer/device IDs, base revision, updated timestamp, tombstones and optimistic concurrency metadata. Keep conflicting edits until a user resolves them. Use retry with backoff and connectivity recovery, no constant polling. Do not merge a newly signed-in account into the previous account's library implicitly. Statistics require device counters merged by max, reset epochs and optional consent separate from developer analytics.
-
-Store refresh tokens in Windows Credential Manager or DPAPI-backed per-user storage. Never ship service accounts, private OAuth keys or custom password authentication. Google OAuth credentials/consent configuration and extension compatibility are required external configuration for Phase 2, not prerequisites for Phase 1.
+No OAuth or synchronization transport is implemented yet. No credentials are needed to build or run locally. Account navigation remains hidden until a real sign-in flow is available. The next implementation gate is a disposable service prototype and a reviewed identity/retention design. Statistics need device counters merged by maximum, reset epochs and separate opt-in before any stats sync.
