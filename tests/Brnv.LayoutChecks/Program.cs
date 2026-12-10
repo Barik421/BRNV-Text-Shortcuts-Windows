@@ -26,6 +26,36 @@ internal static class Program
             repository.Save(new Shortcut { Name = "Synthetic long shortcut name for layout checks", Trigger = ";layout", Text = "Synthetic multiline text\nUnicode: 🙂 Україна", Favorite = true });
             Localization.Current.SetLanguage("uk");
             var vm = new MainViewModel(repository, new Settings { CloseToTray = true });
+            if (args.Contains("--selection-regression"))
+            {
+                repository.Save(new Shortcut { Name = "Second synthetic", Trigger = ";second", Text = "Synthetic" });
+                repository.Save(new Shortcut { Name = "Third synthetic", Trigger = ";third", Text = "Synthetic" });
+                vm.Reload();
+                var testWindow = new MainWindow(vm, repository, app); testWindow.Show(); testWindow.ShowPage("All"); vm.IsSelecting = true;
+                testWindow.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); testWindow.UpdateLayout();
+                var list = Descendants((DependencyObject)testWindow.FindName("Library")).OfType<ListBox>().Single();
+                var rows = vm.Items.ToArray(); list.SelectedItem = rows[2];
+                for (var index = 0; index < 3; index++)
+                {
+                    list.ScrollIntoView(rows[index]); testWindow.UpdateLayout();
+                    var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(rows[index]);
+                    if (index < 2) Descendants(item).OfType<CheckBox>().Single().IsChecked = true;
+                    else list.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+                        { RoutedEvent = UIElement.MouseLeftButtonUpEvent, Source = item });
+                    if (vm.MarkedCount != index + 1 || vm.Items.Count != 3 || list.Items.Count != 3)
+                        throw new InvalidOperationException($"Selection regression: step={index}, marked={vm.MarkedCount}, rows={vm.Items.Count}, containers={list.Items.Count}");
+                }
+                for (var pass = 0; pass < 3; pass++) foreach (var row in rows)
+                {
+                    list.SelectedItem = row; list.ScrollIntoView(row); testWindow.UpdateLayout();
+                    var item = list.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+                    if (item == null || !ReferenceEquals(item.DataContext, row)) throw new InvalidOperationException("Row container lost its identity.");
+                    var check = Descendants(item).OfType<CheckBox>().Single(); check.IsChecked = false; check.IsChecked = true;
+                    if (vm.MarkedCount != 3) throw new InvalidOperationException("Toggling one row changed another selection.");
+                }
+                if (repository.Shortcuts().Count != 3) throw new InvalidOperationException("Selection changed stored data.");
+                testWindow.Hide(); Console.WriteLine("PASS: three-row selection with preselected third row, repeated toggles and intact stored data."); return;
+            }
             // Exercise the real bubbling Escape handler from a focused editor field.
             var navigationWindow = new MainWindow(vm, repository, app); navigationWindow.Show();
             var folder = repository.CreateFolder("Synthetic navigation folder", []);

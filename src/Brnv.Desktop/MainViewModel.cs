@@ -18,8 +18,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly Repository repository;
     public Settings Preferences { get; }
     public Localization L => Localization.Current;
-    public sealed record ShortcutRow(Shortcut Model, string Category, int Number = 0) : INotifyPropertyChanged
+    // Mutable UI state must not participate in equality/hash codes used by WPF selectors.
+    public sealed class ShortcutRow(Shortcut model, string category, int number = 0) : INotifyPropertyChanged
     {
+        public Shortcut Model { get; } = model;
+        public string Category { get; } = category;
+        public int Number { get; } = number;
         private bool marked;
         public bool Marked { get => marked; set { if (marked == value) return; marked = value; PropertyChanged?.Invoke(this, new(nameof(Marked))); } }
         public event PropertyChangedEventHandler? PropertyChanged;

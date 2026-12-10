@@ -10,6 +10,16 @@ public sealed class SelectionTests : IDisposable
     private readonly string directory = Path.Combine(Path.GetTempPath(), "brnv-selection-" + Guid.NewGuid());
     private Repository Open() => new(Path.Combine(directory, "test.db"));
     private static Shortcut Sample(string name, string trigger) => new() { Name = name, Trigger = trigger, Text = "Synthetic" };
+    [Fact] public void RowIdentityMustNotChangeWhenMarkedOrSubscribed()
+    {
+        var row = new MainViewModel.ShortcutRow(Sample("Alpha", ";a"), "Folder");
+        var lookup = new HashSet<MainViewModel.ShortcutRow> { row };
+        row.PropertyChanged += (_, _) => { };
+        row.Marked = true;
+        Assert.True(lookup.TryGetValue(row, out var found)); Assert.Same(row, found);
+        row.Marked = false;
+        Assert.True(lookup.Remove(row));
+    }
     [Fact] public void SelectionModeStartsOffAndLeavingItClearsMarks()
     {
         using var db = Open(); db.Save(Sample("Alpha", ";a"));

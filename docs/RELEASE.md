@@ -1,8 +1,12 @@
 # Release preparation
 
-Current version: **0.3.10**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.11**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Fixed unstable shortcut-row identity during multi-selection: mutable view rows now use reference identity instead of record equality/hashing that changed with checkbox state or subscriptions.
+- In selection mode, accented card borders reflect marked rows rather than the last single-selection focus. Added a targeted three-row WPF regression check to CI.
+
 
 - Library filters and selection controls share 44-unit heights and equal vertical margins, including Favorites.
 - Folders now support selection mode, Select all/Ctrl+A, Escape to leave selection, bulk pin/unpin and confirmed bulk deletion. Pinned folders sort first and display an accented pin action. Deleting folders retains their shortcuts in All shortcuts.

@@ -114,3 +114,9 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Release build without warnings/errors; seven targeted folder/shortcut selection tests passed. Checked pin persistence/order, legacy JSON compatibility, native export, invalid batch rejection and shortcut preservation on folder deletion.
 - [x] Targeted WPF check: equal filter/button height and top position in All/Favorites; folder Select all, pin and unpin actions work against a synthetic database. Inspected folder-selection render.
 - [ ] Physical-keyboard folder Ctrl+A/Escape and deletion-confirmation interaction remain manual checks. No full language/display matrix was rerun.
+
+## Multi-selection identity 0.3.11
+
+- [x] Reproduced the mutable-record identity defect with a failing hashed-lookup test before the fix; eight targeted selection/folder tests pass after replacing the view row with a reference-identity class.
+- [x] Isolated WPF regression passes: preselect third row, mark first and second through checkbox bindings, invoke third-card mouse-up handler, then repeatedly change focus/toggle all three. Rows and marks remain intact; synthetic SQLite data is unchanged.
+- [ ] Physical mouse reproduction on the user's library still needs user verification. The WPF harness dispatches test events and does not simulate physical input.

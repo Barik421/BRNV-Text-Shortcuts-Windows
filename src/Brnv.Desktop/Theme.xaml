@@ -280,12 +280,19 @@
             <ContentPresenter />
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsSelected" Value="True">
-              <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource SecondaryBrush}" />
             </Trigger>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding IsSelected,RelativeSource={RelativeSource Self}}" Value="True" />
+                <Condition Binding="{Binding DataContext.IsSelecting,RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+              </MultiDataTrigger.Conditions>
+              <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </MultiDataTrigger>
+            <DataTrigger Binding="{Binding Marked}" Value="True">
+              <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </DataTrigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
