@@ -2,7 +2,7 @@
 
 Status: architecture only. All shipped features remain available through `FreeFeatureAccess`. No purchase UI, billing, account service, cloud transport or production entitlement verifier is implemented. Basic synchronization is planned, not available yet.
 
-Decision (11 December 2026): the same BRNV account and service will support Free personal sync and later server-verified Pro/Business entitlements. Google authenticates the user; it is not the billing or sync authority. The service will require operating costs once deployed. See [CLOUD.md](CLOUD.md).
+Revised decision (11 December 2026): Free personal sync will initially use the user's Google Drive, with no BRNV hosting cost. Google sign-in identifies the cloud library; local features remain account-free. A trusted service for verified Pro/Business entitlements and team authorization will be designed now but deployed only when those products are ready. See [CLOUD.md](CLOUD.md).
 
 ## Agreed product model
 
@@ -20,7 +20,7 @@ Use a stable opaque BRNV account subject mapped to external authentication ident
 
 `LibraryScope` distinguishes a personal library from a workspace library. Future storage and pending sync operations must be namespaced by account and workspace. Switching accounts cancels in-flight operations, clears cached entitlements/tokens and opens the destination namespace; it must never implicitly merge libraries. Offer an explicit reviewed copy/import flow for anonymous local data. Existing local storage has not yet been migrated to these namespaces.
 
-Synchronization needs stable record IDs, base revisions, device IDs, tombstones, optimistic concurrency and explicit conflict resolution. A timestamp-only merge is insufficient. Verify Google Drive app-data compatibility across the desktop and extension OAuth configurations before choosing transport; see [CLOUD.md](CLOUD.md). No extension repository changes are included.
+Synchronization needs stable record IDs, base revisions, device IDs, tombstones, verified concurrency control and explicit conflict resolution. A timestamp-only merge is insufficient. Verify Drive file access across desktop and extension OAuth clients, plus safe simultaneous writes, before enabling live sync; see [CLOUD.md](CLOUD.md). No extension repository changes are included.
 
 ## Entitlements and corporate access
 
