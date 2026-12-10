@@ -1,8 +1,10 @@
 # Release preparation
 
-Current version: **0.3.11**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
+Current version: **0.3.12**, unsigned local preview. It is not the final 1.0 release and is not submitted to Microsoft Store.
 
 ## Changes
+
+- Pointer selection no longer automatically scrolls a partially visible card into view and hides the first card. Keyboard navigation still reveals focused cards. The virtualized list now scrolls in pixels.
 
 - Fixed unstable shortcut-row identity during multi-selection: mutable view rows now use reference identity instead of record equality/hashing that changed with checkbox state or subscriptions.
 - In selection mode, accented card borders reflect marked rows rather than the last single-selection focus. Added a targeted three-row WPF regression check to CI.

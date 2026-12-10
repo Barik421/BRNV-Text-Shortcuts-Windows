@@ -35,6 +35,27 @@ internal static class Program
                 testWindow.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); testWindow.UpdateLayout();
                 var list = Descendants((DependencyObject)testWindow.FindName("Library")).OfType<ListBox>().Single();
                 var rows = vm.Items.ToArray(); list.SelectedItem = rows[2];
+                // A partially visible third card must not scroll the first card away
+                // when the user clicks it in selection mode. Count-only checks miss this.
+                list.ScrollIntoView(rows[0]); testWindow.UpdateLayout();
+                var firstCard = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(rows[0]);
+                list.Height = firstCard.ActualHeight * 2.5; list.VerticalAlignment = VerticalAlignment.Top;
+                testWindow.UpdateLayout();
+                var scroller = Descendants(list).OfType<ScrollViewer>().First();
+                scroller.ScrollToTop(); testWindow.UpdateLayout();
+                var thirdCard = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(rows[2]);
+                list.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+                    { RoutedEvent = UIElement.PreviewMouseDownEvent, Source = thirdCard });
+                thirdCard.Focus(); thirdCard.BringIntoView();
+                testWindow.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); testWindow.UpdateLayout();
+                if (scroller.VerticalOffset > 0.1)
+                    throw new InvalidOperationException($"Pointer selection scrolled the first card away: offset={scroller.VerticalOffset}.");
+                thirdCard.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                    PresentationSource.FromVisual(testWindow), 0, System.Windows.Input.Key.Down)
+                    { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+                thirdCard.BringIntoView();
+                testWindow.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); testWindow.UpdateLayout();
+                if (scroller.VerticalOffset <= 0.1) throw new InvalidOperationException("Keyboard navigation must still reveal the focused card.");
                 for (var index = 0; index < 3; index++)
                 {
                     list.ScrollIntoView(rows[index]); testWindow.UpdateLayout();
@@ -54,7 +75,7 @@ internal static class Program
                     if (vm.MarkedCount != 3) throw new InvalidOperationException("Toggling one row changed another selection.");
                 }
                 if (repository.Shortcuts().Count != 3) throw new InvalidOperationException("Selection changed stored data.");
-                testWindow.Hide(); Console.WriteLine("PASS: three-row selection with preselected third row, repeated toggles and intact stored data."); return;
+                testWindow.Hide(); Console.WriteLine("PASS: pointer selection preserves viewport; keyboard can scroll; three-row selection and stored data remain intact."); return;
             }
             // Exercise the real bubbling Escape handler from a focused editor field.
             var navigationWindow = new MainWindow(vm, repository, app); navigationWindow.Show();

@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private Func<bool>? editorIsDirty;
     private Action? editorBack;
     private string editorTitle = "New";
+    private bool pointerSelectingCard;
     public MainWindow(MainViewModel vm, Repository repository, App app)
     {
         InitializeComponent(); this.vm = vm; this.repository = repository; this.app = app; DataContext = vm;
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
+            pointerSelectingCard = false;
             if (!e.IsRepeat && vm.Section == "Categories" && e.Key == System.Windows.Input.Key.A &&
                 System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
                 System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
@@ -115,6 +117,15 @@ public partial class MainWindow : Window
     private void OpenExtension(object sender, RoutedEventArgs e) => Run(App.OpenExtension);
     private void OpenQuickMenu(object sender, RoutedEventArgs e) => app.ShowQuickMenu((FrameworkElement)sender);
     private void EditShortcut(object sender, RoutedEventArgs e) { if (vm.Selected != null) Edit(vm.Selected with { }); }
+    private void CardPointerDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => pointerSelectingCard = true;
+    private void CardBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        // Focusing a partially visible card can make WPF scroll by a whole item.
+        // Preserve the viewport for pointer selection, including deferred focus requests.
+        // Keyboard navigation clears this guard and retains automatic scrolling.
+        if (pointerSelectingCard && (vm.IsSelecting || System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control))
+            e.Handled = true;
+    }
     private void CardClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         var source = e.OriginalSource as DependencyObject;

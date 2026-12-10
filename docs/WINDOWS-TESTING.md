@@ -120,3 +120,7 @@ Core/storage tests cover immediate and delimiter matching, prefix overlaps, disa
 - [x] Reproduced the mutable-record identity defect with a failing hashed-lookup test before the fix; eight targeted selection/folder tests pass after replacing the view row with a reference-identity class.
 - [x] Isolated WPF regression passes: preselect third row, mark first and second through checkbox bindings, invoke third-card mouse-up handler, then repeatedly change focus/toggle all three. Rows and marks remain intact; synthetic SQLite data is unchanged.
 - [ ] Physical mouse reproduction on the user's library still needs user verification. The WPF harness dispatches test events and does not simulate physical input.
+
+### 0.3.12 selection viewport regression
+
+- Isolated WPF regression reproduced focus/BringIntoView moving the viewport by one item before the fix. The updated check covers pointer-request suppression, keyboard-request scrolling, three selected rows and intact synthetic storage. It does not simulate physical mouse input; confirmation in the user's window remains pending.

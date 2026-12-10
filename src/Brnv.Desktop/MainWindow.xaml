@@ -140,7 +140,12 @@
         </Grid>
         </StackPanel>
         <Grid Grid.Row="2">
-          <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedRow}" MouseLeftButtonUp="CardClick" KeyDown="CardKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+          <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedRow}" PreviewMouseDown="CardPointerDown" MouseLeftButtonUp="CardClick" KeyDown="CardKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                <EventSetter Event="RequestBringIntoView" Handler="CardBringIntoView" />
+              </Style>
+            </ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <Grid>
