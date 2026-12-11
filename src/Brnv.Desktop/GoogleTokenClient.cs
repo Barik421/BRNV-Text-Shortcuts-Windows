@@ -10,21 +10,20 @@ public sealed class GoogleTokenClient(HttpClient http)
     private static readonly Uri Endpoint = new("https://oauth2.googleapis.com/token");
 
     public async Task<GoogleTokens> ExchangeAsync(string clientId, GoogleAuthorization flow,
-        string code, CancellationToken cancellationToken)
+        string code, CancellationToken cancellationToken, string? desktopClientSecret = null)
     {
         if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("InvalidOAuthResponse");
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
-        {
-            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        var fields = new Dictionary<string, string>
             {
                 ["client_id"] = clientId,
                 ["code"] = code,
                 ["code_verifier"] = flow.CodeVerifier,
                 ["redirect_uri"] = flow.RedirectUri.AbsoluteUri,
                 ["grant_type"] = "authorization_code"
-            })
-        };
+            };
+        if (!string.IsNullOrEmpty(desktopClientSecret)) fields.Add("client_secret", desktopClientSecret);
+        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = new FormUrlEncodedContent(fields) };
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException("GoogleOAuthFailed");
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Brnv.Core/Brnv.Core.csproj" />
+    <Compile Include="../../src/Brnv.Desktop/GoogleTokenClient.cs" Link="GoogleTokenClient.cs" />
+  </ItemGroup>
+</Project>

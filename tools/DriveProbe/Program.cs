@@ -1,0 +1,90 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using Brnv.Core;
+using Brnv.Desktop;
+
+const string clientId = "438456051592-rrs57v395f3a1jqb016krpk5msaqb643.apps.googleusercontent.com";
+const string marker = "BRNV synthetic sync probe v1";
+bool selfTest = args is ["--self-test"];
+if (!selfTest && args.Length > 1) return 2;
+using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+var ct = timeout.Token;
+var stage = "opening local callback";
+try
+{
+    string? desktopSecret = null;
+    if (!selfTest && args.Length == 1)
+    {
+        stage = "loading desktop client configuration";
+        using var config = JsonDocument.Parse(await File.ReadAllTextAsync(args[0], ct));
+        var installed = config.RootElement.GetProperty("installed");
+        if (installed.GetProperty("client_id").GetString() != clientId) return 2;
+        desktopSecret = installed.GetProperty("client_secret").GetString();
+    }
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var flow = GoogleAuthorization.Start(clientId, new Uri($"http://127.0.0.1:{port}/"));
+    stage = "browser authorization";
+    using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+    Task<HttpResponseMessage>? simulated = null;
+    if (selfTest)
+        simulated = http.GetAsync(new Uri(flow.RedirectUri, $"?state={flow.State}&code=test"), ct);
+    else
+        Process.Start(new ProcessStartInfo(flow.AuthorizationUrl.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+
+    string code;
+    using (var socket = await listener.AcceptTcpClientAsync(ct))
+    {
+        var stream = socket.GetStream();
+        var buffer = new byte[16384];
+        var length = 0;
+        while (!Encoding.ASCII.GetString(buffer, 0, length).Contains("\r\n\r\n", StringComparison.Ordinal))
+        {
+            if (length == buffer.Length) throw new InvalidDataException();
+            var count = await stream.ReadAsync(buffer.AsMemory(length), ct);
+            if (count == 0) throw new EndOfStreamException();
+            length += count;
+        }
+        var line = Encoding.ASCII.GetString(buffer, 0, length).Split("\r\n", 2)[0].Split(' ');
+        if (line.Length != 3 || line[0] != "GET" || !line[1].StartsWith("/?", StringComparison.Ordinal))
+            throw new InvalidDataException();
+        code = flow.VerifyCallback(new Uri(flow.RedirectUri, line[1]));
+        await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nReturn to BRNV."u8.ToArray(), ct);
+    }
+    listener.Stop();
+    if (simulated != null)
+    {
+        using var result = await simulated;
+        result.EnsureSuccessStatusCode();
+        return code == "test" ? 0 : 1;
+    }
+    stage = "Google token exchange";
+    var tokens = await new GoogleTokenClient(http).ExchangeAsync(clientId, flow, code, ct, desktopSecret);
+    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+    stage = "creating synthetic Drive file";
+    using var body = new MultipartContent("related")
+    {
+        new StringContent("{\"name\":\"BRNV sync probe.txt\",\"mimeType\":\"text/plain\"}", Encoding.UTF8, "application/json"),
+        new StringContent(marker, Encoding.UTF8, "text/plain")
+    };
+    using var created = await http.PostAsync("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", body, ct);
+    created.EnsureSuccessStatusCode();
+    using var metadata = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
+    var id = metadata.RootElement.GetProperty("id").GetString();
+    ArgumentException.ThrowIfNullOrEmpty(id);
+    stage = "reading synthetic Drive file";
+    var content = await http.GetStringAsync("https://www.googleapis.com/drive/v3/files/" + Uri.EscapeDataString(id) + "?alt=media", ct);
+    if (content != marker) throw new InvalidDataException();
+    Console.WriteLine($"Windows read-back passed. Synthetic Drive file ID: {id}");
+    return 0;
+}
+catch (Exception ex) when (ex is not OutOfMemoryException)
+{
+    Console.Error.WriteLine($"Probe failed during {stage}.");
+    return 1;
+}
