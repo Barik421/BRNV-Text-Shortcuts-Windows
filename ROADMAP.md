@@ -45,29 +45,48 @@ The local Windows baseline is usable. The next product milestone is optional per
 - [ ] Verify desktop/extension OAuth app compatibility and shared schema with authorized test accounts; do not modify the extension without separate permission.
 - [ ] Google system-browser OAuth with PKCE/state, least scopes, secure Windows token storage, account switching isolation and sign-out.
 - [ ] Test whether both clients can create, find, read and update the same synthetic Drive file. Choose a verified per-file strategy; do not assume `appDataFolder` or `drive.file` is shared across OAuth clients.
+- [ ] Move the Google OAuth app beyond Testing before public rollout. With `drive.file`, test-user refresh tokens may expire after seven days; complete the required consent-screen publication/verification steps and test reauthorization.
 - [ ] Replace the unavailable sync provider with the verified Drive transport and a versioned cross-platform library format.
 - [ ] Revision ancestry, tombstones, optimistic concurrency, retry, conflict UI, and reset epochs for optional statistics sync.
 - [ ] PostHog EU provider after configuration, explicit consent, bounded daily aggregation and withdrawal cancellation tests.
 
-## Competitive feature gaps — after reliable personal sync
+## Competitive opportunities — staged after reliable personal sync
 
-The comparison covers [TextExpander](https://textexpander.com/learn/using/searching-snippets/inline-search), [Text Blaze](https://blaze.today/docs/), [PhraseExpress](https://www.phraseexpress.com/), [espanso](https://espanso.org/docs/get-started/), [aText](https://trankynam.com/atext/) and [Beeftext](https://beeftext.org/). BRNV already covers plain-text expansion, folders, basic search, local statistics and import/export. These are candidate improvements, not shipped features or a commitment to copy every competitor feature.
+This backlog compares official material from [TextExpander](https://textexpander.com/learn/using/snippets/advanced-snippet-elements), [Text Blaze](https://blaze.today/plans/), [PhraseExpress](https://www.phraseexpress.com/), [espanso](https://espanso.org/docs/get-started/), [aText](https://trankynam.com/atext/) and [Beeftext](https://beeftext.org/). BRNV already has plain-text expansion, folders, basic search, statistics and import/export. Items below are candidates requiring design and compatibility checks, not shipped features. Prefer coherent workflows over copying every control.
 
-### Next individual workflows
+### Priority A — faster individual use
 
-- [ ] Add a keyboard-driven search popup near the active caret so users can find and insert a shortcut without opening the main window (TextExpander inline search; Text Blaze assistant). Keep it compatible with app exclusions and sensitive fields.
-- [ ] Add an editor preview and a safe way to repeat the last expansion when insertion failed or focus moved (TextExpander preview/replay). Never retain typed input history.
-- [ ] Add simple templates with date/time and named input fields, including accessible prompts, cancellation and repeated values (TextExpander, Text Blaze and espanso). Keep plain-text shortcuts fast and unchanged.
-- [ ] Evaluate multiple triggers per shortcut and per-folder trigger boundaries before adding them (espanso and Text Blaze). Preserve conflict detection and avoid accidental expansion inside words.
+- [ ] Search and insert from a keyboard-driven popup near the caret without opening the main window (TextExpander inline search, Text Blaze assistant). Respect exclusions and sensitive fields; never retain general typing history.
+- [ ] Let users capture selected text into a new shortcut only by an explicit action, with a preview before saving. Keep the selection local and never include it in analytics.
+- [ ] Add a deterministic template preview and a safe manual retry of the last requested expansion, without storing the surrounding input (TextExpander preview/replay).
+- [ ] Allow multiple triggers for one shortcut, clear word-boundary and delimiter rules, and folder-level trigger activation where useful (espanso, Text Blaze). Validate collisions across active folders and applications before enabling.
+- [ ] Add per-application shortcut availability and insertion strategy controls after native tests; keep the existing exclusion list as the simple default (PhraseExpress, espanso).
+- [ ] Improve library management with tags or saved filters, fast keyboard navigation and a clear conflict-resolution view for duplicate triggers; measure usability with large libraries.
 
-### Later advanced and team workflows
+### Priority B — reusable templates
 
-- [ ] Evaluate cursor positioning, snippet references, clipboard placeholders, choices and conditional sections behind explicit privacy and reliability checks (Text Blaze, PhraseExpress and espanso). Do not execute arbitrary scripts or page actions as part of basic expansion.
-- [ ] Evaluate rich text, links, images and tables only after insertion compatibility is measured across Chrome, Word, Outlook and standard Windows fields (TextExpander, Text Blaze and aText).
-- [ ] Design shared libraries with owner/editor/viewer roles, revision history and conflict resolution for Business; Google Drive personal files alone do not provide team authorization (Text Blaze and PhraseExpress).
-- [ ] Consider optional template packs and spelling corrections without automatic monitoring of general typing (espanso and aText). Text-based suggestions or AI analysis of page context require a separate privacy design and explicit opt-in.
+- [ ] Add date/time placeholders with explicit locale, timezone and formatting, then named input fields that can reuse one answer in several places (TextExpander, Text Blaze, espanso).
+- [ ] Add accessible choice lists, multiline fields, defaults, required-field validation and cancellation. Insertion must occur only after a completed form; plain-text shortcuts remain fast (Text Blaze forms, espanso forms).
+- [ ] Add cursor placement and references to other shortcuts with bounded depth and cycle detection (TextExpander, PhraseExpress).
+- [ ] Evaluate optional clipboard placeholders with a per-template warning and no logging, persistence or analytics of clipboard content (TextExpander, espanso).
+- [ ] Add simple conditional sections and date arithmetic only with a documented, testable template grammar; give users a preview of the resolved output (Text Blaze formulas/conditions, PhraseExpress macros).
+- [ ] Provide a safe migration preview for external formats. Preserve original IDs where possible and warn when rich formatting, forms or automation cannot be imported faithfully. Existing JSON/CSV support is not full format parity.
 
-Keep unlimited local shortcuts and basic personal sync in Free. Advanced templates may fit Pro; shared libraries and administrative controls may fit Business. No limits or paid gates are active.
+### Priority C — richer content and optional power features
+
+- [ ] Measure rich-text, links, images, tables and attachments in Chrome, Word, Outlook and standard Windows fields before choosing storage and insertion formats (TextExpander, Text Blaze, aText). Keep plain text as the reliable fallback.
+- [ ] Consider user-reviewed template packs and a portable library format, with explicit import and no automatic third-party code execution (espanso packages).
+- [ ] Consider opt-in spelling corrections or abbreviation suggestions that operate on bounded local candidates, without general typing history or background content analysis (aText, PhraseExpress).
+- [ ] Treat scripts, HTTP requests, page automation and AI content analysis as separate opt-in products requiring a security and privacy design. Never run arbitrary scripts or inspect page context during ordinary expansion (Text Blaze, PhraseExpress, espanso).
+
+### Priority D — teams and cross-platform use
+
+- [ ] Deliver the same personal library on Windows, the existing Chrome extension and future macOS through a versioned schema and tested migration; sync stays optional and free.
+- [ ] Design Business shared libraries with owner/editor/viewer roles, invitation and revocation, per-library permissions, revision history, restore and concurrent-edit review (Text Blaze, PhraseExpress). Personal Google Drive files do not enforce team roles.
+- [ ] Evaluate team templates, shared variables and administrative controls only after a trusted identity/authorization service is justified. Keep personal and team libraries separate to prevent accidental disclosure.
+- [ ] Keep local-only operation and user-controlled data export as permanent alternatives to cloud features (Beeftext, PhraseExpress, aText).
+
+Free keeps unlimited local shortcuts and basic personal sync. Advanced template workflows may fit Pro; shared libraries and administration may fit Business. No paid gates or shortcut limits are active. Sequence remains: native reliability and personal sync, then individual workflows, then rich content and team services.
 
 ## Phase 3 — full public release (not ready)
 

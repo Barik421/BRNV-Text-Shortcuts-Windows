@@ -49,6 +49,8 @@ Desktop now also has a token-exchange component that sends a verified authorizat
 
 Google Cloud project `brnv-text-shortcuts` was created without linking a paid hosting service. In the console, Google Drive API is enabled; Google Auth Platform is configured as External in Testing mode with the project owner's Gmail account as the only test user and support/contact address. The only configured Drive scope is `https://www.googleapis.com/auth/drive.file` (listed by Google as non-sensitive); no full-Drive scope was added. The following **public client IDs** were verified in the console on 11 December 2026:
 
+Testing mode is temporary: according to [Google's OAuth audience guidance](https://support.google.com/cloud/answer/15549945?hl=en), when an External app requests a scope beyond basic profile/email/openid, test-user authorizations and refresh tokens expire after seven days. `drive.file` therefore requires users to reauthorize during testing. Before public release, complete the appropriate consent-screen publication and any required verification; do not treat Testing mode as a production sync solution.
+
 - Windows Desktop app: `438456051592-rrs57v395f3a1jqb016krpk5msaqb643.apps.googleusercontent.com`
 - Chrome Extension for the [published BRNV item](https://chromewebstore.google.com/detail/brnv-text-shortcuts/gknleebgchfajpjiijjmbbikfpdabmon): `438456051592-dmvm744jkdq1ivilq9pae7ou5ocp3ijr.apps.googleusercontent.com`
 
