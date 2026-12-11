@@ -1,8 +1,8 @@
 # Roadmap
 
-## Current priority — local Windows experience
+## Current priority — reliable local use and personal sync
 
-Per the product owner's updated direction, finish the local application, interaction design and reliability first. Google sign-in, cloud synchronization and Microsoft Store publication are explicitly deferred to the final delivery stage. Do not start those integrations while local UX work remains.
+The local Windows baseline is usable. The next product milestone is optional personal synchronization through the user's Google Drive, while local use remains free and independent of an account. Microsoft Store publication and billing remain later work. Do not display account or sync controls until they work end to end.
 
 - [x] Align the desktop with the extension's red accent, rounded cards and soft light/dark surfaces.
 - [x] Use “шорткат” throughout the Ukrainian interface.
@@ -29,7 +29,7 @@ Per the product owner's updated direction, finish the local application, interac
 
 - [x] Central Settings folder/format selection for import/export; favorite state on the filled star button.
 - [x] Reproducible portable ZIP preparation with build/test gates, version consistency check, SHA-256 and release/privacy documentation; CI publishes ZIP and test reports.
-- [ ] Complete remaining release gates in [RELEASE.md](docs/RELEASE.md); 0.3.2 remains an unsigned preview.
+- [ ] Complete remaining release gates in [RELEASE.md](docs/RELEASE.md); the app remains an unsigned preview.
 
 - [ ] Execute the full native compatibility matrix on Windows 10 and 11. Automated core tests do not establish native compatibility.
 - [ ] Profile startup, memory, hook duration and large-library search/import. Move heavy repository operations off the dispatcher using serialized ownership.
@@ -39,14 +39,35 @@ Per the product owner's updated direction, finish the local application, interac
 - [x] Optional daily local automatic backups, two-copy retention, status and direct restore.
 - [ ] Guided recovery UI for databases that cannot open.
 
-## Phase 2 — cloud functionality (not implemented)
+## Phase 2 — personal cloud functionality (in preparation)
 
+- [x] Create the Google Cloud project, enable Drive API, configure External/Testing OAuth with one test user, create separate Windows and Chrome clients, and allow only `drive.file`. See [CLOUD.md](docs/CLOUD.md).
 - [ ] Verify desktop/extension OAuth app compatibility and shared schema with authorized test accounts; do not modify the extension without separate permission.
 - [ ] Google system-browser OAuth with PKCE/state, least scopes, secure Windows token storage, account switching isolation and sign-out.
-- [ ] Replace unavailable sync provider with verified Drive app-data provider or user-selected shared-file alternative.
+- [ ] Test whether both clients can create, find, read and update the same synthetic Drive file. Choose a verified per-file strategy; do not assume `appDataFolder` or `drive.file` is shared across OAuth clients.
+- [ ] Replace the unavailable sync provider with the verified Drive transport and a versioned cross-platform library format.
 - [ ] Revision ancestry, tombstones, optimistic concurrency, retry, conflict UI, and reset epochs for optional statistics sync.
 - [ ] PostHog EU provider after configuration, explicit consent, bounded daily aggregation and withdrawal cancellation tests.
-- [ ] Dynamic variable/template interfaces and accessibility-friendly placeholder prompts.
+
+## Competitive feature gaps — after reliable personal sync
+
+The comparison covers [TextExpander](https://textexpander.com/learn/using/searching-snippets/inline-search), [Text Blaze](https://blaze.today/docs/), [PhraseExpress](https://www.phraseexpress.com/), [espanso](https://espanso.org/docs/get-started/), [aText](https://trankynam.com/atext/) and [Beeftext](https://beeftext.org/). BRNV already covers plain-text expansion, folders, basic search, local statistics and import/export. These are candidate improvements, not shipped features or a commitment to copy every competitor feature.
+
+### Next individual workflows
+
+- [ ] Add a keyboard-driven search popup near the active caret so users can find and insert a shortcut without opening the main window (TextExpander inline search; Text Blaze assistant). Keep it compatible with app exclusions and sensitive fields.
+- [ ] Add an editor preview and a safe way to repeat the last expansion when insertion failed or focus moved (TextExpander preview/replay). Never retain typed input history.
+- [ ] Add simple templates with date/time and named input fields, including accessible prompts, cancellation and repeated values (TextExpander, Text Blaze and espanso). Keep plain-text shortcuts fast and unchanged.
+- [ ] Evaluate multiple triggers per shortcut and per-folder trigger boundaries before adding them (espanso and Text Blaze). Preserve conflict detection and avoid accidental expansion inside words.
+
+### Later advanced and team workflows
+
+- [ ] Evaluate cursor positioning, snippet references, clipboard placeholders, choices and conditional sections behind explicit privacy and reliability checks (Text Blaze, PhraseExpress and espanso). Do not execute arbitrary scripts or page actions as part of basic expansion.
+- [ ] Evaluate rich text, links, images and tables only after insertion compatibility is measured across Chrome, Word, Outlook and standard Windows fields (TextExpander, Text Blaze and aText).
+- [ ] Design shared libraries with owner/editor/viewer roles, revision history and conflict resolution for Business; Google Drive personal files alone do not provide team authorization (Text Blaze and PhraseExpress).
+- [ ] Consider optional template packs and spelling corrections without automatic monitoring of general typing (espanso and aText). Text-based suggestions or AI analysis of page context require a separate privacy design and explicit opt-in.
+
+Keep unlimited local shortcuts and basic personal sync in Free. Advanced templates may fit Pro; shared libraries and administrative controls may fit Business. No limits or paid gates are active.
 
 ## Phase 3 — full public release (not ready)
 
