@@ -32,19 +32,21 @@ public sealed class Settings
     public bool DelimiterMode { get; set; }
     public string Delimiters { get; set; } = " \t\n";
     public string ExcludedApps { get; set; } = "keepass;1password;bitwarden";
+    public string SearchKey { get; set; } = "Ctrl+Alt+Space";
     public string PauseKey { get; set; } = "F8";
     public bool ClipboardInsertion { get; set; }
     public bool AnalyticsConsent { get; set; }
     public bool AutomaticBackups { get; set; } = true;
     public bool NumberShortcuts { get; set; }
     public int CharactersPerMinute { get; set; } = 200;
+    public bool WelcomePending { get; set; }
     public string DeviceId { get; set; } = Guid.NewGuid().ToString("N");
     public string InstallationId { get; set; } = Guid.NewGuid().ToString("N");
     public void CopyFrom(Settings value)
     {
         Theme = value.Theme; Language = value.Language; CloseToTray = value.CloseToTray; MinimizeToTray = value.MinimizeToTray;
         Startup = value.Startup; Enabled = value.Enabled; DelimiterMode = value.DelimiterMode; Delimiters = value.Delimiters;
-        ExcludedApps = value.ExcludedApps; PauseKey = value.PauseKey; ClipboardInsertion = value.ClipboardInsertion;
+        ExcludedApps = value.ExcludedApps; PauseKey = value.PauseKey; SearchKey = value.SearchKey; ClipboardInsertion = value.ClipboardInsertion;
         AnalyticsConsent = value.AnalyticsConsent; CharactersPerMinute = value.CharactersPerMinute;
         AutomaticBackups = value.AutomaticBackups;
         NumberShortcuts = value.NumberShortcuts;

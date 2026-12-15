@@ -14,7 +14,7 @@ A free, offline-first Windows text expansion application. Create `;hello`, give 
 - Versioned BRNV JSON and CSV import/export, reviewed external imports, SQLite backups and validated restore with a recovery backup.
 - Consent-gated analytics abstraction with no network transport; unavailable authentication/sync providers and unrestricted free feature access.
 
-This is a Phase 1 development build, not a certified public release. Google sign-in, cloud synchronization, live analytics, advanced templates and billing are not implemented. See [ROADMAP.md](ROADMAP.md).
+Optional Google Drive sync works in paired local Windows and Chrome test builds. A live automatic round trip passed. For setup, sync timing and known limitations see [personal Drive sync](docs/CLOUD.md). Public distribution, billing and live analytics remain future work.
 
 ## Build and run
 
@@ -71,7 +71,7 @@ There is no network transport in this release. The matcher retains only a prefix
 
 Version 0.3.2 centralizes folder/format selection in Settings and marks favorites with a filled button star. See [supported formats](docs/IMPORT-EXPORT.md) and [release preparation](docs/RELEASE.md). `./packaging/Build-Portable.ps1` produces a tested portable ZIP and SHA-256 checksum; the application is still an unsigned preview.
 
-Complete the [Windows manual checklist](docs/WINDOWS-TESTING.md), profile large libraries, harden insertion under real keyboard layouts, then verify the extension's OAuth project and shared cloud schema before implementing synchronization. Prepare signed MSIX and Store startup integration only after compatibility testing; see [packaging notes](docs/MSIX.md). No credentials are needed to build or run locally.
+Complete the [Windows manual checklist](docs/WINDOWS-TESTING.md), profile large libraries, harden insertion under real keyboard layouts, then complete the remaining sync release checks in [CLOUD.md](docs/CLOUD.md). Prepare signed MSIX and Store startup integration only after compatibility testing; see [packaging notes](docs/MSIX.md). No credentials are needed to build or run locally.
 
 Technical references: [.NET LTS policy](https://dotnet.microsoft.com/en-us/platform/support/policy), [SendInput restrictions](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput), [keyboard hook lifetime](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc).
 
@@ -80,3 +80,13 @@ Technical references: [.NET LTS policy](https://dotnet.microsoft.com/en-us/platf
 Automatic backups are enabled by default; an existing saved opt-out is preserved. Use Settings to change this preference and save. While BRNV is running, a background check at startup, after saving settings and once per hour creates a copy if the last one is at least 24 hours old. The latest two automatic copies are retained: the latest and previous daily copy. The Open backup folder button opens the local backups directory in File Explorer. The Settings page shows the last successful copy and offers direct restore of the latest copy; restoration requires confirmation and an application restart. Copies live beside the database in the backups subfolder and are not encrypted. Disabling retains existing copies; an active job finishes. Manual and recovery copies are never pruned by this policy. No scheduled task or background Windows service runs when BRNV is closed.
 
 Version 0.2.0 adds optional shortcut numbering in Settings (off by default). Numbers follow the currently visible list and never change saved names. The About version is read from the assembly; release versions are set in Directory.Build.props and mirrored in the MSIX template.
+
+### Quick shortcut search on Windows
+
+With expansion enabled, focus a text field and press **Ctrl+Alt+Space**. Search by name, trigger or replacement, select with the arrow keys and press Enter to insert. Escape dismisses the picker. Insertion requires Windows to identify the original focused control. Another application can reserve the hotkey.
+
+### Moving a library to BRNV
+
+In Settings, select the destination folder or keep All shortcuts, then choose Import. The format selector only controls export. Review unchecked rows before confirming. Repair missing triggers or text and check Include, or leave these entries out. Duplicate triggers and conflicts with existing records can still block the transaction.
+
+Supported inputs include BRNV archives, Text Blaze v7 folder JSON, comma-separated CSV (including TextExpander abbreviation/snippet/label and shortcut/contents columns), Raycast snippet JSON arrays, Alfred .alfredsnippets ZIP collections containing plain alfredsnippet JSON, and Apple XML text replacement plists. Alfred collection-wide prefixes and suffixes are not applied. Check the triggers in preview. Binary plists and proprietary .textexpander files are unsupported. Rich formatting may be lost and automation commands remain literal. Files are limited to 20 MB.

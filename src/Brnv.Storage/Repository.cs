@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Brnv.Storage;
 
-public sealed class Repository : IDisposable
+public sealed partial class Repository : IDisposable
 {
     private readonly SqliteConnection connection;
     public Repository(string path)
@@ -37,7 +37,7 @@ public sealed class Repository : IDisposable
     }
     public List<Shortcut> Shortcuts(bool includeDeleted = false) => Read<Shortcut>("SELECT body FROM shortcuts" + (includeDeleted ? "" : " WHERE deleted=0"));
     public List<Category> Categories() => Read<Category>("SELECT body FROM categories").OrderByDescending(c => c.Pinned).ThenBy(c => c.Name).ToList();
-    public Settings LoadSettings() => Read<Settings>("SELECT body FROM settings WHERE id=1").FirstOrDefault() ?? new Settings();
+    public Settings LoadSettings() => Read<Settings>("SELECT body FROM settings WHERE id=1").FirstOrDefault() ?? new Settings { WelcomePending = true };
     public void SaveSettings(Settings value) => Execute("INSERT OR REPLACE INTO settings VALUES(1,$body)", null, ("$body", JsonSerializer.Serialize(value)));
     public void Save(Shortcut value)
     {
@@ -228,7 +228,7 @@ public sealed class Repository : IDisposable
         Directory.CreateDirectory(recovery);
         Backup(Path.Combine(recovery, $"before-restore-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.brnvbackup"));
         source.BackupDatabase(connection);
-        var restoredSettings = LoadSettings(); restoredSettings.DeviceId = device; restoredSettings.InstallationId = currentSettings.InstallationId; restoredSettings.AnalyticsConsent = false; SaveSettings(restoredSettings);
+        var restoredSettings = LoadSettings(); restoredSettings.WelcomePending = currentSettings.WelcomePending; restoredSettings.DeviceId = device; restoredSettings.InstallationId = currentSettings.InstallationId; restoredSettings.AnalyticsConsent = false; SaveSettings(restoredSettings);
     }
     public void Dispose() => connection.Dispose();
 }

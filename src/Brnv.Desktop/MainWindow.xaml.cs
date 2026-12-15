@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel vm, Repository repository, App app)
     {
         InitializeComponent(); this.vm = vm; this.repository = repository; this.app = app; DataContext = vm;
+        StartDriveTimer();
         // WPF work-area dimensions are device-independent units, like Width/Height.
         Width = Math.Max(MinWidth, Math.Min(Width, SystemParameters.WorkArea.Width));
         Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height));
@@ -45,6 +46,15 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (WelcomeOverlay.Visibility == Visibility.Visible)
+            {
+                if (e.Key == System.Windows.Input.Key.Escape)
+                {
+                    e.Handled = true;
+                    CloseWelcome();
+                }
+                return;
+            }
             pointerSelectingCard = false;
             if (!e.IsRepeat && vm.Section == "Categories" && e.Key == System.Windows.Input.Key.A &&
                 System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
@@ -203,12 +213,36 @@ public partial class MainWindow : Window
         Choice(appearance, "Theme", s, nameof(s.Theme), ["System", "Light", "Dark"]);
         Choice(appearance, "Language", s, nameof(s.Language), ["System", .. Localization.Languages.Keys]);
         Check(appearance, "NumberShortcuts", s, nameof(s.NumberShortcuts));
+        var migration = SettingsCard("Migration", "Folder");
+        SettingsHint(migration, "ImportSources");
+        BuildExchangeControls(migration, true);
+        Button(migration, "ShowWelcome", ShowWelcome);
         var behavior = SettingsCard("Behavior", "Monitor");
         Check(behavior, "Startup", s, nameof(s.Startup)); Check(behavior, "CloseTray", s, nameof(s.CloseToTray)); Check(behavior, "MinimizeTray", s, nameof(s.MinimizeToTray));
         var expansion = SettingsCard("Expansion", "Text");
         Check(expansion, "EnableExpansion", s, nameof(s.Enabled));
-        Check(expansion, "Delimiter", s, nameof(s.DelimiterMode)); Field(expansion, "Delimiters", s, nameof(s.Delimiters));
-        Check(expansion, "Clipboard", s, nameof(s.ClipboardInsertion)); Field(expansion, "PauseKey", s, nameof(s.PauseKey)); Field(expansion, "Exclusions", s, nameof(s.ExcludedApps)); Field(expansion, "TypingSpeed", s, nameof(s.CharactersPerMinute));
+        var delimiter = Check(expansion, "Delimiter", s, nameof(s.DelimiterMode));
+        var symbols = new StackPanel();
+        symbols.SetBinding(VisibilityProperty, new Binding(nameof(CheckBox.IsChecked))
+        {
+            Source = delimiter, Converter = new BooleanToVisibilityConverter()
+        });
+        expansion.Children.Add(symbols);
+        Field(symbols, "Delimiters", s, nameof(s.Delimiters));
+        Check(expansion, "Clipboard", s, nameof(s.ClipboardInsertion));
+        SettingsHint(expansion, "ClipboardHint");
+        Field(expansion, "Exclusions", s, nameof(s.ExcludedApps));
+
+        var keys = SettingsCard("Hotkeys", "Settings");
+        HotkeyChoice(keys, "SearchKey", s.SearchKey, value => s.SearchKey = value);
+        var divider = new Border { Height = 1, Margin = new Thickness(0, 12, 0, 12) };
+        divider.SetResourceReference(Border.BackgroundProperty, "BorderBrush");
+        keys.Children.Add(divider);
+        HotkeyChoice(keys, "PauseKey", s.PauseKey, value => s.PauseKey = value);
+
+        var statistics = SettingsCard("Statistics", "Settings");
+        Field(statistics, "TypingSpeed", s, nameof(s.CharactersPerMinute));
+        SettingsHint(statistics, "StatsNote");
         var privacy = SettingsCard("Privacy", "Shield");
         var consent = Check(privacy, "Analytics", s, nameof(s.AnalyticsConsent));
         consent.Unchecked += (_, _) => { s.AnalyticsConsent = false; vm.Preferences.AnalyticsConsent = false; app.Analytics.SetConsent(false); Run(() => repository.SaveSettings(vm.Preferences)); };
@@ -217,7 +251,8 @@ public partial class MainWindow : Window
         var backups = SettingsCard("AutomaticBackups", "Folder");
         BuildBackupControls(backups, s);
         var data = SettingsCard("DataManagement", "Folder");
-        BuildExchangeControls(data);
+        AddLocalDriveSync(data);
+        BuildExchangeControls(data, false);
         var row = new WrapPanel(); data.Children.Add(row);
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
         Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => RestoreBackup(path)));
@@ -241,6 +276,34 @@ public partial class MainWindow : Window
     {
         var check = new CheckBox { Content = new TextBlock { Text = L[key], TextWrapping = TextWrapping.Wrap, MaxWidth = 500 } }; System.Windows.Automation.AutomationProperties.SetName(check, L[key]); check.SetBinding(CheckBox.IsCheckedProperty, new Binding(property) { Source = source, Mode = BindingMode.TwoWay }); panel.Children.Add(check); return check;
     }
+    private void SettingsHint(Panel panel, string key)
+    {
+        var hint = new TextBlock { Text = L[key], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 8), FontSize = 13 };
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryBrush");
+        panel.Children.Add(hint);
+    }
+
+    private void HotkeyChoice(Panel panel, string label, string current, Action<string> change)
+    {
+        panel.Children.Add(new TextBlock { Text = L[label], FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        SettingsHint(panel, label + "Hint");
+        var binding = GlobalHotkey.Parse(current) ?? GlobalHotkey.Parse(label == "PauseKey" ? "F8" : "Ctrl+Alt+Space")!;
+        var row = new WrapPanel();
+        var modifiers = new ComboBox { ItemsSource = GlobalHotkey.Prefixes, SelectedItem = binding.Prefix, Width = 165 };
+        var key = new ComboBox { ItemsSource = GlobalHotkey.Keys, SelectedItem = binding.Name, Width = 110, MaxDropDownHeight = 260 };
+        void Update(object sender, SelectionChangedEventArgs args) =>
+            change($"{modifiers.SelectedItem}+{key.SelectedItem}");
+        modifiers.SelectionChanged += Update;
+        key.SelectionChanged += Update;
+        System.Windows.Automation.AutomationProperties.SetName(modifiers, L[label] + " · Ctrl / Alt / Shift");
+        System.Windows.Automation.AutomationProperties.SetName(key, L[label] + " · A–Z / 0–9 / F1–F12 / Space");
+        modifiers.Margin = key.Margin = new Thickness(0);
+        row.Children.Add(modifiers);
+        row.Children.Add(new TextBlock { Text = "+", Margin = new Thickness(10, 0, 10, 0), FontSize = 18 });
+        row.Children.Add(key);
+        panel.Children.Add(row);
+    }
+
     private void Choice(Panel panel, string key, object source, string property, string[] options)
     {
         Label(panel, key); var combo = new ComboBox { ItemsSource = options.Select(x => new { Value = x, Label = Localization.Languages.GetValueOrDefault(x, L[x]) }), DisplayMemberPath = "Label", SelectedValuePath = "Value" }; combo.SetBinding(ComboBox.SelectedValueProperty, new Binding(property) { Source = source, Mode = BindingMode.TwoWay }); panel.Children.Add(combo);

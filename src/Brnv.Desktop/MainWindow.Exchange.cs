@@ -10,39 +10,41 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow
 {
-    private Guid? exchangeFolderId;
+    private Guid? importFolderId;
+    private Guid? exportFolderId;
     private bool exchangeCsv;
-    private void BuildExchangeControls(Panel panel)
+    private void BuildExchangeControls(Panel panel, bool importing)
     {
+        var exchangeFolderId = importing ? importFolderId : exportFolderId;
         Label(panel, "ExchangeFolder");
         var choices = new[] { new Category(Guid.Empty, L["All"]) }.Concat(repository.Categories().OrderBy(c => c.Name)).ToList();
         var folder = new ComboBox { ItemsSource = choices, DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = exchangeFolderId ?? Guid.Empty };
         if (folder.SelectedIndex < 0) folder.SelectedIndex = 0;
         System.Windows.Automation.AutomationProperties.SetName(folder, L["ExchangeFolder"]);
         panel.Children.Add(folder);
-        folder.SelectionChanged += (_, _) => exchangeFolderId = folder.SelectedValue is Guid id && id != Guid.Empty ? id : null;
+        folder.SelectionChanged += (_, _) =>
+        {
+            if (importing) importFolderId = SelectedFolder()?.Id;
+            else exportFolderId = SelectedFolder()?.Id;
+        };
+        Category? SelectedFolder() => folder.SelectedItem is Category c && c.Id != Guid.Empty ? c : null;
+        Label(panel, "ExchangeHelp");
+        if (importing)
+        {
+            Button(panel, "Import", () => ImportFile(SelectedFolder()));
+            return;
+        }
         Label(panel, "ExchangeFormat");
         var format = new ComboBox { ItemsSource = new[] { "JSON", "CSV" }, SelectedIndex = exchangeCsv ? 1 : 0 };
         System.Windows.Automation.AutomationProperties.SetName(format, L["ExchangeFormat"]);
         panel.Children.Add(format); format.SelectionChanged += (_, _) => exchangeCsv = format.SelectedIndex == 1;
-        Label(panel, "ExchangeHelp");
-        Category? SelectedFolder() => folder.SelectedItem is Category c && c.Id != Guid.Empty ? c : null;
-        var actions = new WrapPanel(); panel.Children.Add(actions);
-        Button(actions, "Import", () => ImportFile(format.SelectedIndex == 1, SelectedFolder()));
-        Button(actions, "Export", () => ExportFile(format.SelectedIndex == 1, SelectedFolder()));
+        Button(panel, "Export", () => ExportFile(format.SelectedIndex == 1, SelectedFolder()));
     }
-    private void ImportFile(bool csv, Category? destination)
+    private void ImportFile(Category? destination)
     {
-        var dialog = new OpenFileDialog { Filter = csv ? "CSV|*.csv" : "JSON|*.json" };
+        var dialog = new OpenFileDialog { Filter = $"{L["Import"]}|*.json;*.csv;*.alfredsnippets;*.plist" };
         if (dialog.ShowDialog(this) != true) return;
-        Run(() =>
-        {
-            if (new FileInfo(dialog.FileName).Length > 20_000_000) throw new ValidationException("InvalidArchive");
-            string content;
-            try { content = File.ReadAllText(dialog.FileName, new UTF8Encoding(false, true)); }
-            catch (DecoderFallbackException) { throw new ValidationException("UnsupportedImport"); }
-            PreviewImport(ShortcutExchange.Read(content, csv), destination);
-        });
+        Run(() => PreviewImport(ShortcutExchange.ReadFile(dialog.FileName), destination));
     }
     private void ExportFile(bool csv, Category? folder)
     {
@@ -65,6 +67,13 @@ public partial class MainWindow
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top); layout.Children.Add(header);
         header.Children.Add(new TextBlock { Text = string.Format(L["ImportCount"], preview.Native?.Shortcuts.Count ?? preview.Rows.Count), FontSize = 20, Margin = new Thickness(0, 0, 0, 10) });
         Label(header, "ImportReview");
+        var skipped = preview.Rows.Count(row => !row.Included);
+        if (skipped > 0)
+        {
+            var warning = new TextBlock { Text = string.Format(L["ImportSkipped"], skipped), TextWrapping = TextWrapping.Wrap };
+            warning.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+            header.Children.Add(warning);
+        }
         if (destination != null) header.Children.Add(new TextBlock { Text = string.Format(L["ImportDestination"], destination.Name), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         if (preview.FormattingRemoved) Label(header, "ImportFormatting");
         if (preview.TemplatesPresent) Label(header, "ImportTemplates");
@@ -104,17 +113,22 @@ public partial class MainWindow
         var list = new ListBox { Margin = new Thickness(0, 0, 16, 0) }; body.Children.Add(list);
         var detail = new StackPanel { Margin = new Thickness(4, 0, 12, 0) };
         var scroll = new ScrollViewer { Content = detail, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetColumn(scroll, 1); body.Children.Add(scroll);
-        for (var i = 0; i < preview.Rows.Count; i++) list.Items.Add(new ListBoxItem { Content = $"{i + 1}. {preview.Rows[i].Name}", Tag = preview.Rows[i] });
+        string Caption(int index, ImportRow row) =>
+            $"{(row.Included ? "" : "⚠ ")}{index + 1}. {(string.IsNullOrWhiteSpace(row.Name) ? row.Trigger : row.Name)}";
+        for (var i = 0; i < preview.Rows.Count; i++)
+            list.Items.Add(new ListBoxItem { Content = Caption(i, preview.Rows[i]), Tag = preview.Rows[i] });
         list.SelectionChanged += (_, _) =>
         {
             detail.Children.Clear(); if (list.SelectedItem is not ListBoxItem { Tag: ImportRow row } item) return;
-            Check(detail, "IncludeImport", row, nameof(row.Included));
-            var name = Field(detail, "Name", row, nameof(row.Name)); name.TextChanged += (_, _) => item.Content = $"{list.Items.IndexOf(item) + 1}. {name.Text}";
+            var include = Check(detail, "IncludeImport", row, nameof(row.Included));
+            void RefreshCaption() => item.Content = Caption(list.Items.IndexOf(item), row);
+            include.Click += (_, _) => RefreshCaption();
+            var name = Field(detail, "Name", row, nameof(row.Name)); name.TextChanged += (_, _) => RefreshCaption();
             Field(detail, "Trigger", row, nameof(row.Trigger));
             var text = Field(detail, "Text", row, nameof(row.Text)); text.AcceptsReturn = true; text.Height = 160; text.TextWrapping = TextWrapping.Wrap; text.VerticalContentAlignment = VerticalAlignment.Top; text.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             if (destination == null) Field(detail, "FolderName", row, nameof(row.Folder));
             Check(detail, "Enabled", row, nameof(row.Enabled)); Check(detail, "Favorite", row, nameof(row.Favorite));
         };
-        list.SelectedIndex = 0; Motion.Reveal(EditorHost);
+        list.SelectedIndex = skipped == 0 ? 0 : preview.Rows.FindIndex(r => !r.Included); Motion.Reveal(EditorHost);
     }
 }

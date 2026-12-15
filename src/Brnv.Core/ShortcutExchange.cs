@@ -54,7 +54,7 @@ public sealed record ImportPreview(Archive? Native, List<ImportRow> Rows, bool F
     private static Guid StableId(string value) => new(SHA256.HashData(Encoding.UTF8.GetBytes("BRNV.External.v1:" + value)).AsSpan(0, 16));
 }
 
-public static class ShortcutExchange
+public static partial class ShortcutExchange
 {
     public static Archive ExportFolder(IEnumerable<Shortcut> shortcuts, Category folder) =>
         new(1, shortcuts.Where(s => !s.Deleted && s.CategoryId == folder.Id).Select(s => s with { }).ToList(),
@@ -74,6 +74,15 @@ public static class ShortcutExchange
     private static ImportPreview ReadJson(string content)
     {
         using var document = JsonDocument.Parse(content); var root = document.RootElement;
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            var entries = root.EnumerateArray().Select(item => new ImportRow
+            {
+                Name = Required(item, "name"), Text = Required(item, "text"),
+                Trigger = item.TryGetProperty("keyword", out _) ? Required(item, "keyword") : ""
+            }).ToList();
+            return ExternalPreview(entries);
+        }
         if (root.ValueKind != JsonValueKind.Object) throw new ValidationException("UnsupportedImport");
         if (root.TryGetProperty("SchemaVersion", out _))
         {
@@ -107,7 +116,7 @@ public static class ShortcutExchange
         if (!element.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.String) throw new ValidationException("UnsupportedImport");
         return value.GetString()!;
     }
-    private static bool HasTemplates(string text) => Regex.IsMatch(text, @"\{(?:[a-zA-Z][a-zA-Z0-9_]*[:=]|=|cursor\}|clipboard\}|end(?:if|repeat)\})", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+    private static bool HasTemplates(string text) => text.Contains("{{") || text.Contains("%fill") || text.Contains("%clipboard") || Regex.IsMatch(text, @"\{(?:[a-zA-Z][a-zA-Z0-9_]*[:=]|=|cursor\}|clipboard\}|end(?:if|repeat)\})", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
     private static string PlainHtml(string html)
     {
         string Replace(string value, string pattern, string replacement) => Regex.Replace(value, pattern, replacement, RegexOptions.IgnoreCase | RegexOptions.Singleline, TimeSpan.FromSeconds(1));
@@ -123,6 +132,24 @@ public static class ShortcutExchange
         var records = CsvRecords(content);
         if (records.Count == 0) throw new ValidationException("ImportEmpty");
         var headers = records[0].Select(s => s.Trim().ToLowerInvariant()).ToArray();
+        var externalHtml = false;
+        if (!headers.Contains("trigger"))
+        {
+            var schema = new[] { ("abbreviation", "snippet"), ("shortcut", "contents"),
+                ("shortcut", "content"), ("shortcut", "text"), ("abbreviation", "content") }
+                .FirstOrDefault(pair => headers.Contains(pair.Item1) && headers.Contains(pair.Item2));
+            if (schema.Item1 != null)
+            {
+                externalHtml = schema.Item1 == "abbreviation";
+                for (var i = 0; i < headers.Length; i++)
+                {
+                    if (headers[i] == schema.Item1) headers[i] = "trigger";
+                    else if (headers[i] == schema.Item2) headers[i] = "text";
+                    else if (headers[i] is "label" or "title") headers[i] = "name";
+                    else if (headers[i] is "group" or "folder name") headers[i] = "folder";
+                }
+            }
+        }
         var hasHeader = headers.Contains("trigger") && headers.Contains("text");
         if (hasHeader && headers.Distinct().Count() != headers.Length) throw new ValidationException("UnsupportedImport");
         var rows = new List<ImportRow>(); var formatting = false; var templates = false;
@@ -133,7 +160,7 @@ public static class ShortcutExchange
             var trigger = hasHeader ? Get("trigger") : record[0];
             var text = hasHeader ? Get("text") : record[1];
             // Headered BRNV CSV contains literal text, including any intentional markup.
-            if (!hasHeader && Regex.IsMatch(text, @"<(?:span|p|div|br|b|strong|i|em|a|ul|ol|li)\b", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
+            if ((!hasHeader || externalHtml) && Regex.IsMatch(text, @"<(?:span|p|div|br|b|strong|i|em|a|ul|ol|li)\b", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
             { formatting = true; text = PlainHtml(text); }
             templates |= HasTemplates(text);
             bool Flag(string key, bool fallback) => Get(key) == "" ? fallback : bool.Parse(Get(key));

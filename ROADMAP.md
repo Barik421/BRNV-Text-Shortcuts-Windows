@@ -39,14 +39,16 @@ The local Windows baseline is usable. The next product milestone is optional per
 - [x] Optional daily local automatic backups, two-copy retention, status and direct restore.
 - [ ] Guided recovery UI for databases that cannot open.
 
-## Phase 2 — personal cloud functionality (in preparation)
+## Phase 2 — personal Drive sync in local testing
 
 - [x] Create the Google Cloud project, enable Drive API, configure External/Testing OAuth with one test user, create separate Windows and Chrome clients, and allow only `drive.file`. See [CLOUD.md](docs/CLOUD.md).
-- [ ] Verify desktop/extension OAuth app compatibility and shared schema with authorized test accounts; do not modify the extension without separate permission.
+- [x] Verified Windows and the local Chrome extension can exchange a personal library under the same test account.
 - [ ] Google system-browser OAuth with PKCE/state, least scopes, secure Windows token storage, account switching isolation and sign-out.
-- [ ] Test whether both clients can create, find, read and update the same synthetic Drive file. Choose a verified per-file strategy; do not assume `appDataFolder` or `drive.file` is shared across OAuth clients.
+- [x] Windows created and read a synthetic Drive file. Local Chrome extension 1.0.1 read the same file by ID and matched its content in the user's main Chrome profile.
+- [x] Verified automatic discovery and a live Windows → Chrome → Windows round trip without manual sync (86 seconds in one run). See [observations and limitations](docs/CLOUD.md).
+- [ ] Verify simultaneous offline edits and recovery on real devices, including conflicting changes.
 - [ ] Move the Google OAuth app beyond Testing before public rollout. With `drive.file`, test-user refresh tokens may expire after seven days; complete the required consent-screen publication/verification steps and test reauthorization.
-- [ ] Replace the unavailable sync provider with the verified Drive transport and a versioned cross-platform library format.
+- [ ] Package the locally tested transport for normal installation and retire the developer-only launcher and configuration.
 - [ ] Revision ancestry, tombstones, optimistic concurrency, retry, conflict UI, and reset epochs for optional statistics sync.
 - [ ] PostHog EU provider after configuration, explicit consent, bounded daily aggregation and withdrawal cancellation tests.
 

@@ -4,7 +4,7 @@
 
 The application stores shortcut names, triggers, replacement text, categories, favorites, enabled state, creation/modification timestamps, revisions, deletion markers and local use totals in a per-user SQLite database. Deleted shortcut bodies remain as tombstones for future synchronization, so deletion is not secure erasure. Local usage records contain device identifier, local-calendar day, expansion count and estimated characters saved. Settings include random device and installation identifiers; neither represents a unique person.
 
-No account is required. There is no network transport, analytics delivery, session recording, auto-capture, authentication, synchronization or payment processing in this version. All implemented features work offline. No private keys or credentials are required or stored.
+Local expansion works offline without an account. In the local Drive preview, enabling sync authorizes the transfer of shortcut and folder data to the selected Google account. Developer analytics delivery remains disabled.
 
 ## Keyboard and clipboard processing
 
@@ -32,6 +32,6 @@ The current provider is a no-op, even when consent is selected. Event names are 
 
 A future PostHog EU provider needs a configurable HTTPS endpoint, public ingestion token and explicit consent. Configuration alone will not enable it. Installation-level DAU/MAU/retention must not be described as unique people. High-frequency activity must be summarized daily. Withdrawal must cancel in-flight/queued work and discard pending data; tests must establish those guarantees before adding transport. Analytics failures must never block local features. Session recording and automatic content capture must stay off.
 
-## Future cloud data
+## Optional Drive sync in local test builds
 
-Google sign-in and synchronization are not available. Before enabling them, the product must explain the exact data uploaded, account isolation, OAuth scopes, conflict handling and deletion behavior. Tokens must use Windows-supported secure storage, and login must use the external browser with a desktop-appropriate OAuth flow. No claims are made about end-to-end encryption or cloud access that has not been implemented.
+Manual or automatic sync uploads library snapshots containing names, triggers, replacement text, folder membership, stable IDs and enabled state. Older snapshots can retain deleted content. Windows protects its background refresh credential with DPAPI for the current Windows user. Disabling automatic sync stops its timer from syncing and removes the Windows refresh credential. Disabling it in Chrome stops scheduling sync. Existing Drive snapshots remain. See [Drive sync behavior and limits](docs/CLOUD.md).

@@ -73,24 +73,48 @@ public sealed class WindowsExpansionEngine : IDisposable
         }
         return CallNextHookEx(hook, code, message, data);
     }
-    private async Task ExpandAsync(Shortcut shortcut, nint target, long stamp, string delimiter)
+    internal async Task<int[]?> CapturePickerFocusAsync(nint target)
+    {
+        if (busy || disposed || !settings.Enabled || target == 0 || safetyTask is { IsCompleted: false }) return null;
+        var stamp = sequence;
+        int[]? identity = null;
+        safetyTask = Task.Run(() =>
+        {
+            try { identity = AutomationElement.FocusedElement?.GetRuntimeId(); return identity is { Length: > 0 } && IsSafe(target, identity); }
+            catch { return false; }
+        });
+        try { return await safetyTask.WaitAsync(TimeSpan.FromSeconds(2)) && sequence == stamp && GetForegroundWindow() == target ? identity : null; }
+        catch (TimeoutException) { return null; }
+    }
+
+    internal Task InsertPickedAsync(Shortcut shortcut, nint target, int[] focusId) =>
+        ExpandAsync(shortcut, target, sequence, "", focusId);
+
+    private async Task ExpandAsync(Shortcut shortcut, nint target, long stamp, string delimiter, int[]? focusId = null)
     {
         if (busy || disposed || sequence != stamp || GetForegroundWindow() != target) return;
         busy = true;
         try
         {
             if (safetyTask is { IsCompleted: false }) return;
-            safetyTask = Task.Run(() => IsSafe(target));
+            if (focusId == null && Environment.GetEnvironmentVariable("BRNV_EXTENSION_OWNS_CHROME") == "1")
+            {
+                GetWindowThreadProcessId(target,out var targetPid);
+                using var owner = Process.GetProcessById((int)targetPid);
+                if (owner.ProcessName.Equals("chrome",StringComparison.OrdinalIgnoreCase)) return;
+            }
+            safetyTask = Task.Run(() => IsSafe(target, focusId));
             // Chromium can initialize its accessibility provider on the first request.
             // Keep at most one probe alive; physical input/focus changes still cancel insertion.
             var safe = await safetyTask.WaitAsync(TimeSpan.FromSeconds(2));
             if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) return;
             if (!safe) { Failed?.Invoke(); return; }
             var text = shortcut.Text + delimiter;
-            if (settings.ClipboardInsertion) await PasteAsync(text, shortcut.Trigger.Length + delimiter.Length, target, stamp);
+            var erase = focusId == null ? shortcut.Trigger.Length + delimiter.Length : 0;
+            if (settings.ClipboardInsertion) await PasteAsync(text, erase, target, stamp);
             else
             {
-                var inputs = Backspaces(shortcut.Trigger.Length + delimiter.Length);
+                var inputs = Backspaces(erase);
                 foreach (var batch in TextInsertion.Batches(text))
                 {
                     if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) throw new InvalidOperationException();
@@ -109,7 +133,7 @@ public sealed class WindowsExpansionEngine : IDisposable
         catch { Failed?.Invoke(); }
         finally { busy = false; matcher.Reset(); }
     }
-    private bool IsSafe(nint target)
+    private bool IsSafe(nint target, int[]? focusId)
     {
         try
         {
@@ -119,7 +143,7 @@ public sealed class WindowsExpansionEngine : IDisposable
             var focus = AutomationElement.FocusedElement;
             // Fail closed if UIA cannot prove that the focused element belongs to
             // this foreground window. Do not equate renderer PID with browser PID.
-            if (focus == null) return false;
+            if (focus == null || (focusId != null && !focus.GetRuntimeId().SequenceEqual(focusId))) return false;
             var info = focus.Current;
             IEnumerable<nint> AncestorRoots()
             {
@@ -174,7 +198,7 @@ public sealed class WindowsExpansionEngine : IDisposable
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(nint hook);
     [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nint message, nint data);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? name);
-    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);

@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Brnv.Desktop">
   <BooleanToVisibilityConverter x:Key="BooleanVisibility" />
+  <SolidColorBrush x:Key="OverlayBrush" Color="#80090C12" />
   <SolidColorBrush x:Key="BackgroundBrush" Color="#F4F4F6" />
   <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="MutedBrush" Color="#ECEEF2" />

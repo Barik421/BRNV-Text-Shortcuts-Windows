@@ -58,17 +58,29 @@ public partial class App : System.Windows.Application
             vm = new MainViewModel(repository, settings); window = new MainWindow(vm, repository, this); MainWindow = window;
             source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle()); source.AddHook(WindowMessage);
             ApplyTheme();
-            var pauseRegistered = RegisterPause();
+            var registered = RegisterBindings();
             engine = new WindowsExpansionEngine(settings, Dispatcher); ReloadEngine(); vm.Changed += ReloadEngine;
             engine.Expanded += id => { try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
             engine.Failed += () => Notify("InsertFailed");
             Analytics.SetConsent(settings.AnalyticsConsent); UpdateTray();
-            if (!pauseRegistered) Notify("HotkeyFailed");
+            if (!registered) Notify("HotkeyFailed");
             SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
+            if (settings.WelcomePending)
+                window.ContentRendered += ShowWelcomeOnce;
             window.ShowPage("All"); if (!e.Args.Contains("--startup")) window.Show(); StartBackups();
         }
         catch { MessageBox.Show(Localization.Current["StorageFailed"], "BRNV Text Shortcuts", MessageBoxButton.OK, MessageBoxImage.Error); ExitApplication(); }
     }
+    private void ShowWelcomeOnce(object? sender, EventArgs args)
+    {
+        if (window == null || repository == null || !window.IsVisible || Exiting) return;
+        window.ContentRendered -= ShowWelcomeOnce;
+        settings.WelcomePending = false;
+        try { repository.SaveSettings(settings); }
+        catch { settings.WelcomePending = true; Notify("StorageFailed"); }
+        if (vm?.Section == "All") window.ShowWelcome();
+    }
+
     private void ReloadEngine()
     {
         if (repository == null) return;
@@ -89,9 +101,9 @@ public partial class App : System.Windows.Application
         settings.CopyFrom(proposed);
         try
         {
-        if (!int.TryParse(settings.PauseKey.TrimStart('F', 'f'), out var key) || key is < 1 or > 12 || !settings.PauseKey.StartsWith('F') || settings.CharactersPerMinute is < 1 or > 2000 || (settings.DelimiterMode && string.IsNullOrEmpty(settings.Delimiters))) throw new ValidationException("SettingsInvalid");
+        if (settings.CharactersPerMinute is < 1 or > 2000 || (settings.DelimiterMode && string.IsNullOrEmpty(settings.Delimiters))) throw new ValidationException("SettingsInvalid");
         if (!settings.DelimiterMode && TriggerMatcher.HasOverlap(repository!.Shortcuts())) throw new ValidationException("Overlap");
-        if (!RegisterPause()) throw new ValidationException("HotkeyFailed");
+        if (!RegisterBindings()) throw new ValidationException("HotkeyFailed");
         try
         {
             using var run = Registry.CurrentUser.CreateSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
@@ -101,20 +113,51 @@ public partial class App : System.Windows.Application
         repository!.SaveSettings(settings); Analytics.SetConsent(settings.AnalyticsConsent);
         Localization.Current.SetLanguage(settings.Language); ApplyTheme(); ReloadEngine(); UpdateTray(); vm!.Refresh(); _ = CheckBackupsAsync();
         }
-        catch { settings.CopyFrom(previous); RegisterPause(); throw; }
+        catch { settings.CopyFrom(previous); RegisterBindings(); throw; }
     }
-    private bool RegisterPause()
+    private bool RegisterBindings()
     {
-        if (source == null || !int.TryParse(settings.PauseKey.TrimStart('F', 'f'), out var key) || key is < 1 or > 12) return false;
-        UnregisterHotKey(source.Handle, 1); return RegisterHotKey(source.Handle, 1, 0x4003, (uint)(0x70 + key - 1));
+        if (source == null) return false;
+        var pause = GlobalHotkey.Parse(settings.PauseKey);
+        var search = GlobalHotkey.Parse(settings.SearchKey);
+        if (pause == null || search == null || pause == search) return false;
+
+        UnregisterHotKey(source.Handle, 1);
+        UnregisterHotKey(source.Handle, 2);
+        var pauseReady = RegisterHotKey(source.Handle, 1, pause.Modifiers, pause.Key);
+        var searchReady = RegisterHotKey(source.Handle, 2, search.Modifiers, search.Key);
+        return pauseReady && searchReady;
     }
     private nint WindowMessage(nint hwnd, int msg, nint wparam, nint lparam, ref bool handled)
     {
         if (msg == 0x312 && wparam == 1) { Toggle(); handled = true; }
+        if (msg == 0x312 && wparam == 2) { handled = true; OpenPicker(); }
         if (taskbarCreated != 0 && (uint)msg == taskbarCreated)
             Dispatcher.BeginInvoke(new Action(() => { if (!Exiting && tray != null) { tray.Visible = false; tray.Visible = true; UpdateTray(); } }));
         return 0;
     }
+    private bool picking;
+    private async void OpenPicker()
+    {
+        if (picking || Exiting || !settings.Enabled || engine == null || repository == null) return;
+        picking = true;
+        try
+        {
+            var target = WindowsExpansionEngine.GetForegroundWindow();
+            var identity = await engine.CapturePickerFocusAsync(target);
+            if (identity == null || Exiting) { if (!Exiting) Notify("InsertFailed"); return; }
+            var picker = new ShortcutPicker(repository.Shortcuts(), target);
+            picker.ShowDialog();
+            if (picker.Choice == null || Exiting) return;
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            if (WindowsExpansionEngine.GetForegroundWindow() != target) { Notify("InsertFailed"); return; }
+            var item = repository.Shortcuts().Find(s => s.Id == picker.Choice.Id && s.Enabled);
+            if (item != null) await engine.InsertPickedAsync(item, target, identity);
+        }
+        catch { Notify("InsertFailed"); }
+        finally { picking = false; }
+    }
+
     private void UpdateTray()
     {
         var l = Localization.Current;
@@ -195,7 +238,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         Exiting = true; activation?.Dispose(); SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
-        engine?.Dispose(); if (source != null) { UnregisterHotKey(source.Handle, 1); source.RemoveHook(WindowMessage); }
+        engine?.Dispose(); if (source != null) { UnregisterHotKey(source.Handle, 1); UnregisterHotKey(source.Handle, 2); source.RemoveHook(WindowMessage); }
         if (trayMenu != null) trayMenu.IsOpen = false;
         tray?.ContextMenuStrip?.Dispose(); tray?.Dispose(); repository?.Dispose(); if (ownsMutex) mutex?.ReleaseMutex(); mutex?.Dispose(); base.OnExit(e);
     }

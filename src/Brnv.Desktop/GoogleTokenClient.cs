@@ -23,6 +23,18 @@ public sealed class GoogleTokenClient(HttpClient http)
                 ["grant_type"] = "authorization_code"
             };
         if (!string.IsNullOrEmpty(desktopClientSecret)) fields.Add("client_secret", desktopClientSecret);
+        return await RequestAsync(fields,cancellationToken);
+    }
+
+    public Task<GoogleTokens> RefreshAsync(string clientId,string refresh,string? secret,CancellationToken ct)
+    {
+        var fields = new Dictionary<string,string>{{"client_id",clientId},{"refresh_token",refresh},{"grant_type","refresh_token"}};
+        if (!string.IsNullOrEmpty(secret)) fields.Add("client_secret",secret);
+        return RequestAsync(fields,ct);
+    }
+
+    private async Task<GoogleTokens> RequestAsync(Dictionary<string,string> fields,CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = new FormUrlEncodedContent(fields) };
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException("GoogleOAuthFailed");
