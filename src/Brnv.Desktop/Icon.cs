@@ -11,6 +11,14 @@ public sealed class Icon : Control
 {
     private static readonly IReadOnlyDictionary<string, Geometry> Shapes = new Dictionary<string, string>
     {
+        ["Bold"] = "M6,4 H13 A4,4 0 0 1 13,12 H6 M13,12 H14 A4,4 0 0 1 14,20 H6 V4",
+        ["Italic"] = "M10,4 H19 M5,20 H14 M15,4 L9,20",
+        ["Underline"] = "M6,4 V10 A6,6 0 0 0 18,10 V4 M5,20 H19",
+        ["Highlight"] = "M4,16 L7,13 6,12 15,3 21,9 12,18 11,17 8,20 H3 L6,17 M8,10 L14,16 M13,21 H21",
+        ["AlignLeft"] = "M3,5 H21 M3,10 H15 M3,15 H21 M3,20 H15",
+        ["AlignCenter"] = "M3,5 H21 M6,10 H18 M3,15 H21 M6,20 H18",
+        ["AlignRight"] = "M3,5 H21 M9,10 H21 M3,15 H21 M9,20 H21",
+        ["ClearFormat"] = "M3,5 H18 M11,5 L6,19 M3,19 H9 M14,14 L20,20 M20,14 L14,20",
         ["Library"] = "M4,3 L20,3 20,21 4,21 Z M8,7 L16,7 M8,12 L16,12 M8,17 L13,17",
         ["Folder"] = "M3,7 L3,20 21,20 21,7 12,7 9,4 3,4 Z",
         ["Pin"] = "M8,3 L16,3 M9,3 L9,10 5,15 19,15 15,10 15,3 M12,15 L12,22",
@@ -20,16 +28,17 @@ public sealed class Icon : Control
         ["Clock"] = "M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M12,7 L12,12 16,14",
         ["Chart"] = "M4,3 L4,21 22,21 M9,16 L9,11 M14,16 L14,6 M19,16 L19,9",
         ["Settings"] = "M4,6 L20,6 M4,12 L20,12 M4,18 L20,18 M8,3 L8,9 M16,9 L16,15 M10,15 L10,21",
+        ["Question"] = "M8,9 C8,4 16,4 16,9 C16,12 12,12 12,14.5 M12,18 L12,18.3",
         ["Plus"] = "M12,4 L12,20 M4,12 L20,12",
         ["Search"] = "M17,10 A7,7 0 1 1 3,10 A7,7 0 1 1 17,10 M15,15 L21,21",
         ["Edit"] = "M4,16 L4,20 8,20 20,8 16,4 Z M13,7 L17,11",
-        ["Profile"] = "M16,7 A4,4 0 1 1 8,7 A4,4 0 1 1 16,7 M4,21 C4,12 20,12 20,21",
         ["Copy"] = "M8,8 L20,8 20,21 8,21 Z M16,8 L16,3 3,3 3,16 8,16",
         ["Delete"] = "M3,6 L21,6 M9,6 L9,3 15,3 15,6 M6,6 L7,21 17,21 18,6 M10,10 L10,17 M14,10 L14,17",
         ["Power"] = "M12,3 L12,12 M7,6 A8,8 0 1 0 17,6",
         ["Sun"] = "M16,12 A4,4 0 1 1 8,12 A4,4 0 1 1 16,12 M12,2 L12,4 M12,20 L12,22 M2,12 L4,12 M20,12 L22,12 M5,5 L6.5,6.5 M17.5,17.5 L19,19 M5,19 L6.5,17.5 M17.5,6.5 L19,5",
         ["Moon"] = "M20,15 A9,9 0 1 1 9,4 A8,8 0 0 0 20,15 Z",
         ["Monitor"] = "M3,4 L21,4 21,17 3,17 Z M8,21 L16,21 M12,17 L12,21",
+        ["Profile"] = "M16,7 A4,4 0 1 1 8,7 A4,4 0 1 1 16,7 M4,21 C4,12 20,12 20,21",
         ["Globe"] = "M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M3,12 L21,12 M12,3 C6,8 6,16 12,21 C18,16 18,8 12,3",
         ["Pause"] = "M8,4 L8,20 M16,4 L16,20",
         ["Play"] = "M7,4 L20,12 7,20 Z",
@@ -63,7 +72,7 @@ public sealed class Icon : Control
         var scale = Math.Min(width, height) / 24;
         dc.PushTransform(new TranslateTransform((width - scale * 24) / 2, (height - scale * 24) / 2));
         dc.PushTransform(new ScaleTransform(scale, scale));
-        var pen = new Pen(brush, 1.8) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+        var pen = new Pen(brush, kind == "Bold" ? 3 : 1.8) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
         dc.DrawGeometry(filled ? brush : null, pen, Shapes[kind]);
         dc.Pop(); dc.Pop();
     }

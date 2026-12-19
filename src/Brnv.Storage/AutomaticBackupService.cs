@@ -31,7 +31,7 @@ public sealed class AutomaticBackupService(string databasePath, string backupDir
                 {
                     source.Open();
                     using var version = source.CreateCommand(); version.CommandText = "PRAGMA user_version";
-                    if (Convert.ToInt32(version.ExecuteScalar()) != 1) throw new InvalidDataException();
+                    if (Convert.ToInt32(version.ExecuteScalar()) is not (1 or 2)) throw new InvalidDataException();
                     target.Open(); source.BackupDatabase(target);
                     using var check = target.CreateCommand(); check.CommandText = "PRAGMA integrity_check";
                     if (!Equals(check.ExecuteScalar(), "ok")) throw new InvalidDataException();

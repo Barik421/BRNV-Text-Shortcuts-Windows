@@ -4,6 +4,18 @@ A free, offline-first Windows text expansion application. Create `;hello`, give 
 
 ## Current implementation
 
+Select text in the Windows replacement editor and use Ctrl+B, Ctrl+I, Ctrl+U, highlighting or paragraph alignment. Clear formatting returns the selection to plain text. Ctrl+V in the Windows editor reads supported HTML and RTF styles from the clipboard. Bold, italic, underline, paragraph alignment and a single highlight color are supported. The Unicode text controls spacing and line breaks. Unsupported content, mismatched text or excessively large markup falls back to plain text. Fonts, exact colors, images and table layouts are outside this subset. Windows stores style ranges in SQLite and native BRNV JSON/CSV. Drive and Chrome carry plain content only. A changed incoming body drops stale local formatting. Templates with a clipboard field expand as plain text to avoid overwriting the source clipboard.
+
+Formatted expansion temporarily places Unicode, HTML and RTF on the clipboard, then requests paste. The destination decides which styles to keep. Clipboard restoration is best effort. For large plain text, enable clipboard paste in Settings to send the answer in one block. Test multiline snippets in a draft first, especially in chat apps that send on Enter.
+
+Drag a shortcut card onto a folder in the temporary sidebar to move it. Drag a checked card to move the checked group. Drop on None to remove folder assignment or press Escape to cancel. Pin a card to keep it above unpinned entries within the current filter and sort order. Pins are local to Windows. Quick search prioritizes exact triggers before pins.
+
+In the Windows editor, use **Add field** for text inputs and dropdowns. Text inputs accept default values. Each choice can insert its label or a separate multiline reply. Required lists start on the first option. Reopen the menu to reuse or edit a field. Repeated fields are asked once. Preview uses the default or field name and the first choice. Definitions are stored with shortcut text, so exports and synced copies include all choices and defaults. Never store secrets in defaults. Chrome does not render these custom fields and may insert their raw definitions. Use Windows for these templates.
+
+Windows Trash offers 30 days to restore deleted shortcuts and folders. Deleting a folder keeps shortcuts active. Restoring it reattaches unassigned members and leaves moved shortcuts in their new folders. Restore deleted shortcuts separately. Resolve name or trigger conflicts before retrying. Trash is local. Restored library records participate in normal sync. Database schema 2 requires updated Windows and DriveProbe binaries. Version 1 backups remain readable.
+
+Use **+** beside the first trigger to add another spelling such as `;hi` for `;hello`. **×** removes an extra trigger. **?** shows an example. All triggers share the same replacement and usage count. Update both the Windows app and the Chrome extension before syncing additional triggers.
+
 - C# / .NET 10 LTS, WPF, MVVM library state, SQLite local persistence.
 - Create, edit, duplicate, delete, enable, favorite, categorize and search shortcuts; name, use-count and modification sorting; status and folder filters; single-click in-window editing.
 - Dedicated folder navigation; create a folder and select existing shortcuts, bulk-add to a folder, or move a shortcut directly from its card.
@@ -90,6 +102,16 @@ With expansion enabled, focus a text field and press **Ctrl+Alt+Space**. Search 
 In Settings, select the destination folder or keep All shortcuts, then choose Import. The format selector only controls export. Review unchecked rows before confirming. Repair missing triggers or text and check Include, or leave these entries out. Duplicate triggers and conflicts with existing records can still block the transaction.
 
 Supported inputs include BRNV archives, Text Blaze v7 folder JSON, comma-separated CSV (including TextExpander abbreviation/snippet/label and shortcut/contents columns), Raycast snippet JSON arrays, Alfred .alfredsnippets ZIP collections containing plain alfredsnippet JSON, and Apple XML text replacement plists. Alfred collection-wide prefixes and suffixes are not applied. Check the triggers in preview. Binary plists and proprietary .textexpander files are unsupported. Rich formatting may be lost and automation commands remain literal. Files are limited to 20 MB.
+
+### Dynamic shortcuts
+
+Use the buttons below the replacement text to insert a name, amount, date or time at the caret. For example, type “Hello ”, click Name, then add “, your bonus is ”, click Amount and type “ EUR.” Each distinct question appears once per expansion. Enter confirms and Escape cancels. Date and time use the local device clock (DD.MM.YYYY and 24-hour HH:mm).
+
+Windows and Chrome store the same literal markers ⟦name⟧, ⟦amount⟧, ⟦date⟧ and ⟦time⟧. Only the original template belongs to the library. Answers are applied once at insertion. Legacy brace syntax stays literal. Use extension 1.0.4 or later. Chrome stores and syncs these templates but leaves their triggers for Windows. Without the desktop app the trigger remains in the field.
+
+### Cursor placement
+
+Place the caret in the replacement text and choose Insert cursor. Press the button at a different location to move the single ⟦cursor⟧ marker. Windows removes the marker and moves back from the end of the expanded text, counting visible characters including any delimiter. Chrome extension 1.0.4 leaves this expansion to Windows. Editors that intercept arrow keys, reformat text or handle bidirectional text differently can place the caret elsewhere.
 
 ## Accounts API
 

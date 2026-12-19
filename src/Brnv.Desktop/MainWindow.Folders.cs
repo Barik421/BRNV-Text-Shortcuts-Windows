@@ -49,7 +49,12 @@ public partial class MainWindow
             selection.Unchecked += (_, _) => { selectedFolders.Remove(folder.Id); updateFolderSelection?.Invoke(); };
             DockPanel.SetDock(selection, Dock.Left); container.Children.Add(selection);
             button.Click += (_, _) => { if (selectingFolders) selection.IsChecked = selection.IsChecked != true; else ShowPage("Folder", folder.Id); };
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var actions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
             DockPanel.SetDock(actions, Dock.Right); container.Children.Add(actions);
             void Action(string key, string kind, Action execute)
             {

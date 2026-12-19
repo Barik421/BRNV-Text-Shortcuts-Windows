@@ -15,15 +15,36 @@ public partial class MainWindow
     private TextBlock? driveStatus;
     private void AddLocalDriveSync(Panel panel)
     {
-        var client = Environment.GetEnvironmentVariable("BRNV_TEST_GOOGLE_CLIENT");
-        var helper = Path.Combine(AppContext.BaseDirectory,"DriveProbe","DriveProbe.exe");
+        var client = DriveClient;
+        var helper = DriveHelper;
         if (!File.Exists(client) || !File.Exists(helper)) return;
-        var button = new Button { Content=L["DriveLibrary"],HorizontalAlignment=HorizontalAlignment.Left,IsEnabled=!syncingLibrary };
-        panel.Children.Add(button);
-        var auto = new CheckBox { Content=L["DriveAuto"], IsChecked=File.Exists(AuthPath), IsEnabled=!syncingLibrary };
-        panel.Children.Add(auto);
-        driveStatus=new TextBlock {Text=DriveStatusText,TextWrapping=TextWrapping.Wrap};
-        panel.Children.Add(driveStatus);
+        var actions = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        var help = HelpButton("DriveHelp");
+        DockPanel.SetDock(help, Dock.Right);
+        actions.Children.Add(help);
+        var button = new Button
+        {
+            Content = new TextBlock { Text = L["DriveLibrary"], TextWrapping = TextWrapping.Wrap },
+            Margin = new Thickness(0)
+        };
+        actions.Children.Add(button);
+        panel.Children.Add(actions);
+
+        var auto = new CheckBox
+        {
+            Content = new TextBlock { Text = L["DriveAuto"], TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold },
+            Margin = new Thickness(0), IsChecked = File.Exists(AuthPath)
+        };
+        var strip = new Border
+        {
+            Child = auto, CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(14, 11, 14, 11), Margin = new Thickness(0, 12, 0, 6)
+        };
+        strip.SetResourceReference(Border.BackgroundProperty, "MutedBrush");
+        panel.Children.Add(strip);
+        driveStatus = SettingsHint(panel, "DriveDone");
+        driveStatus.Text = DriveStatusText;
+        driveStatus.Visibility = autoStatus == null ? Visibility.Collapsed : Visibility.Visible;
         button.Click += async (_,_) => await RunDriveAsync("--sync",true);
         auto.Click += async (_,_) =>
         {
@@ -47,8 +68,8 @@ public partial class MainWindow
     }
     private async Task RunDriveAsync(string mode,bool notify)
     {
-        var client = Environment.GetEnvironmentVariable("BRNV_TEST_GOOGLE_CLIENT");
-        var helper = Path.Combine(AppContext.BaseDirectory,"DriveProbe","DriveProbe.exe");
+        var client = DriveClient;
+        var helper = DriveHelper;
         if (syncingLibrary || app.Exiting || !File.Exists(client) || !File.Exists(helper)) return;
         syncingLibrary=true;
         var message="DriveFailed";
@@ -67,7 +88,7 @@ public partial class MainWindow
         finally { syncingLibrary=false; }
         autoStatus=message;
         if (message=="DriveDone") lastDriveSuccess=DateTime.Now;
-        if (driveStatus != null) driveStatus.Text=DriveStatusText;
+        if (driveStatus != null) { driveStatus.Text = DriveStatusText; driveStatus.Visibility = Visibility.Visible; }
         if (notify && !app.Exiting) MessageBox.Show(this,L[message],"BRNV Text Shortcuts");
     }
 }

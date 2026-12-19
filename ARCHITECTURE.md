@@ -8,7 +8,7 @@ The desktop uses a view model for observable library state, filters and shortcut
 
 ## Storage and migrations
 
-SQLite `PRAGMA user_version=1` is the first transactional migration. Newer schema versions are refused. Tables are `shortcuts`, `categories`, `settings`, and `usage`. Indexed shortcut metadata (`id`, `trigger`, `deleted`) supports identity and unique active triggers; versioned JSON bodies retain an extensible record model. Writes and usage updates are transactional. Database ownership is on the desktop dispatcher; heavy import/search work should move to a serialized background owner after profiling, not share a connection across threads.
+SQLite `PRAGMA user_version=1` is the first transactional migration. Schema 2 adds `removed_folders` for local Trash metadata and member IDs. Deleted shortcut rows use Modified as their deletion time. Both expire after 30 days. Newer schema versions are refused. Other tables are `shortcuts`, `categories`, `settings`, and `usage`. Indexed shortcut metadata (`id`, `trigger`, `deleted`) supports identity and unique active triggers; versioned JSON bodies retain an extensible record model. Writes and usage updates are transactional. Database ownership is on the desktop dispatcher; heavy import/search work should move to a serialized background owner after profiling, not share a connection across threads.
 
 Shortcut IDs are stable GUIDs, independent of trigger text. Records carry creation/modification timestamps, local revision, usage and deletion markers. Category parent IDs model folders. JSON archive version 1 includes nondeleted shortcuts and categories; it does not claim compatibility with the extension's existing format. Imports validate the entire incoming set before a transaction, reject duplicate IDs/triggers and category cycles, skip identical known content, reject conflicting IDs instead of overwriting edits, and zero imported usage counters. Deletions are retained locally and excluded from export/expansion.
 
@@ -58,6 +58,12 @@ A session-local mutex guards the database/UI instance. Abandoned mutex ownership
 ## Monetization evolution
 
 See [the plan and account design](docs/MONETIZATION.md). Portable Core contracts describe Free/Pro/Business, free basic synchronization, account-scoped entitlements, workspace roles and optional cloud/team allowances. They are not wired into the unrestricted release provider. Authentication, billing verification and synchronization remain separate last-stage integrations.
+
+## Desktop platforms and Chrome discovery
+
+The Chrome popup reads local product entries from shared/desktop.js. A visible platform with no public HTTPS download URL renders a non-interactive preview. Windows is visible. macOS stays hidden until a build exists. No extra Chrome permissions or network calls are needed for discovery.
+
+Future macOS work should reuse Brnv.Core template parsing, formatting spans, trigger rules and Brnv.Storage data access. Implement a separate native editor, clipboard bridge, accessibility and input adapter and secure token storage. Keep the shared library protocol independent of platform UI. Chrome skips desktop template triggers locally. Drive preservation of desktop-only formatting across body changes remains a release gate.
 
 ## Optional account authority
 

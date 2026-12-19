@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Text;
 using System.Windows.Threading;
 using Brnv.Core;
 
@@ -25,8 +26,9 @@ public sealed class WindowsExpansionEngine : IDisposable
     private long sequence;
     private bool busy;
     private bool disposed;
-    public event Action<Guid>? Expanded;
+    public event Action<Guid, string>? Expanded;
     public event Action? Failed;
+    public event Action? ClipboardUnavailable;
     public WindowsExpansionEngine(Settings settings, Dispatcher dispatcher)
     {
         this.settings = settings; this.dispatcher = dispatcher; callback = OnKey;
@@ -38,7 +40,7 @@ public sealed class WindowsExpansionEngine : IDisposable
         hook = SetWindowsHookEx(13, callback, GetModuleHandle(null), 0);
         if (hook == 0 || mouseHook == 0 || focusHook == 0 || foregroundHook == 0) { Dispose(); throw new System.ComponentModel.Win32Exception(); }
     }
-    public void Configure(IEnumerable<Shortcut> values) => matcher.Configure(values);
+    public void Configure(IEnumerable<Shortcut> values) => matcher.Configure(values, settings.IgnoreTriggerCase);
     public void Reset() { sequence++; matcher.Reset(); }
     private nint OnKey(int code, nint message, nint data)
     {
@@ -97,21 +99,76 @@ public sealed class WindowsExpansionEngine : IDisposable
         try
         {
             if (safetyTask is { IsCompleted: false }) return;
-            if (focusId == null && Environment.GetEnvironmentVariable("BRNV_EXTENSION_OWNS_CHROME") == "1")
+            string? pendingTrigger = null;
+            if (focusId == null)
             {
-                GetWindowThreadProcessId(target,out var targetPid);
+                GetWindowThreadProcessId(target, out var targetPid);
                 using var owner = Process.GetProcessById((int)targetPid);
-                if (owner.ProcessName.Equals("chrome",StringComparison.OrdinalIgnoreCase)) return;
+                if (owner.ProcessName.Equals("chrome", StringComparison.OrdinalIgnoreCase))
+                {
+                    // The extension handles input synchronously. Only erase a trigger
+                    // that is still present at the collapsed caret after Chrome settles.
+                    pendingTrigger = shortcut.Trigger + delimiter;
+                    await Task.Delay(85);
+                    if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) return;
+                }
             }
-            safetyTask = Task.Run(() => IsSafe(target, focusId));
+            var custom = new Dictionary<string, TemplateField>();
+            var text = TemplateField.Unpack(shortcut.Text, custom);
+            var completedTail = pendingTrigger == null ? null :
+                ExpansionTargetPolicy.BrowserReplacementTail(text, pendingTrigger, settings.IgnoreTriggerCase);
+            var questions = ShortcutTemplate.Questions(text);
+            if (questions.Any(k => k.StartsWith('?') && !custom.ContainsKey(k))) { Failed?.Invoke(); return; }
+            var originalFocus = focusId;
+            safetyTask = Task.Run(() =>
+            {
+                if (questions.Length > 0 && originalFocus == null)
+                {
+                    originalFocus = AutomationElement.FocusedElement?.GetRuntimeId();
+                    if (originalFocus is not { Length: > 0 }) return false;
+                }
+                return IsSafe(target, originalFocus, pendingTrigger, completedTail);
+            });
             // Chromium can initialize its accessibility provider on the first request.
             // Keep at most one probe alive; physical input/focus changes still cancel insertion.
             var safe = await safetyTask.WaitAsync(TimeSpan.FromSeconds(2));
             if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) return;
-            if (!safe) { Failed?.Invoke(); return; }
-            var text = shortcut.Text + delimiter;
+            if (!safe) { if (pendingTrigger == null) Failed?.Invoke(); return; }
+
+            var moveLeft = 0;
+            var formatting = shortcut.Formatting;
+            if (text.Contains('⟦'))
+            {
+                var answers = new Dictionary<string, string>();
+                if (questions.Length > 0)
+                {
+                    var prompt = new TemplatePrompt(shortcut.Name, questions, target, custom);
+                    if (prompt.ShowDialog() != true) return;
+                    answers = prompt.Answers;
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    if (disposed || !settings.Enabled || GetForegroundWindow() != target) return;
+                    stamp = sequence;
+                    safetyTask = Task.Run(() => IsSafe(target, originalFocus, pendingTrigger, completedTail));
+                    if (!await safetyTask.WaitAsync(TimeSpan.FromSeconds(2)) || disposed ||
+                        !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) return;
+                }
+                // Read once, after focus checks and before erasing the trigger or changing the clipboard.
+                if (!ShortcutTemplate.TryFillClipboard(text, answers, ReadClipboardText))
+                {
+                    ClipboardUnavailable?.Invoke();
+                    return;
+                }
+                if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) return;
+                var instant = DateTime.Now;
+                formatting = RichText.Expand(text, formatting, answers, instant);
+                (text, moveLeft) = ShortcutTemplate.PrepareInsertion(text, answers, instant, delimiter);
+            }
+            else text += delimiter;
+            if (text.Length == 0) return;
             var erase = focusId == null ? shortcut.Trigger.Length + delimiter.Length : 0;
-            if (settings.ClipboardInsertion) await PasteAsync(text, erase, target, stamp);
+            var usesClipboard = shortcut.Text.Contains(ShortcutTemplate.ClipboardToken);
+            if (!usesClipboard && (settings.ClipboardInsertion || formatting.Length > 0))
+                await PasteAsync(text, erase, target, stamp, moveLeft, formatting);
             else
             {
                 var inputs = Backspaces(erase);
@@ -120,20 +177,38 @@ public sealed class WindowsExpansionEngine : IDisposable
                     if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) throw new InvalidOperationException();
                     foreach (var stroke in batch)
                     {
-                        if (stroke.IsReturn) { inputs.Add(Key(13)); inputs.Add(Key(13, 2)); }
+                        // Never turn a copied newline into a physical Enter that can submit a message.
+                        if (stroke.IsReturn && !usesClipboard && text.Length < 1024) { inputs.Add(Key(13)); inputs.Add(Key(13, 2)); }
                         else { inputs.Add(Key(0, 4, stroke.Value)); inputs.Add(Key(0, 6, stroke.Value)); }
                     }
                     if (SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) != inputs.Count) throw new InvalidOperationException();
                     inputs.Clear();
                     await Dispatcher.Yield(DispatcherPriority.Background);
                 }
+                await MoveCaretAsync(moveLeft, target, stamp);
             }
-            Expanded?.Invoke(shortcut.Id);
+            Expanded?.Invoke(shortcut.Id, shortcut.Trigger);
         }
         catch { Failed?.Invoke(); }
         finally { busy = false; matcher.Reset(); }
     }
-    private bool IsSafe(nint target, int[]? focusId)
+    private bool TriggerAtCaret(AutomationElement focus, string expected, string? completedTail)
+    {
+        if (!focus.TryGetCurrentPattern(TextPattern.Pattern, out var pattern)) return false;
+        var selections = ((TextPattern)pattern).GetSelection();
+        if (selections.Length != 1) return false;
+        var range = selections[0];
+        if (range.CompareEndpoints(TextPatternRangeEndpoint.Start, range, TextPatternRangeEndpoint.End) != 0)
+            return false;
+        var length = completedTail?.Length ?? expected.Length;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, -length);
+        var actual = range.GetText(length + 1).Replace("\r\n", "\n").Replace('\r', '\n');
+        var comparison = settings.IgnoreTriggerCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return actual.Length <= length && actual.EndsWith(expected, comparison) &&
+            (completedTail == null || !actual.EndsWith(completedTail, comparison));
+    }
+
+    private bool IsSafe(nint target, int[]? focusId, string? pendingTrigger = null, string? completedTail = null)
     {
         try
         {
@@ -156,22 +231,62 @@ public sealed class WindowsExpansionEngine : IDisposable
                     current = TreeWalker.RawViewWalker.GetParent(current);
                 }
             }
-            return ExpansionTargetPolicy.Allows(info.IsEnabled, info.IsPassword, target, AncestorRoots());
+            return ExpansionTargetPolicy.Allows(info.IsEnabled, info.IsPassword, target, AncestorRoots()) &&
+                (pendingTrigger == null || TriggerAtCaret(focus, pendingTrigger, completedTail));
         }
         catch { return false; }
     }
-    private async Task PasteAsync(string text, int erase, nint target, long stamp)
+    private async Task MoveCaretAsync(int remaining, nint target, long stamp)
     {
+        // Extended VK_LEFT moves one visible character in standard Windows editors.
+        while (remaining > 0)
+        {
+            if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target)
+                throw new InvalidOperationException();
+            var count = Math.Min(remaining, 64);
+            var events = new Input[count * 2];
+            for (var i = 0; i < count; i++)
+            {
+                events[2 * i] = Key(0x25, 1);
+                events[2 * i + 1] = Key(0x25, 3);
+            }
+            if (SendInput((uint)events.Length, events, Marshal.SizeOf<Input>()) != events.Length)
+                throw new InvalidOperationException();
+            remaining -= count;
+            if (remaining > 0) await Dispatcher.Yield(DispatcherPriority.Background);
+        }
+    }
+
+    private static string ReadClipboardText()
+    {
+        try { return Clipboard.GetText(System.Windows.TextDataFormat.UnicodeText); }
+        catch (ExternalException) { return ""; }
+    }
+
+    private async Task PasteAsync(string text, int erase, nint target, long stamp, int moveLeft, FormatSpan[] formatting)
+    {
+        var data = new DataObject();
+        data.SetData(DataFormats.UnicodeText, text.ReplaceLineEndings("\r\n"), true);
+        if (formatting.Length > 0)
+        {
+            data.SetData(DataFormats.Html, RichText.ClipboardHtml(text, formatting), false);
+            data.SetData(DataFormats.Rtf, FormattedEditor.Rtf(text, formatting), false);
+        }
+        if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) throw new InvalidOperationException();
+        var oldVersion = GetClipboardSequenceNumber();
         var previous = Clipboard.GetDataObject();
-        Clipboard.SetText(text);
+        if (GetClipboardSequenceNumber() != oldVersion || GetForegroundWindow() != target) throw new InvalidOperationException();
+        Clipboard.SetDataObject(data, true);
         var clipboardVersion = GetClipboardSequenceNumber();
         try
         {
-            if (sequence != stamp || GetForegroundWindow() != target) throw new InvalidOperationException();
+            if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target ||
+                GetClipboardSequenceNumber() != clipboardVersion) throw new InvalidOperationException();
             var inputs = Backspaces(erase);
             inputs.Add(Key(0x11)); inputs.Add(Key(0x56)); inputs.Add(Key(0x56, 2)); inputs.Add(Key(0x11, 2));
             if (SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) != inputs.Count) throw new InvalidOperationException();
-            await Task.Delay(350);
+            await Task.Delay(Math.Clamp(350 + text.Length / 50, 350, 1500));
+            await MoveCaretAsync(moveLeft, target, stamp);
         }
         finally
         {

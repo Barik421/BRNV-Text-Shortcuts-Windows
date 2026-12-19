@@ -2,17 +2,21 @@
 
 ## What this build does
 
-The application stores shortcut names, triggers, replacement text, categories, favorites, enabled state, creation/modification timestamps, revisions, deletion markers and local use totals in a per-user SQLite database. Deleted shortcut bodies remain as tombstones for future synchronization, so deletion is not secure erasure. Local usage records contain device identifier, local-calendar day, expansion count and estimated characters saved. Settings include random device and installation identifiers; neither represents a unique person.
+The application stores shortcut names, triggers, replacement text, categories, favorites, enabled state, creation/modification timestamps, revisions, deletion markers and local use totals in a per-user SQLite database. Windows retains deleted shortcuts and folder membership locally for 30 days from local deletion or receipt of a synced deletion. Expired entries are removed on database open or Trash refresh. Backups can retain older copies. Deletion is not secure erasure. Local usage records contain device identifier, local-calendar day, expansion count and estimated characters saved. Settings include random device and installation identifiers; neither represents a unique person.
 
 Local expansion works offline without an account. In the local Drive preview, enabling sync authorizes the transfer of shortcut and folder data to the selected Google account. Developer analytics delivery remains disabled.
 
 ## Keyboard and clipboard processing
 
+When you paste into the Windows shortcut editor, BRNV reads Unicode text and available HTML or RTF locally to recover supported formatting. Pasted text and style ranges become part of the shortcut when saved. Raw source markup is not retained by this import. This is separate from the dynamic clipboard field.
+
+The Windows ⟦clipboard⟧ template field reads plain Unicode text once at expansion, after target checks. Preview uses fictional data. Only the placeholder is stored in the shortcut and synced. Expansion sends the resulting text to the focused application using Unicode input, even when paste mode is enabled. Check the clipboard before expanding a template in a shared conversation. Newline handling depends on the receiving app.
+
 A Windows low-level keyboard hook translates key events for candidate matching. The prefix tree retains only a matching position; it does not keep a typed history. No keystroke log is written. Focus changes, mouse actions and navigation clear candidate state. Injected input is ignored to prevent recursion.
 
 Before insertion the app checks foreground process exclusions and UI Automation's focused-element password flag. It queries process names for exclusion comparisons and does not store them as usage events. No window titles or field values are read for detection. Missing/failed UI Automation prevents insertion, but incorrectly labeled custom sensitive fields may still permit it. Use exclusions for password managers and other sensitive applications. The app neither requests administrator access nor bypasses Windows security boundaries.
 
-Unicode insertion leaves the clipboard untouched. Optional clipboard insertion temporarily reads the clipboard data object, replaces it with shortcut text, sends paste and attempts to restore the prior data after 350 milliseconds if the clipboard sequence is unchanged. Clipboard history and third-party managers may retain the temporary replacement. Rich/delayed clipboard formats and slow paste consumers may not restore or paste correctly. Clipboard contents are not logged or sent anywhere by BRNV.
+Unicode insertion leaves the clipboard untouched. Formatted shortcuts automatically use clipboard paste, even if the optional plain-text paste setting is off. Templates containing the clipboard field stay plain. Clipboard insertion temporarily reads the clipboard data object, replaces it with shortcut text, sends paste and attempts to restore the prior data after 350–1500 milliseconds if the clipboard sequence is unchanged. Clipboard history and third-party managers may retain the temporary replacement. Rich/delayed clipboard formats and slow paste consumers may not restore or paste correctly. Clipboard contents are not logged or sent anywhere by BRNV.
 
 ## Personal statistics
 
@@ -35,6 +39,8 @@ A future PostHog EU provider needs a configurable HTTPS endpoint, public ingesti
 ## Optional Drive sync in local test builds
 
 Manual or automatic sync uploads library snapshots containing names, triggers, replacement text, folder membership, stable IDs and enabled state. Older snapshots can retain deleted content. Windows protects its background refresh credential with DPAPI for the current Windows user. Disabling automatic sync stops its timer from syncing and removes the Windows refresh credential. Disabling it in Chrome stops scheduling sync. Existing Drive snapshots remain. See [Drive sync behavior and limits](docs/CLOUD.md).
+
+Opening Profile with automatic Drive sync connected requests the Google display name and email address for display. The Windows helper checks the Drive account identifier and passes the result encrypted for the current Windows user. BRNV does not save these profile fields or send them to analytics. Synced library snapshots include aliases, template definitions and formatting. Chrome reads the complete snapshot to merge changes even though its editable Drive library excludes desktop-only rows.
 
 ## Accounts service under development
 

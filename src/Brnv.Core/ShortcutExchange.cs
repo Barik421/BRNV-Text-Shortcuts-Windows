@@ -11,6 +11,8 @@ public sealed class ImportRow
     public bool Included { get; set; } = true;
     public string Name { get; set; } = "";
     public string Trigger { get; set; } = "";
+    public FormatSpan[] Formatting { get; set; } = [];
+    public string[] Aliases { get; set; } = [];
     public string Text { get; set; } = "";
     public string Folder { get; set; } = "";
     public bool Enabled { get; set; } = true;
@@ -41,13 +43,13 @@ public sealed record ImportPreview(Archive? Native, List<ImportRow> Rows, bool F
                 folderId = folder.Id; used[folder.Id] = folder;
             }
             shortcuts.Add(new Shortcut { Id = row.Id ?? StableId("shortcut:" + row.Trigger), Name = string.IsNullOrWhiteSpace(row.Name) ? row.Trigger : row.Name,
-                Trigger = row.Trigger, Text = row.Text, CategoryId = folderId, Enabled = row.Enabled, Favorite = row.Favorite });
+                Trigger = row.Trigger, Aliases = row.Aliases, Formatting = row.Formatting, Text = row.Text, CategoryId = folderId, Enabled = row.Enabled, Favorite = row.Favorite });
         }
         var triggers = new HashSet<string>(StringComparer.Ordinal);
         foreach (var shortcut in shortcuts)
         {
             Validation.Shortcut(shortcut, []);
-            if (!triggers.Add(shortcut.Trigger)) throw new ValidationException("DuplicateTrigger");
+            if (shortcut.Triggers().Any(t => !triggers.Add(t))) throw new ValidationException("DuplicateTrigger");
         }
         return new(1, shortcuts, used.Values.ToList());
     }
@@ -165,6 +167,8 @@ public static partial class ShortcutExchange
             templates |= HasTemplates(text);
             bool Flag(string key, bool fallback) => Get(key) == "" ? fallback : bool.Parse(Get(key));
             rows.Add(new() { Name = Get("name", record.Length == 3 && !hasHeader ? record[2] : trigger), Trigger = trigger, Text = text, Folder = Get("folder"),
+                Formatting = Get("formatting") == "" ? [] : JsonSerializer.Deserialize<FormatSpan[]>(Get("formatting")) ?? throw new ValidationException("InvalidArchive"),
+                Aliases = Get("aliases") == "" ? [] : JsonSerializer.Deserialize<string[]>(Get("aliases")) ?? throw new ValidationException("InvalidArchive"),
                 Enabled = Flag("enabled", true), Favorite = Flag("favorite", false), Id = Get("id") == "" ? null : Guid.Parse(Get("id")) });
         }
         if (rows.Count == 0) throw new ValidationException("ImportEmpty");
@@ -198,9 +202,9 @@ public static partial class ShortcutExchange
     {
         var names = folders.ToDictionary(f => f.Id, f => f.Name);
         static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
-        var csv = new StringBuilder("id,name,trigger,text,folder,enabled,favorite\r\n");
+        var csv = new StringBuilder("id,name,trigger,text,folder,enabled,favorite,aliases,formatting\r\n");
         foreach (var s in shortcuts)
-            csv.AppendLine(string.Join(",", new[] { s.Id.ToString(), s.Name, s.Trigger, s.Text, s.CategoryId is Guid id ? names.GetValueOrDefault(id, "") : "", s.Enabled.ToString(), s.Favorite.ToString() }.Select(Quote)));
+            csv.AppendLine(string.Join(",", new[] { s.Id.ToString(), s.Name, s.Trigger, s.Text, s.CategoryId is Guid id ? names.GetValueOrDefault(id, "") : "", s.Enabled.ToString(), s.Favorite.ToString(), JsonSerializer.Serialize(s.Aliases), JsonSerializer.Serialize(s.Formatting) }.Select(Quote)));
         return csv.ToString();
     }
 }

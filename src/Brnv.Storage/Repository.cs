@@ -7,17 +7,21 @@ namespace Brnv.Storage;
 public sealed partial class Repository : IDisposable
 {
     private readonly SqliteConnection connection;
-    public Repository(string path)
+    public Repository(string path) : this(path, TimeProvider.System) { }
+    public Repository(string path, TimeProvider clock)
     {
+        this.clock = clock;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ToString());
         try
         {
         connection.Open();
         using var version = connection.CreateCommand(); version.CommandText = "PRAGMA user_version";
-        if (Convert.ToInt32(version.ExecuteScalar()) > 1) throw new InvalidDataException("NewerDatabase");
+        if (Convert.ToInt32(version.ExecuteScalar()) > 2) throw new InvalidDataException("NewerDatabase");
         using var tx = connection.BeginTransaction();
-        Execute("CREATE TABLE IF NOT EXISTS shortcuts(id TEXT PRIMARY KEY, trigger TEXT NOT NULL, deleted INTEGER NOT NULL, body TEXT NOT NULL); CREATE UNIQUE INDEX IF NOT EXISTS unique_trigger ON shortcuts(trigger) WHERE deleted=0; CREATE TABLE IF NOT EXISTS categories(id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS usage(device TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, characters INTEGER NOT NULL, PRIMARY KEY(device,day)); PRAGMA user_version=1;", tx);
+        Execute("CREATE TABLE IF NOT EXISTS shortcuts(id TEXT PRIMARY KEY, trigger TEXT NOT NULL, deleted INTEGER NOT NULL, body TEXT NOT NULL); CREATE UNIQUE INDEX IF NOT EXISTS unique_trigger ON shortcuts(trigger) WHERE deleted=0; CREATE TABLE IF NOT EXISTS categories(id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS usage(device TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, characters INTEGER NOT NULL, PRIMARY KEY(device,day));", tx);
+        Execute(TrashMigration, tx);
+        PurgeExpired(tx);
         tx.Commit();
         }
         catch { connection.Dispose(); throw; }
@@ -48,14 +52,14 @@ public sealed partial class Repository : IDisposable
     }
     private void Put(Shortcut value, SqliteTransaction tx) => Execute("INSERT OR REPLACE INTO shortcuts VALUES($id,$trigger,$deleted,$body)", tx,
         ("$id", value.Id.ToString()), ("$trigger", value.Trigger), ("$deleted", value.Deleted ? 1 : 0), ("$body", JsonSerializer.Serialize(value)));
-    public void Delete(Shortcut value) { value.Deleted = true; value.Modified = DateTimeOffset.UtcNow; value.Revision++; using var tx = connection.BeginTransaction(); Put(value, tx); tx.Commit(); }
+    public void Delete(Shortcut value) { value.Deleted = true; value.Modified = clock.GetUtcNow(); value.Revision++; using var tx = connection.BeginTransaction(); Put(value, tx); tx.Commit(); }
     public void DeleteMany(IEnumerable<Guid> shortcutIds)
     {
         var ids = shortcutIds.ToHashSet();
         using var tx = connection.BeginTransaction();
         var values = Read<Shortcut>("SELECT body FROM shortcuts WHERE deleted=0", tx).Where(s => ids.Contains(s.Id)).ToArray();
         if (values.Length != ids.Count) throw new ValidationException("InvalidArchive");
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.GetUtcNow();
         foreach (var value in values) Put(value with { Deleted = true, Modified = now, Revision = value.Revision + 1 }, tx);
         tx.Commit();
     }
@@ -100,7 +104,9 @@ public sealed partial class Repository : IDisposable
         var folders = Read<Category>("SELECT body FROM categories", tx);
         if (folders.Count(c => ids.Contains(c.Id)) != ids.Count) throw new ValidationException("InvalidCategory");
         var shortcuts = Read<Shortcut>("SELECT body FROM shortcuts", tx).Where(s => s.CategoryId.HasValue && ids.Contains(s.CategoryId.Value));
-        foreach (var s in shortcuts) { s.CategoryId = null; s.Modified = DateTimeOffset.UtcNow; s.Revision++; Put(s, tx); }
+        var members = shortcuts.ToArray();
+        foreach (var f in folders.Where(f => ids.Contains(f.Id))) ArchiveFolder(f, members, tx);
+        foreach (var s in members) { s.CategoryId = null; if (!s.Deleted) s.Modified = DateTimeOffset.UtcNow; s.Revision++; Put(s, tx); }
         foreach (var child in folders.Where(c => !ids.Contains(c.Id) && c.ParentId.HasValue && ids.Contains(c.ParentId.Value)))
             Execute("UPDATE categories SET body=$body WHERE id=$id", tx, ("$body", JsonSerializer.Serialize(child with { ParentId = null })), ("$id", child.Id.ToString()));
         foreach (var id in ids) Execute("DELETE FROM categories WHERE id=$id", tx, ("$id", id.ToString()));
@@ -121,7 +127,7 @@ public sealed partial class Repository : IDisposable
         }
         tx.Commit();
     }
-    public void RecordUsage(Guid id, string device, DateTimeOffset now)
+    public void RecordUsage(Guid id, string device, DateTimeOffset now, string? matchedTrigger = null)
     {
         using var select = connection.CreateCommand(); select.CommandText = "SELECT body FROM shortcuts WHERE id=$id AND deleted=0"; select.Parameters.AddWithValue("$id", id.ToString());
         if (select.ExecuteScalar() is not string body) return;
@@ -129,7 +135,7 @@ public sealed partial class Repository : IDisposable
         shortcut.UsageCount++; shortcut.LastUsed = now;
         using var tx = connection.BeginTransaction(); Put(shortcut, tx);
         Execute("INSERT INTO usage VALUES($device,$day,1,$chars) ON CONFLICT(device,day) DO UPDATE SET count=count+1,characters=characters+$chars", tx,
-            ("$device", device), ("$day", DateOnly.FromDateTime(now.LocalDateTime).ToString("yyyy-MM-dd")), ("$chars", Statistics.Saved(shortcut)));
+            ("$device", device), ("$day", DateOnly.FromDateTime(now.LocalDateTime).ToString("yyyy-MM-dd")), ("$chars", Statistics.Saved(matchedTrigger == null ? shortcut : shortcut with { Trigger = matchedTrigger })));
         tx.Commit();
     }
     public List<UsageDay> Usage()
@@ -168,14 +174,14 @@ public sealed partial class Repository : IDisposable
         }
         var incoming = new List<Shortcut>();
         var byId = existing.ToDictionary(s => s.Id);
-        var triggers = existing.Where(s => !s.Deleted).Select(s => s.Trigger).ToHashSet(StringComparer.Ordinal);
+        var triggers = existing.Where(s => !s.Deleted).SelectMany(s => s.Triggers()).ToHashSet(StringComparer.Ordinal);
         foreach (var s in data.Shortcuts)
         {
             if (s.Id == Guid.Empty || s.Name == null || s.Trigger == null || s.Text == null || s.Deleted || (s.CategoryId.HasValue && !mergedCategories.ContainsKey(s.CategoryId.Value))) throw new ValidationException("InvalidArchive");
             var old = byId.GetValueOrDefault(s.Id);
-            if (old != null) { if (old.Name == s.Name && old.Trigger == s.Trigger && old.Text == s.Text && old.Enabled == s.Enabled && old.Favorite == s.Favorite && old.CategoryId == s.CategoryId && !old.Deleted) continue; throw new ValidationException("ImportConflict"); }
+            if (old != null) { if (old.Name == s.Name && old.Trigger == s.Trigger && s.Aliases != null && old.Aliases.SequenceEqual(s.Aliases) && old.Text == s.Text && s.Formatting != null && old.Formatting.SequenceEqual(s.Formatting) && old.Enabled == s.Enabled && old.Favorite == s.Favorite && old.CategoryId == s.CategoryId && !old.Deleted) continue; throw new ValidationException("ImportConflict"); }
             Validation.Shortcut(s, []);
-            if (!triggers.Add(s.Trigger)) throw new ValidationException("DuplicateTrigger");
+            if (s.Triggers().Any(t => !triggers.Add(t))) throw new ValidationException("DuplicateTrigger");
             incoming.Add(s with { UsageCount = 0, LastUsed = null });
         }
         using var tx = connection.BeginTransaction();
@@ -194,7 +200,22 @@ public sealed partial class Repository : IDisposable
         using var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly }.ToString()); source.Open();
         using var check = source.CreateCommand(); check.CommandText = "PRAGMA integrity_check";
         if (!Equals(check.ExecuteScalar(), "ok")) throw new ValidationException("InvalidArchive");
-        check.CommandText = "PRAGMA user_version"; if (Convert.ToInt32(check.ExecuteScalar()) != 1) throw new ValidationException("InvalidArchive");
+        check.CommandText = "PRAGMA user_version";
+        var schema = Convert.ToInt32(check.ExecuteScalar());
+        if (schema is not (1 or 2)) throw new ValidationException("InvalidArchive");
+        if (schema == 2)
+        {
+            check.CommandText = "SELECT id,body FROM removed_folders";
+            using var reader = check.ExecuteReader();
+            while (reader.Read())
+            {
+                var entry = JsonSerializer.Deserialize<RemovedFolder>(reader.GetString(1));
+                if (entry?.Folder == null || entry.Folder.Id == Guid.Empty || reader.GetString(0) != entry.Folder.Id.ToString()
+                    || string.IsNullOrWhiteSpace(entry.Folder.Name) || entry.Members == null
+                    || entry.DeletedAt > DateTimeOffset.MaxValue.AddDays(-30))
+                    throw new ValidationException("InvalidArchive");
+            }
+        }
         var restoredShortcuts = new List<Shortcut>(); var restoredCategories = new List<Category>();
         check.CommandText = "SELECT body FROM shortcuts";
         using (var reader = check.ExecuteReader()) while (reader.Read()) restoredShortcuts.Add(JsonSerializer.Deserialize<Shortcut>(reader.GetString(0)) ?? throw new ValidationException("InvalidArchive"));
@@ -228,6 +249,7 @@ public sealed partial class Repository : IDisposable
         Directory.CreateDirectory(recovery);
         Backup(Path.Combine(recovery, $"before-restore-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.brnvbackup"));
         source.BackupDatabase(connection);
+        using (var migration = connection.BeginTransaction()) { Execute(TrashMigration, migration); PurgeExpired(migration); migration.Commit(); }
         var restoredSettings = LoadSettings(); restoredSettings.WelcomePending = currentSettings.WelcomePending; restoredSettings.DeviceId = device; restoredSettings.InstallationId = currentSettings.InstallationId; restoredSettings.AnalyticsConsent = false; SaveSettings(restoredSettings);
     }
     public void Dispose() => connection.Dispose();

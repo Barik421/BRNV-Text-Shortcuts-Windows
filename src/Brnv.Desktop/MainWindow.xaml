@@ -36,6 +36,12 @@
               <TextBlock TextWrapping="Wrap" Text="{Binding L[Categories]}" />
             </DockPanel>
           </RadioButton>
+          <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Trash" Click="Navigate">
+            <DockPanel>
+              <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Delete" />
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[Trash]}" />
+            </DockPanel>
+          </RadioButton>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Statistics" Click="Navigate">
             <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Chart" />
@@ -63,10 +69,18 @@
             </DockPanel>
           </Button>
           <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" TextWrapping="Wrap" />
-          <TextBlock TextWrapping="Wrap" Text="{Binding L[LocalOnly]}" FontSize="11" Foreground="{DynamicResource SecondaryBrush}" Margin="0,7,0,0" />
         </StackPanel>
       </DockPanel>
       </ScrollViewer>
+    </Border>
+    <Border x:Name="FolderDropPanel" Background="{DynamicResource SurfaceBrush}" Visibility="Collapsed" Padding="12,20">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding L[MoveFolder]}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="8,0,8,12"/>
+        <ScrollViewer x:Name="FolderScroll" VerticalScrollBarVisibility="Auto" AllowDrop="True"
+                      PreviewDragOver="FolderDragOver" PreviewDrop="FolderDrop" PreviewDragLeave="FolderDragLeave">
+          <StackPanel x:Name="FolderTargets" Background="Transparent"/>
+        </ScrollViewer>
+      </DockPanel>
     </Border>
     <Grid x:Name="MainContent" Grid.Column="1" Margin="36,28">
       <Grid.RowDefinitions>
@@ -147,7 +161,7 @@
         </Grid>
         </StackPanel>
         <Grid Grid.Row="2">
-          <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedRow}" PreviewMouseDown="CardPointerDown" MouseLeftButtonUp="CardClick" KeyDown="CardKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+          <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedRow}" PreviewMouseDown="CardPointerDown" PreviewMouseMove="CardDragMove" MouseLeftButtonUp="CardClick" KeyDown="CardKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
             <ListBox.ItemContainerStyle>
               <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                 <EventSetter Event="RequestBringIntoView" Handler="CardBringIntoView" />
@@ -179,6 +193,21 @@
                           </Style.Triggers>
                         </Style>
                       </StackPanel.Style>
+                      <Button Tag="{Binding Model}" Click="RowPin" AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                        <Button.Style>
+                          <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                            <Setter Property="ToolTip" Value="{Binding DataContext.L[PinFolders],RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Model.Pinned}" Value="True">
+                                <Setter Property="ToolTip" Value="{Binding DataContext.L[UnpinFolders],RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Button.Style>
+                        <local:Icon Kind="Pin" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                      </Button>
                       <Button Style="{StaticResource IconButton}" Tag="{Binding Model}" Click="RowFavorite" ToolTip="{Binding DataContext.L[Favorite],RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L[Favorite],RelativeSource={RelativeSource AncestorType=Window}}">
                         <local:Icon Kind="Star" Filled="{Binding Favorite}">
                           <local:Icon.Style>
@@ -215,7 +244,7 @@
                   <TextBlock Grid.Row="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" MaxHeight="44" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryBrush}" Margin="0,8,0,16" />
                   <WrapPanel Grid.Row="2">
                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="10,5" Margin="0,0,12,0">
-                      <TextBlock Text="{Binding Trigger}" Foreground="{DynamicResource AccentBrush}" FontFamily="Consolas" FontSize="13" />
+                      <TextBlock Text="{Binding Trigger}" TextWrapping="Wrap" MaxWidth="350" Foreground="{DynamicResource AccentBrush}" FontFamily="Consolas" FontSize="13" />
                     </Border>
                     <TextBlock Text="{Binding Category}" Foreground="{DynamicResource SecondaryBrush}" Margin="0,0,18,0" />
                     <local:Icon Style="{StaticResource Icon}" Foreground="{DynamicResource SecondaryBrush}" Margin="0,0,6,0" Kind="Chart" Width="12" Height="12" />

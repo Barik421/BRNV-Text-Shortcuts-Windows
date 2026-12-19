@@ -5,10 +5,14 @@ public sealed record Shortcut
     public Guid Id { get; init; } = Guid.NewGuid();
     public string Name { get; set; } = "";
     public string Trigger { get; set; } = "";
+    public string[] Aliases { get; set; } = [];
+    public IEnumerable<string> Triggers() => Aliases.Prepend(Trigger);
+    public FormatSpan[] Formatting { get; set; } = [];
     public string Text { get; set; } = "";
     public Guid? CategoryId { get; set; }
     public bool Enabled { get; set; } = true;
     public bool Favorite { get; set; }
+    public bool Pinned { get; set; }
     public DateTimeOffset Created { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset Modified { get; set; } = DateTimeOffset.UtcNow;
     public long Revision { get; set; } = 1;
@@ -29,6 +33,7 @@ public sealed class Settings
     public bool MinimizeToTray { get; set; } = true;
     public bool Startup { get; set; }
     public bool Enabled { get; set; } = true;
+    public bool IgnoreTriggerCase { get; set; }
     public bool DelimiterMode { get; set; }
     public string Delimiters { get; set; } = " \t\n";
     public string ExcludedApps { get; set; } = "keepass;1password;bitwarden";
@@ -45,6 +50,7 @@ public sealed class Settings
     public void CopyFrom(Settings value)
     {
         Theme = value.Theme; Language = value.Language; CloseToTray = value.CloseToTray; MinimizeToTray = value.MinimizeToTray;
+        IgnoreTriggerCase = value.IgnoreTriggerCase;
         Startup = value.Startup; Enabled = value.Enabled; DelimiterMode = value.DelimiterMode; Delimiters = value.Delimiters;
         ExcludedApps = value.ExcludedApps; PauseKey = value.PauseKey; SearchKey = value.SearchKey; ClipboardInsertion = value.ClipboardInsertion;
         AnalyticsConsent = value.AnalyticsConsent; CharactersPerMinute = value.CharactersPerMinute;
@@ -59,9 +65,13 @@ public static class Validation
     public static void Shortcut(Shortcut value, IEnumerable<Shortcut> existing)
     {
         if (string.IsNullOrWhiteSpace(value.Name) || string.IsNullOrWhiteSpace(value.Text) ||
-            value.Trigger.Length is < 2 or > 64 || value.Trigger.Any(char.IsWhiteSpace) || value.Trigger.Any(char.IsControl))
+            !RichText.Valid(TemplateField.Display(value.Text), value.Formatting) ||
+            value.Aliases == null || value.Triggers().Any(t => t == null || t.Length is < 2 or > 64 ||
+                t.Any(char.IsWhiteSpace) || t.Any(char.IsControl)))
             throw new ValidationException("InvalidShortcut");
-        if (existing.Any(x => !x.Deleted && x.Id != value.Id && x.Trigger == value.Trigger))
+        var triggers = value.Triggers().ToHashSet(StringComparer.Ordinal);
+        if (triggers.Count != 1 + value.Aliases.Length ||
+            existing.Any(x => !x.Deleted && x.Id != value.Id && x.Triggers().Any(triggers.Contains)))
             throw new ValidationException("DuplicateTrigger");
     }
 }

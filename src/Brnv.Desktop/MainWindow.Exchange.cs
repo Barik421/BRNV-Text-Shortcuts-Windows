@@ -88,7 +88,7 @@ public partial class MainWindow
                 for (var i = 0; i < preview.Rows.Count; i++)
                 {
                     var row = preview.Rows[i]; if (!row.Included) continue;
-                    try { Validation.Shortcut(new Shortcut { Name = string.IsNullOrWhiteSpace(row.Name) ? row.Trigger : row.Name, Trigger = row.Trigger, Text = row.Text }, []); }
+                    try { Validation.Shortcut(new Shortcut { Name = string.IsNullOrWhiteSpace(row.Name) ? row.Trigger : row.Name, Trigger = row.Trigger, Aliases = row.Aliases, Formatting = row.Formatting, Text = row.Text }, []); }
                     catch (ValidationException ex) { error.Text = string.Format(L["ImportRowError"], i + 1, L[ex.Message]); return; }
                 }
                 var archive = preview.Prepare(destination == null ? repository.Categories() : []);
@@ -100,7 +100,7 @@ public partial class MainWindow
                     archive = ShortcutExchange.IntoFolder(archive, destination);
                 }
                 var combined = repository.Shortcuts().Concat(archive.Shortcuts).GroupBy(s => s.Id).Select(g => g.Last());
-                if (!vm.Preferences.DelimiterMode && TriggerMatcher.HasOverlap(combined)) throw new ValidationException("Overlap");
+                if (TriggerMatcher.Conflict(combined, vm.Preferences) is string conflict) throw new ValidationException(conflict);
                 repository.Import(JsonSerializer.Serialize(archive)); vm.Reload(); editorIsDirty = null; ShowPage("Settings");
                 MessageBox.Show(this, L["Done"], Title);
             }

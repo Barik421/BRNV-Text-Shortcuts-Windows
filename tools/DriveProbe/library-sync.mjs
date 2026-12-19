@@ -3,6 +3,24 @@ const tag = "brnvLibraryV1";
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const empty = { folders: [], shortcuts: [] };
 function check(ok, error = "invalid") { if (!ok) throw new Error(error); }
+export function desktopOnly(row) {
+  return !!row.formatting?.length || /⟦(?:name|amount|date|time|cursor|clipboard|\?[^⟦⟧]+)⟧/.test(row.content);
+}
+
+export function styles(row) {
+  if (row.formatting === undefined) return [];
+  check(Array.isArray(row.formatting));
+  const text = row.content.replace(/⟦\?([^|⟦⟧]+)\|[^⟦⟧]*⟧/g,"⟦?$1⟧");
+  let end = 0;
+  return row.formatting.map(({start,length,style,align}) => {
+    check([start,length,style,align].every(Number.isSafeInteger) && start >= end &&
+      length > 0 && start + length <= text.length && style >= 0 && style <= 15 && align >= 0 && align <= 2 &&
+      !/[\uDC00-\uDFFF]/.test(text[start]) && !/[\uD800-\uDBFF]/.test(text[start+length-1]));
+    end = start + length;
+    return {start,length,style,align};
+  });
+}
+
 export function normalize(data) {
   const rows = (items, convert) => {
     check(Array.isArray(items));
@@ -15,10 +33,15 @@ export function normalize(data) {
   const folderIds = new Set(folders.map(x => x.id));
   const shortcuts = rows(data.shortcuts, x => {
     check(typeof x.enabled === "boolean" && (x.folderId === null || folderIds.has(x.folderId)));
-    check(typeof x.trigger === "string" && x.trigger.length >= 2 && x.trigger.length <= 64 && !/[\s\p{Cc}]/u.test(x.trigger));
-    return {id:x.id,name:name(x.name),trigger:x.trigger,content:name(x.content),folderId:x.folderId,enabled:x.enabled};
+    const aliases = x.aliases ?? [];
+    check(Array.isArray(aliases));
+    for (const trigger of [x.trigger, ...aliases])
+      check(typeof trigger === "string" && trigger.length >= 2 && trigger.length <= 64 && !/[\s\p{Cc}]/u.test(trigger));
+    const formatting = styles(x);
+    return {id:x.id,name:name(x.name),trigger:x.trigger,content:name(x.content),folderId:x.folderId,enabled:x.enabled,
+      ...(aliases.length ? {aliases} : {}), ...(formatting.length ? {formatting} : {})};
   });
-  const triggers = shortcuts.map(x => x.trigger).sort();
+  const triggers = shortcuts.flatMap(x => [x.trigger, ...(x.aliases ?? [])]).sort();
   check(!triggers.some((t,i) => i && t.startsWith(triggers[i-1])), "conflict");
   return {folders, shortcuts};
 }
@@ -37,7 +60,7 @@ export function merge(base, local, remote, decisions = [], origin = "local") {
         check(["left","right","both"].includes(choice.side),"conflict");
         if (choice.side === "both") {
           check(kind==="shortcuts" && left && right && guid.test(choice.copyId) && !maps.some(m=>m.has(choice.copyId)),"conflict");
-          result[kind].push({...right,id:choice.copyId,trigger:choice.trigger});
+          result[kind].push({...right,id:choice.copyId,trigger:choice.trigger,aliases:[]});
         }
         const selected = choice.side==="right" ? right : left;
         if (selected) result[kind].push(selected);
@@ -49,7 +72,7 @@ export function merge(base, local, remote, decisions = [], origin = "local") {
   }
   return normalize(result);
 }
-export async function sync(token, local, state, validate = () => {}, decisions = []) {
+export async function sync(token, local, state, validate = () => {}, decisions = [], plainClient = false) {
   local = normalize(local);
   const root = "https://www.googleapis.com/drive/v3/";
   async function json(url, options = {}) {
@@ -99,7 +122,7 @@ export async function sync(token, local, state, validate = () => {}, decisions =
   async function read(id) {
     if (!id) return empty;
     const doc = await json(root+"files/"+encodeURIComponent(id)+"?alt=media");
-    check(doc.schema === 1 && doc.account === account);
+    check([1,2].includes(doc.schema) && doc.account === account);
     return normalize(doc);
   }
   let remote = await read(head);
@@ -114,6 +137,17 @@ export async function sync(token, local, state, validate = () => {}, decisions =
       remote = merge(await read(bases[0]),remote,other,decisions,"branches");
     }
   }
+  if (plainClient) {
+    // Chrome stores only plain rows. Absence of a desktop row is not a deletion.
+    const rows = new Map(local.shortcuts.map(x => [x.id,x]));
+    const folders = new Set(local.folders.map(f => f.id));
+    for (const row of base.shortcuts.filter(desktopOnly)) {
+      const legacy = rows.get(row.id);
+      check(!legacy || equal(legacy,row),"conflict");
+      rows.set(row.id, folders.has(row.folderId) ? row : {...row,folderId:null});
+    }
+    local = {...local,shortcuts:[...rows.values()]};
+  }
   const data = merge(base,local,remote,decisions);
   validate(data);
   if (!head || heads[1] || !equal(data,remote)) {
@@ -121,7 +155,7 @@ export async function sync(token, local, state, validate = () => {}, decisions =
     if (heads[1]) metadata.properties.mergeParent = heads[1].id;
     const boundary = "brnv"+crypto.randomUUID();
     const part = v => "--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(v)+"\r\n";
-    const body = part(metadata)+part({schema:1,account,...data})+"--"+boundary+"--\r\n";
+    const body = part(metadata)+part({schema:2,account,...data})+"--"+boundary+"--\r\n";
     check(new TextEncoder().encode(body).length <= 20000000);
     const created = await json("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body});
     head = created.id; check(typeof head === "string" && head.length);

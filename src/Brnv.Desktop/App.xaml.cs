@@ -60,8 +60,9 @@ public partial class App : System.Windows.Application
             ApplyTheme();
             var registered = RegisterBindings();
             engine = new WindowsExpansionEngine(settings, Dispatcher); ReloadEngine(); vm.Changed += ReloadEngine;
-            engine.Expanded += id => { try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
+            engine.Expanded += (id, trigger) => { try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now, trigger); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
             engine.Failed += () => Notify("InsertFailed");
+            engine.ClipboardUnavailable += () => Notify("ClipboardUnavailable");
             Analytics.SetConsent(settings.AnalyticsConsent); UpdateTray();
             if (!registered) Notify("HotkeyFailed");
             SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
@@ -85,8 +86,14 @@ public partial class App : System.Windows.Application
     {
         if (repository == null) return;
         var values = repository.Shortcuts();
-        if (!settings.DelimiterMode && TriggerMatcher.HasOverlap(values)) { settings.Enabled = false; Notify("Overlap"); }
-        engine?.Configure(values); vm?.Notify(nameof(MainViewModel.Status));
+        if (TriggerMatcher.Conflict(values, settings) is string conflict)
+        {
+            settings.Enabled = false;
+            engine?.Configure([]);
+            Notify(conflict);
+        }
+        else engine?.Configure(values);
+        vm?.Notify(nameof(MainViewModel.Status));
     }
     public void Toggle()
     {
@@ -102,7 +109,7 @@ public partial class App : System.Windows.Application
         try
         {
         if (settings.CharactersPerMinute is < 1 or > 2000 || (settings.DelimiterMode && string.IsNullOrEmpty(settings.Delimiters))) throw new ValidationException("SettingsInvalid");
-        if (!settings.DelimiterMode && TriggerMatcher.HasOverlap(repository!.Shortcuts())) throw new ValidationException("Overlap");
+        if (TriggerMatcher.Conflict(repository!.Shortcuts(),settings) is string conflict) throw new ValidationException(conflict);
         if (!RegisterBindings()) throw new ValidationException("HotkeyFailed");
         try
         {

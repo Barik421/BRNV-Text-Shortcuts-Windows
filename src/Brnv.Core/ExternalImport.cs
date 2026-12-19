@@ -20,7 +20,7 @@ public static partial class ShortcutExchange
                 Validation.Shortcut(new Shortcut
                 {
                     Name = string.IsNullOrWhiteSpace(row.Name) ? row.Trigger : row.Name,
-                    Trigger = row.Trigger, Text = row.Text
+                    Trigger = row.Trigger, Aliases = row.Aliases, Formatting = row.Formatting, Text = row.Text
                 }, []);
             }
             catch (ValidationException) { row.Included = false; }

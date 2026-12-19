@@ -20,11 +20,13 @@ test("discovery, first merge, remote edit, repeat, deletion and concurrent edit"
     return Response.json(files.find(x => x.id === url.pathname.split("/").pop()).doc);
   });
   const folder = {id:crypto.randomUUID(),name:"Support"};
-  const shortcut = {id:crypto.randomUUID(),name:"Hello",trigger:";hello",content:"Hello 🙂",folderId:folder.id,enabled:true};
+  const shortcut = {id:crypto.randomUUID(),name:"Hello",trigger:";hello",aliases:[";hi",";привіт"],content:"Hello ⟦name⟧ 🙂 ⟦date⟧",folderId:folder.id,enabled:true};
   let win = await sync("test",{folders:[folder],shortcuts:[shortcut]});
   let chrome = await sync("test",{folders:[],shortcuts:[]});
   assert.deepEqual(chrome,win);
-  chrome.data.shortcuts[0].content = "Добрий день!";
+  assert.deepEqual(chrome.data.shortcuts[0].aliases, shortcut.aliases);
+  assert.equal(chrome.data.shortcuts[0].content, "Hello ⟦name⟧ 🙂 ⟦date⟧");
+  chrome.data.shortcuts[0].content = "Сума ⟦amount⟧ о ⟦time⟧";
   chrome = await sync("test",chrome.data,chrome.state);
   const stale = structuredClone(win);
   win = await sync("test",win.data,win.state);

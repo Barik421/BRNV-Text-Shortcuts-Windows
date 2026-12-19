@@ -29,8 +29,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         public event PropertyChangedEventHandler? PropertyChanged;
         public string Name => Model.Name;
         public string DisplayName => Number > 0 ? $"{Number}. {Name}" : Name;
-        public string Trigger => Model.Trigger;
-        public string Text => Model.Text.Length <= 240 ? Model.Text : Model.Text[..(char.IsHighSurrogate(Model.Text[239]) ? 239 : 240)] + "…";
+        public string Trigger => string.Join("  ·  ", Model.Triggers());
+        public string Text { get { var text = TemplateField.Display(Model.Text); return text.Length <= 240 ? text : text[..(char.IsHighSurrogate(text[239]) ? 239 : 240)] + "…"; } }
         public long UsageCount => Model.UsageCount;
         public bool Enabled => Model.Enabled;
         public bool Favorite => Model.Favorite;
@@ -82,10 +82,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
             foreach (var c in folders.OrderBy(x => x.Name)) Categories.Add(c);
         }
         var all = cachedShortcuts;
-        IEnumerable<Shortcut> selected = all.Where(x => (x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) || x.Trigger.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Text.Contains(search, StringComparison.CurrentCultureIgnoreCase)) && (!category.HasValue || x.CategoryId == category) && (filter == 0 || x.Enabled == (filter == 1)));
+        IEnumerable<Shortcut> selected = all.Where(x => (x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) || x.Triggers().Any(t => t.Contains(search, StringComparison.OrdinalIgnoreCase)) || x.Text.Contains(search, StringComparison.CurrentCultureIgnoreCase)) && (!category.HasValue || x.CategoryId == category) && (filter == 0 || x.Enabled == (filter == 1)));
         if (Section == "Favorites") selected = selected.Where(x => x.Favorite);
         if (Section == "Recent") selected = selected.Where(x => x.LastUsed.HasValue).OrderByDescending(x => x.LastUsed);
         else selected = sort switch { 1 => selected.OrderByDescending(x => x.UsageCount), 2 => selected.OrderByDescending(x => x.Modified), _ => selected.OrderBy(x => x.Name) };
+        selected = ShortcutSearch.PinsFirst(selected);
         var selectedId = Selected?.Id;
         var markedIds = MarkedIds.ToHashSet();
         Items = new(selected.Select((s, index) => new ShortcutRow(s, s.CategoryId is Guid id ? folderNames.GetValueOrDefault(id, L["None"]) : L["None"], Preferences.NumberShortcuts ? index + 1 : 0)));
@@ -99,7 +100,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         var all = repository.Shortcuts().Where(x => x.Id != shortcut.Id).Append(shortcut).ToArray();
         Validation.Shortcut(shortcut, all);
-        if (!Preferences.DelimiterMode && TriggerMatcher.HasOverlap(all)) throw new ValidationException("Overlap");
+        if (TriggerMatcher.Conflict(all, Preferences) is string conflict) throw new ValidationException(conflict);
         repository.Save(shortcut); Refresh(); Changed?.Invoke();
     }
     public void Delete() { if (Selected == null) return; repository.Delete(Selected); Refresh(); Changed?.Invoke(); }

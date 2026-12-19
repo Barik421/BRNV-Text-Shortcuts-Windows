@@ -1,5 +1,13 @@
 # Roadmap
 
+## Product split for launch
+
+- Windows is the full desktop editor and the intended paid product. Keep all features available in the current development build pending pricing and licensing decisions.
+- Chrome stays lightweight and free. Prioritize plain shortcuts, folders, search, simple expansion and basic sync with the same Google account. Keep rich editing, clipboard fields, custom forms and advanced automation on desktop. No additional Chrome functionality in this change.
+- Before a joint release, ensure Chrome skips unsupported templates and preserves desktop-only metadata when syncing. Verify concurrent edits, account switching and deletion recovery. Current Drive sync carries plain content only, so changing a body on another device can reset local formatting.
+- [x] Windows editor imports supported HTML and RTF styles on paste.
+- [ ] Verify native Word and browser copy/paste across representative documents before release.
+
 ## Current priority — reliable local use and personal sync
 
 The local Windows baseline is usable. The next product milestone is optional personal synchronization through the user's Google Drive, while local use remains free and independent of an account. Microsoft Store publication and billing remain later work. Do not display account or sync controls until they work end to end.
@@ -61,15 +69,19 @@ This backlog compares official material from [TextExpander](https://textexpander
 - [ ] Search and insert from a keyboard-driven popup near the caret without opening the main window (TextExpander inline search, Text Blaze assistant). Respect exclusions and sensitive fields; never retain general typing history.
 - [ ] Let users capture selected text into a new shortcut only by an explicit action, with a preview before saving. Keep the selection local and never include it in analytics.
 - [ ] Add a deterministic template preview and a safe manual retry of the last requested expansion, without storing the surrounding input (TextExpander preview/replay).
-- [ ] Allow multiple triggers for one shortcut, clear word-boundary and delimiter rules, and folder-level trigger activation where useful (espanso, Text Blaze). Validate collisions across active folders and applications before enabling.
+- [x] Support multiple triggers per shortcut, shared usage counts, search and duplicate detection.
+- [ ] Refine word-boundary and delimiter rules and consider folder-level activation. Validate collisions across active folders and applications before enabling.
 - [ ] Add per-application shortcut availability and insertion strategy controls after native tests; keep the existing exclusion list as the simple default (PhraseExpress, espanso).
 - [ ] Improve library management with tags or saved filters, fast keyboard navigation and a clear conflict-resolution view for duplicate triggers; measure usability with large libraries.
 
 ### Priority B — reusable templates
 
+- [x] Windows supports name, amount, local date and time. Chrome 1.0.3 keeps templates in sync and leaves expansion to the desktop app. Keep the browser editor focused on plain text.
+- [x] Windows: insert a cursor marker from the editor and place the caret there after expansion.
+
 - [ ] Add date/time placeholders with explicit locale, timezone and formatting, then named input fields that can reuse one answer in several places (TextExpander, Text Blaze, espanso).
 - [ ] Add accessible choice lists, multiline fields, defaults, required-field validation and cancellation. Insertion must occur only after a completed form; plain-text shortcuts remain fast (Text Blaze forms, espanso forms).
-- [ ] Add cursor placement and references to other shortcuts with bounded depth and cycle detection (TextExpander, PhraseExpress).
+- [ ] Add references to other shortcuts with bounded depth and cycle detection (TextExpander, PhraseExpress).
 - [ ] Evaluate optional clipboard placeholders with a per-template warning and no logging, persistence or analytics of clipboard content (TextExpander, espanso).
 - [ ] Add simple conditional sections and date arithmetic only with a documented, testable template grammar; give users a preview of the resolved output (Text Blaze formulas/conditions, PhraseExpress macros).
 - [ ] Provide a safe migration preview for external formats. Preserve original IDs where possible and warn when rich formatting, forms or automation cannot be imported faithfully. Existing JSON/CSV support is not full format parity.
