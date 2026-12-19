@@ -123,6 +123,7 @@ Free includes unlimited local use and future basic cross-platform synchronizatio
 - [x] Cloudflare preview and optional Windows profile client independent of Drive.
 - [ ] Verify Google sign-in, account switching, revocation and data deletion before release.
 - [x] Local monthly and yearly quotes, graduated Business rates, one-time trials and owner-managed seat transfers.
-- [ ] Team invitations, verified purchase adapter, reconciliation and offline access before commercial release.
+- [ ] Verify sender and live email delivery, verified purchase adapter, reconciliation and offline access before commercial release.
 
 - [x] Windows plan comparison, explicit trial activation, seat assignment, transfer and release by BRNV ID.
+- [x] Verified-email invitations, in-app acceptance, revocation and automatic notification support.

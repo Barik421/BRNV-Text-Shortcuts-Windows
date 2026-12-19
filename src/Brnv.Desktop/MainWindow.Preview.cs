@@ -8,7 +8,7 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow
 {
-    private void AddTemplatePreview(Panel editor, FormattedEditor source, Button toggle, Dictionary<string, TemplateField> custom)
+    private void AddTemplatePreview(Grid editor, FormattedEditor source, Button toggle, Dictionary<string, TemplateField> custom)
     {
         var body = new StackPanel();
         var card = new Border
@@ -16,13 +16,25 @@ public partial class MainWindow
             Child = body, Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(12),
             Margin = new Thickness(0, 6, 0, 6), Padding = new Thickness(12)
         };
-        card.SetResourceReference(Border.BackgroundProperty, "MutedBrush");
+        card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+        card.BorderThickness = new Thickness(1);
         editor.Children.Add(card);
+        void ArrangePreview()
+        {
+            bool beside = editor.ActualWidth >= 740 && card.Visibility == Visibility.Visible;
+            editor.ColumnDefinitions[1].Width = beside ? new GridLength(1,GridUnitType.Star) : new GridLength(0);
+            Grid.SetColumn(card,beside ? 1 : 0);
+            Grid.SetRow(card,beside ? 0 : 1);
+            card.Margin = beside ? new Thickness(12,0,0,0) : new Thickness(0,8,0,0);
+        }
+        editor.SizeChanged += (_,e)=> { if(e.WidthChanged) ArrangePreview(); };
         var answers = new Dictionary<string, string> { ["name"] = L["ExampleName"], ["amount"] = "100", ["clipboard"] = "ABC-12345" };
         var caption = SettingsHint(body, "PreviewExample");
         caption.Margin = new Thickness(0, 0, 0, 4);
         var output = new RichTextBox { IsReadOnly = true, Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0), MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            BorderThickness = new Thickness(0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        output.SetBinding(MaxHeightProperty,new System.Windows.Data.Binding(nameof(ActualHeight)) { Source=source });
         output.SetResourceReference(Control.ForegroundProperty, "TextBrush");
         body.Children.Add(output);
 
@@ -66,13 +78,18 @@ public partial class MainWindow
             var available = ShortcutTemplate.HasFields(source.Text) || source.Capture().Length > 0;
             toggle.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
             card.Visibility = available && open ? Visibility.Visible : Visibility.Collapsed;
+            ArrangePreview();
             toggle.Content = L[available && open ? "HidePreview" : "ShowPreview"];
             Render();
         }
         toggle.Click += (_, _) =>
         {
             Update(card.Visibility != Visibility.Visible);
-            if (card.Visibility == Visibility.Visible) Motion.Reveal(card);
+            if (card.Visibility == Visibility.Visible)
+            {
+                Motion.Reveal(card);
+                if (Grid.GetRow(card)==1) card.BringIntoView();
+            }
         };
         source.ContentSettled += () => Update(card.Visibility == Visibility.Visible);
         Update(false);

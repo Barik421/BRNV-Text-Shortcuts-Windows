@@ -15,15 +15,24 @@ const token=(sub,overrides={},key=privateKey)=>new SignJWT({
 }).setProtectedHeader({alg:"RS256",kid:"fixture"}).sign(key);
 
 let runtime,db;
+const sentMail=[];
 before(async()=>{
   const contents=await readFile("dist/worker.js","utf8");
   runtime=new Miniflare({workers:[{config:{
     name:"accounts",compatibilityDate:"2026-01-15",
     manifest:{mainModule:"worker.js",modules:{"worker.js":{type:"esm",contents}}},
-    env:{DB:{type:"d1",id:"test"},GOOGLE_CLIENT_IDS:{type:"text",value:"windows,mac"}}
+    env:{DB:{type:"d1",id:"test"},GOOGLE_CLIENT_IDS:{type:"text",value:"windows,mac"},
+      INVITE_FROM:{type:"text",value:"invite@example.org"},BREVO_API_KEY:{type:"text",value:"fixture"}}
   },dev:{
     unsafeRegisterWorker:false,
     outboundService:{type:"fetcher",handler:async request=>{
+      if(request.url==="https://api.brevo.com/v3/smtp/email"){
+        assert.equal(request.headers.get("api-key"),"fixture");
+        const mail=await request.json();
+        sentMail.push(mail);
+        if(mail.to[0].email==="reject@example.org") return new Response(null,{status:403});
+        return Response.json({messageId:"fixture"},{status:201});
+      }
       assert.equal(request.url,"https://www.googleapis.com/oauth2/v3/certs");
       assert.equal(request.headers.has("authorization"),false);
       return Response.json({keys:[jwk]});
@@ -36,6 +45,12 @@ before(async()=>{
     await db.prepare(statement).run();
   const teams=await readFile("migrations/0002_teams.sql","utf8");
   for(const statement of teams.split(";").filter(s=>s.trim()))
+    await db.prepare(statement).run();
+  const invites=await readFile("migrations/0003_invitations.sql","utf8");
+  for(const statement of invites.split(";").filter(s=>s.trim()))
+    await db.prepare(statement).run();
+  const mail=await readFile("migrations/0004_invite_mail.sql","utf8");
+  for(const statement of mail.split(";").filter(s=>s.trim()))
     await db.prepare(statement).run();
 });
 after(async()=>await runtime?.dispose());
@@ -214,4 +229,71 @@ test("profile separates personal access, owned seats and remaining trials",async
   assert.deepEqual(active.team.members,[]);
   assert.equal(active.canTryBusiness,false);
   assert.equal(active.canTryPro,false);
+});
+
+test("verified email invitations reserve seats and require explicit acceptance",async()=>{
+  const auth=async(name,verified=true)=>token(name,{email:name+"@example.org",email_verified:verified});
+  const owner=await account("manager"), employee=await account("joiner");
+  const manager=await auth("manager"), worker=await auth("joiner"), wrong=await auth("outsider");
+  await account("outsider");
+  const profile=async(t)=>(await call("/v1/profile",t)).data;
+  const send=(t,slot=1,previous=null,email="JOINER@example.org")=>
+    call("/v1/team/invite",t,"POST",JSON.stringify({email,slot,previous}));
+  const reply=(t,id,action)=>call("/v1/team/respond",t,"POST",JSON.stringify({id,action}));
+  assert.equal((await send(manager)).status,409);
+  await startTrial(db,owner,"Business");
+  assert.equal((await send(await auth("manager",false))).status,409);
+  assert.equal((await send(manager,1,null,"bad\r\n@example.org")).status,409);
+  assert.equal((await send(manager,6)).status,409);
+  assert.equal((await send(manager)).status,200);
+  assert.equal((await send(manager,2)).status,409);
+  assert.equal((await send(manager,1,null,"outsider@example.org")).status,409);
+  assert.equal(await changeSeat(db,owner,{slot:1,previous:null,memberId:owner}),"seat_conflict");
+  assert.equal((await profile(worker)).subscription.plan,"Free");
+  const [inv]=(await profile(worker)).invitations.inbox;
+  assert.equal(inv.email,"manager@example.org");
+  assert.deepEqual((await profile(wrong)).invitations.inbox,[]);
+  for(const t of [wrong,await auth("joiner",false),await token("joiner")])
+    assert.equal((await reply(t,inv.id,"accept")).status,409);
+  assert.equal((await reply(worker,inv.id,"cancel")).status,409);
+  const race=await Promise.all([reply(worker,inv.id,"accept"),reply(worker,inv.id,"accept")]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await profile(worker)).subscription.plan,"Business");
+  assert.equal((await profile(manager)).team.members[0].email,"joiner@example.org");
+  for (const action of ["cancel","decline","expiry","accept"]) {
+    assert.equal((await send(manager,1,employee,"outsider@example.org")).status,200);
+    const [{id}]=(await profile(manager)).invitations.sent;
+    assert.equal((await profile(worker)).subscription.plan,"Business");
+    if (action==="expiry") await db.prepare("UPDATE team_invitations SET expires_at=1 WHERE id=?").bind(id).run();
+    else assert.equal((await reply(action==="cancel"?manager:wrong,id,action)).status,200);
+    assert.equal((await reply(wrong,id,"accept")).status,409);
+  }
+  assert.equal((await profile(worker)).subscription.plan,"Free");
+  assert.equal((await profile(wrong)).subscription.plan,"Business");
+});
+
+test("automatic delivery is single-use, bounded, and independent from the inbox",async()=>{
+  const owner=await account("mail-owner");
+  await startTrial(db,owner,"Business");
+  const auth=await token("mail-owner",{email:"owner@example.org",email_verified:true});
+  const invite=(slot,email)=>call("/v1/team/invite",auth,"POST",JSON.stringify({
+    slot,email,previous:null,language:"uk",subject:"user supplied subject",text:"user supplied body"
+  }));
+  const read=async()=> (await call("/v1/profile",auth)).data.invitations.sent;
+  const before=sentMail.length;
+  const results=await Promise.all([invite(1,"notify@example.org"),invite(1,"notify@example.org")]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  assert.equal(sentMail.length,before+1);
+  const mail=sentMail.at(-1);
+  assert.deepEqual(mail.to,[{email:"notify@example.org"}]);
+  assert.equal(mail.sender.email,"invite@example.org");
+  assert.match(mail.subject,/BRNV Business/);
+  assert.ok(!JSON.stringify(mail).includes("user supplied"));
+  const [reservation]=await read();
+  assert.equal(reservation.mailStatus,"accepted");
+  assert.equal((await call("/v1/team/retry",auth,"POST",JSON.stringify({id:reservation.id}))).status,429);
+  assert.equal(sentMail.length,before+1);
+  assert.equal((await invite(2,"reject@example.org")).data.mail,"failed");
+  assert.equal((await read())[1].mailStatus,"failed");
+  assert.equal((await call("/v1/team/retry",await token("other"),"POST",JSON.stringify({id:reservation.id}))).status,409);
 });

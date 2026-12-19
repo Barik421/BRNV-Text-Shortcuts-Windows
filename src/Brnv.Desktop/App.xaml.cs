@@ -227,19 +227,28 @@ public partial class App : System.Windows.Application
         var dark = settings.Theme == "Dark";
         if (settings.Theme == "System") { using var key = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"); dark = key?.GetValue("AppsUseLightTheme") is int value && value == 0; }
         IsDarkTheme = dark;
-        foreach (var (name, value) in new[] {
-            ("BackgroundBrush", dark ? "#13171D" : "#F4F4F6"),
-            ("SurfaceBrush", dark ? "#1E242D" : "#FFFFFF"),
-            ("MutedBrush", dark ? "#2B323E" : "#ECEEF2"),
-            ("TextBrush", dark ? "#F2F5F8" : "#21242B"),
-            ("SecondaryBrush", dark ? "#AAB3BF" : "#707681"),
-            ("BorderBrush", dark ? "#353D49" : "#E3E5EA"),
-            ("AccentBrush", dark ? "#F04B4F" : "#D93036"),
-            ("AccentSoftBrush", dark ? "#39272F" : "#FBE8E9"),
-            ("SuccessBrush", dark ? "#69C9A5" : "#258462")
-        }) Resources[name] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
+        ApplyPalette(dark);
         if (source != null) { var value = dark ? 1 : 0; DwmSetWindowAttribute(source.Handle, 20, ref value, sizeof(int)); }
         if (tray != null) UpdateTray();
+    }
+
+    internal void ApplyPalette(bool dark)
+    {
+        foreach (var (name, value) in new[] {
+            ("BackgroundBrush", dark ? "#12151B" : "#F4F5F8"),
+            ("SurfaceBrush", dark ? "#1E232D" : "#FFFFFF"),
+            ("MutedBrush", dark ? "#2E3544" : "#ECEEF2"),
+            ("TextBrush", dark ? "#F1F3F8" : "#21242B"),
+            ("SecondaryBrush", dark ? "#ABB4C6" : "#596273"),
+            ("BorderBrush", dark ? "#353D4C" : "#DCE0E8"),
+            ("AccentBrush", dark ? "#F95960" : "#C52734"),
+            ("OnAccentBrush", dark ? "#1A0407" : "#FFFFFF"),
+            ("AccentSoftBrush", dark ? "#3B191E" : "#FDEBED"),
+            ("SuccessSoftBrush", dark ? "#0E352B" : "#DCF7EC"),
+            ("ChartBrush", dark ? "#62728F" : "#91A1BC"),
+            ("DeadlineBrush", dark ? "#FFC36B" : "#914E00"),
+            ("SuccessBrush", dark ? "#60DCAC" : "#116849")
+        }) Resources[name] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
     }
     public async void ExitApplication() { if (Exiting) return; Exiting = true; backupTimer?.Stop(); engine?.Dispose(); if (backupJob != null) await backupJob; Shutdown(); }
     protected override void OnExit(ExitEventArgs e)

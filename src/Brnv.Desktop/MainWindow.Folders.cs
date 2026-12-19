@@ -11,6 +11,9 @@ public partial class MainWindow
     {
         public required Guid Id { get; init; }
         public required string Label { get; init; }
+        public required string Trigger { get; init; }
+        public required string CurrentFolder { get; init; }
+        public bool Marked => Selected;
         public bool Selected { get; set; }
     }
     private void BackFolders(object sender, RoutedEventArgs e) => ShowPage("Categories");
@@ -22,53 +25,120 @@ public partial class MainWindow
     {
         e.Handled = true;
         if (RowModel(sender) is not { } shortcut) return;
-        var menu = new ContextMenu { PlacementTarget = (FrameworkElement)sender };
-        foreach (var folder in new[] { new Category(Guid.Empty, L["None"]) }.Concat(repository.Categories().OrderBy(c => c.Name)))
-        {
-            var item = new MenuItem { Header = folder.Name, IsCheckable = true, IsChecked = (shortcut.CategoryId ?? Guid.Empty) == folder.Id, Icon = Brnv.Desktop.Icon.Create("Folder") };
-            item.Click += (_, _) => Run(() => { repository.MoveToFolder([shortcut.Id], folder.Id == Guid.Empty ? null : folder.Id); vm.Reload(); });
-            menu.Items.Add(item);
-        }
-        menu.IsOpen = true;
+        ShowFolderPicker((FrameworkElement)sender, [shortcut.Id], shortcut.CategoryId);
     }
-    private void BuildCategories()
+
+    private Guid[]? moveTargets;
+    private IReadOnlyList<MainViewModel.FolderChoice> pickerOptions = [];
+
+    private void OpenFolderFilter(object sender, RoutedEventArgs e) =>
+        ShowFolderPicker((FrameworkElement)sender, null, vm.CategoryFilter);
+
+    private void ShowFolderPicker(FrameworkElement anchor, Guid[]? ids, Guid? active)
     {
-        BuildFolderSelectionToolbar();
-        Label(Page, "FolderNote");
-        var counts = repository.Shortcuts().Where(s => s.CategoryId.HasValue).GroupBy(s => s.CategoryId!.Value).ToDictionary(g => g.Key, g => g.Count());
-        foreach (var folder in repository.Categories())
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = Brnv.Desktop.Icon.Create("Folder", 22); icon.Margin = new Thickness(0, 0, 14, 0); row.Children.Add(icon);
-            row.Children.Add(new TextBlock { Text = folder.Name + " · " + counts.GetValueOrDefault(folder.Id), TextWrapping = TextWrapping.Wrap });
-            var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(18), Margin = new Thickness(0, 6, 0, 6) };
-            var container = new DockPanel();
-            var selection = new CheckBox { Style = (Style)FindResource("SelectionCheck"), IsChecked = selectedFolders.Contains(folder.Id), Margin = new Thickness(0, 0, 12, 0), Visibility = selectingFolders ? Visibility.Visible : Visibility.Collapsed };
-            System.Windows.Automation.AutomationProperties.SetName(selection, L["SelectFolder"]);
-            selection.Checked += (_, _) => { selectedFolders.Add(folder.Id); updateFolderSelection?.Invoke(); };
-            selection.Unchecked += (_, _) => { selectedFolders.Remove(folder.Id); updateFolderSelection?.Invoke(); };
-            DockPanel.SetDock(selection, Dock.Left); container.Children.Add(selection);
-            button.Click += (_, _) => { if (selectingFolders) selection.IsChecked = selection.IsChecked != true; else ShowPage("Folder", folder.Id); };
-            var actions = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(12, 0, 0, 0)
-            };
-            DockPanel.SetDock(actions, Dock.Right); container.Children.Add(actions);
-            void Action(string key, string kind, Action execute)
-            {
-                var action = new Button { Content = Brnv.Desktop.Icon.Create(kind), Style = (Style)FindResource("IconButton"), ToolTip = L[key] };
-                System.Windows.Automation.AutomationProperties.SetName(action, L[key]);
-                action.Click += (_, _) => Run(execute); actions.Children.Add(action);
-            }
-            Action("Edit", "Edit", () => RenameFolderForm(folder));
-            Action(folder.Pinned ? "UnpinFolders" : "PinFolders", "Pin", () => { repository.PinFolders([folder.Id], !folder.Pinned); vm.Reload(); RefreshFolderSelectionPage(); });
-            if (folder.Pinned) ((Button)actions.Children[^1]).SetResourceReference(Control.ForegroundProperty, "AccentBrush");
-            Action("Delete", "Delete", () => { if (!Confirm("ConfirmDeleteFolder")) return; repository.DeleteFolder(folder.Id); vm.Reload(); ShowPage("Categories"); });
-            container.Children.Add(button); Page.Children.Add(container);
-        }
+        moveTargets = ids;
+        pickerOptions = ids == null ? vm.FolderChoices : vm.Categories.Select(folder =>
+            new MainViewModel.FolderChoice(folder.Id == Guid.Empty ? null : folder.Id,
+                folder.Name, ids.Length == 1 && folder.Id == (active ?? Guid.Empty))).ToArray();
+        FolderPopup.PlacementTarget = anchor;
+        FolderQuery.Clear();
+        RefreshFolderResults();
+        FolderPopup.IsOpen = true;
     }
+
+    private void FolderPopupOpened(object sender, EventArgs e) => FolderQuery.Focus();
+
+    private void FolderPopupClosed(object sender, EventArgs e)
+    {
+        if (FolderPopup.IsOpen) return;
+        pickerOptions = [];
+        moveTargets = null;
+        FolderResults.ItemsSource = null;
+        FolderPopup.PlacementTarget = null;
+    }
+
+    private void FolderQueryChanged(object sender, TextChangedEventArgs e)
+    {
+        if (FolderPopup.IsOpen) RefreshFolderResults();
+    }
+
+    private void RefreshFolderResults()
+    {
+        var query = FolderQuery.Text.Trim();
+        FolderResults.ItemsSource = query.Length == 0 ? pickerOptions :
+            pickerOptions.Where(f => f.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase)).ToArray();
+        var current = query.Length==0 ? pickerOptions.FirstOrDefault(f=>f.Active) : null;
+        if (current!=null) FolderResults.SelectedItem=current;
+        else FolderResults.SelectedIndex = FolderResults.Items.Count == 0 ? -1 : 0;
+        if (FolderResults.SelectedItem != null) FolderResults.ScrollIntoView(FolderResults.SelectedItem);
+    }
+
+    private void FolderPopupKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case System.Windows.Input.Key.Escape:
+                FolderPopup.IsOpen = false;
+                break;
+            case System.Windows.Input.Key.Enter:
+                if (FolderResults.SelectedItem is MainViewModel.FolderChoice choice) ApplyFolder(choice);
+                break;
+            case System.Windows.Input.Key.Down:
+            case System.Windows.Input.Key.Up:
+                if (FolderResults.Items.Count > 0)
+                {
+                    int delta = e.Key == System.Windows.Input.Key.Down ? 1 : -1;
+                    FolderResults.SelectedIndex = Math.Clamp(FolderResults.SelectedIndex + delta, 0, FolderResults.Items.Count - 1);
+                    FolderResults.ScrollIntoView(FolderResults.SelectedItem);
+                }
+                break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void ChooseFolder(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: MainViewModel.FolderChoice choice }) ApplyFolder(choice);
+    }
+
+    private void ApplyFolder(MainViewModel.FolderChoice choice)
+    {
+        var ids = moveTargets;
+        FolderPopup.IsOpen = false;
+        if (ids == null) vm.CategoryFilter = choice.Id;
+        else Run(() =>
+        {
+            repository.MoveToFolder(ids, choice.Id);
+            if (vm.IsSelecting) vm.MarkAll(false);
+            vm.Reload();
+        });
+    }
+    private void FolderOpenClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: FolderRow row }) return;
+        if (selectingFolders) row.Marked = !row.Marked;
+        else ShowPage("Folder",row.Folder.Id);
+    }
+
+    private void FolderEditClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: FolderRow row }) RenameFolderForm(row.Folder);
+    }
+
+    private void FolderPinClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: FolderRow row })
+            Run(()=> { repository.PinFolders([row.Folder.Id],!row.Folder.Pinned); vm.Reload(); RefreshFolderSelectionPage(); });
+    }
+
+    private void FolderDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: FolderRow row })
+            AskOperation("Delete",row.Folder.Name+"\n"+L["ConfirmDeleteFolder"],
+                ()=> { repository.DeleteFolder(row.Folder.Id); vm.Reload(); ShowPage("Categories"); });
+    }
+
     private void RenameFolderForm(Category folder)
     {
         editorBack = () => ShowPage("Categories");
@@ -89,30 +159,48 @@ public partial class MainWindow
     {
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) return;
         editorBack = () => ShowPage(folder == null ? "Categories" : "Folder", folder?.Id);
+        var names=vm.Categories.ToDictionary(c=>c.Id,c=>c.Name);
         var choices = repository.Shortcuts().Where(s => folder == null || s.CategoryId != folder.Id).OrderBy(s => s.Name)
-            .Select(s => new FolderChoice { Id = s.Id, Label = s.Name + "  ·  " + s.Trigger }).ToList();
+            .Select(s => new FolderChoice { Id=s.Id, Label=s.Name, Trigger=s.Trigger,
+                CurrentFolder=names.GetValueOrDefault(s.CategoryId??Guid.Empty,L["None"]) }).ToList();
         vm.Section = "Editor"; editorTitle = folder == null ? "NewCategory" : "AddExisting"; UpdateLabels(); Subtitle.Text = L["SelectShortcuts"]; SelectNavigation("Categories");
         Library.Visibility = Other.Visibility = Visibility.Collapsed; EditorHost.Visibility = Visibility.Visible;
-        var layout = new DockPanel { Margin = new Thickness(24) };
-        var card = new Border { Child = layout, CornerRadius = new CornerRadius(18) }; card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush"); EditorHost.Content = card;
-        var footer = new StackPanel(); DockPanel.SetDock(footer, Dock.Bottom); layout.Children.Add(footer);
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); footer.Children.Add(error);
-        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right }; footer.Children.Add(actions);
+        PageHeader.Visibility=Visibility.Collapsed;
+        var layout = new DockPanel();
+        EditorHost.Content = layout;
+        var title=new DockPanel { Margin=new Thickness(0,0,0,12) };
+        DockPanel.SetDock(title,Dock.Top); layout.Children.Add(title);
+        var actions = new WrapPanel();
+        DockPanel.SetDock(actions,Dock.Right); title.Children.Add(actions);
+        var back=new Button { Content=Brnv.Desktop.Icon.Create("Back"), ToolTip=L["BackFolders"], Style=(Style)FindResource("IconButton"), Margin=new Thickness(0,0,12,0) };
+        back.Click+=(_,_)=>editorBack?.Invoke();
+        title.Children.Add(back);
+        title.Children.Add(new TextBlock { Text=L[editorTitle], FontWeight=FontWeights.SemiBold, FontSize=21, TextWrapping=TextWrapping.Wrap });
+        var footer = new StackPanel(); DockPanel.SetDock(footer, Dock.Top); layout.Children.Add(footer);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility=Visibility.Collapsed }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); footer.Children.Add(error);
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top); layout.Children.Add(header);
-        var name = new TextBox { Height = 40 };
+        var name = new TextBox();
+        CompactInput(name);
         if (folder == null) { Label(header, "FolderName"); header.Children.Add(name); System.Windows.Automation.AutomationProperties.SetName(name, L["FolderName"]); }
         else header.Children.Add(new TextBlock { Text = folder.Name, FontSize = 20, FontWeight = FontWeights.SemiBold });
-        Label(header, "SelectShortcuts"); Label(header, "MoveNote");
-        Label(header, "Search");
-        var search = new TextBox { Height = 40 }; System.Windows.Automation.AutomationProperties.SetName(search, L["Search"]); header.Children.Add(search);
+        var legend=new DockPanel { Margin=new Thickness(0,14,0,2) };
+        var count=new TextBlock();
+        DockPanel.SetDock(count,Dock.Right); legend.Children.Add(count);
+        legend.Children.Add(new TextBlock { Text=L["SelectShortcuts"],FontWeight=FontWeights.SemiBold });
+        header.Children.Add(legend);
+        SettingsHint(header,folder==null ? "FolderMoveOptional":"MoveNote");
+        var search = SearchField(header,"Search");
         var view = new ListCollectionView(choices);
-        search.TextChanged += (_, _) => view.Filter = value => ((FolderChoice)value).Label.Contains(search.Text, StringComparison.CurrentCultureIgnoreCase);
-        var checkbox = new FrameworkElementFactory(typeof(CheckBox));
-        checkbox.SetBinding(CheckBox.ContentProperty, new Binding(nameof(FolderChoice.Label)));
-        checkbox.SetBinding(CheckBox.IsCheckedProperty, new Binding(nameof(FolderChoice.Selected)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
-        var list = new ListBox { ItemsSource = view, ItemTemplate = new DataTemplate { VisualTree = checkbox } }; layout.Children.Add(list);
+        search.TextChanged += (_, _) => view.Filter = value => value is FolderChoice item &&
+            (item.Label.Contains(search.Text,StringComparison.CurrentCultureIgnoreCase) || item.Trigger.Contains(search.Text,StringComparison.OrdinalIgnoreCase));
+        var list = new ListBox { ItemsSource=view, ItemTemplate=(DataTemplate)FindResource("FolderAssignment"), Margin=new Thickness(0,12,0,0) };
+        layout.Children.Add(list);
+        void CountSelected()=>count.Text=string.Format(L["SelectedCount"],choices.Count(c=>c.Selected));
+        CountSelected();
+        list.AddHandler(CheckBox.ClickEvent,new RoutedEventHandler((_,_)=>CountSelected()));
         editorIsDirty = () => !string.IsNullOrWhiteSpace(name.Text) || choices.Any(c => c.Selected);
         void Back() { editorIsDirty = null; ShowPage(folder == null ? "Categories" : "Folder", folder?.Id); }
+        Button(actions, "Cancel", Back);
         Button(actions, "Save", () =>
         {
             try
@@ -122,9 +210,8 @@ public partial class MainWindow
                 if (folder != null) repository.MoveToFolder(ids, folder.Id);
                 vm.Reload(); editorIsDirty = null; ShowPage("Folder", destination.Id);
             }
-            catch (Exception ex) { error.Text = ErrorText(ex); }
+            catch (Exception ex) { error.Text = ErrorText(ex); error.Visibility=Visibility.Visible; }
         });
-        Button(actions, "Cancel", Back);
         if (folder == null) name.Loaded += (_, _) => name.Focus(); else search.Loaded += (_, _) => search.Focus();
         Motion.Reveal(EditorHost);
     }

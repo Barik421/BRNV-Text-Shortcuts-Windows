@@ -13,11 +13,12 @@ public partial class MainWindow
     private DateTime? lastDriveSuccess;
     private string DriveStatusText => string.Join(" · ", new[]{autoStatus==null ? null : L[autoStatus],lastDriveSuccess?.ToString("g")}.Where(s=>s!=null));
     private TextBlock? driveStatus;
-    private void AddLocalDriveSync(Panel panel)
+    private void AddLocalDriveSync()
     {
         var client = DriveClient;
         var helper = DriveHelper;
         if (!File.Exists(client) || !File.Exists(helper)) return;
+        var panel = SettingsCard("DriveTitle","Globe");
         var actions = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
         var help = HelpButton("DriveHelp");
         DockPanel.SetDock(help, Dock.Right);

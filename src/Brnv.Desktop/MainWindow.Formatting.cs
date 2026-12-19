@@ -11,20 +11,25 @@ public partial class MainWindow
 {
     private FormattedEditor ReplacementEditor(Panel panel, Shortcut draft)
     {
-        Label(panel, "Text");
-        var toolbar = new WrapPanel { Margin = new Thickness(0, 2, 0, 6) };
-        panel.Children.Add(toolbar);
+        var editor = new DockPanel();
+        var toolbar = new WrapPanel { Margin = new Thickness(7, 5, 7, 5) };
+        var tools = new Border { Child = toolbar, BorderThickness = new Thickness(0,0,0,1), CornerRadius = new CornerRadius(10,10,0,0) };
+        tools.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");
+        tools.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");
+        DockPanel.SetDock(tools,Dock.Top);
+        editor.Children.Add(tools);
         var text = new FormattedEditor(draft.Text, draft.Formatting)
         {
-            MinHeight = 104, MaxHeight = Math.Max(240, EditorHost.ActualHeight * .65),
-            Padding = new Thickness(10, 6, 10, 6), BorderThickness = new Thickness(0),
+            MinHeight = 112, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(14, 12, 14, 12), BorderThickness = new Thickness(0),
             Background = Brushes.Transparent
         };
         System.Windows.Automation.AutomationProperties.SetName(text, L["Text"]);
         text.SetResourceReference(Control.ForegroundProperty, "TextBrush");
         text.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "TextBrush");
-        var frame = new Border { Child = text, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
-        frame.SetResourceReference(Border.BackgroundProperty, "MutedBrush");
+        editor.Children.Add(text);
+        var frame = new Border { Child = editor, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(1) };
+        frame.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
         void FocusBorder() => frame.SetResourceReference(Border.BorderBrushProperty, text.IsKeyboardFocusWithin ? "AccentBrush" : "BorderBrush");
         text.IsKeyboardFocusWithinChanged += (_, _) => FocusBorder();
         FocusBorder();
@@ -49,7 +54,7 @@ public partial class MainWindow
                 var on = active();
                 if (button.Tag is bool previous && previous == on) continue;
                 button.Tag = on;
-                button.SetResourceReference(BackgroundProperty, on ? "AccentSoftBrush" : "MutedBrush");
+                button.SetResourceReference(BackgroundProperty, on ? "AccentSoftBrush" : "SurfaceBrush");
                 button.SetResourceReference(ForegroundProperty, on ? "AccentBrush" : "TextBrush");
             }
         }
@@ -57,8 +62,8 @@ public partial class MainWindow
         {
             var button = new Button
             {
-                Content = Brnv.Desktop.Icon.Create(label, 18), Focusable = false,
-                UseLayoutRounding = true, BorderThickness = new Thickness(0),
+                Content = Brnv.Desktop.Icon.Create(label, 17), Focusable = false, Background=Brushes.Transparent,
+                UseLayoutRounding = true, BorderThickness = new Thickness(1), BorderBrush=Brushes.Transparent,
                 Width = 32, MinHeight = 32, Height = 32, Padding = new Thickness(0),
                 Margin = new Thickness(label is "AlignLeft" or "ClearFormat" ? 8 : 0, 0, 3, 0), ToolTip = L[label] + (key == null ? "" : " (Ctrl+" + key + ")")
             };

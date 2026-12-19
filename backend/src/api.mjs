@@ -2,6 +2,8 @@ import {createRemoteJWKSet, errors, jwtVerify} from "jose";
 import {subscription} from "./subscriptions.mjs";
 import {catalog, quote} from "./plans.mjs";
 import {changeSeat, startTrial, team} from "./teams.mjs";
+import {invite, invitations, normalizeEmail, respond} from "./invitations.mjs";
+import {mailReady, notify} from "./mail.mjs";
 
 async function seatInput(request) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json" || !request.body)
@@ -36,7 +38,7 @@ async function authenticate(header, audiences, keys) {
     if (typeof payload.aud !== "string" ||
         (payload.azp !== undefined && !audiences.includes(payload.azp)) ||
         typeof payload.sub !== "string" || !/^[\x21-\x7e]{1,255}$/.test(payload.sub)) return null;
-    return payload.sub;
+    return {subject:payload.sub,email:payload.email_verified===true ? normalizeEmail(payload.email) : null};
   } catch (error) {
     if (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout)) return null;
     throw error;
@@ -59,17 +61,19 @@ export function createApi(keys=googleKeys) {
     }
     const register = route === "POST /v1/account";
     const update = route === "PUT /v1/team/seat";
+    const invitation = ["POST /v1/team/invite","POST /v1/team/respond","POST /v1/team/retry"].includes(route);
     const trial = /^POST \/v1\/trials\/(Pro|Business)$/.exec(route)?.[1];
-    if (!register && !trial && !update && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
+    if (!register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
       return json({error:"not_found"},404);
     // Workers may expose an empty stream for a POST with Content-Length: 0.
-    if (url.search || (!update && request.body !== null && request.headers.get("content-length") !== "0"))
+    if (url.search || (!update && !invitation && request.body !== null && request.headers.get("content-length") !== "0"))
       return json({error:"unexpected_input"},400);
     const clients=(env.GOOGLE_CLIENT_IDS??"").split(",").map(x=>x.trim()).filter(Boolean);
     if (!clients.length || !env.DB) return json({error:"not_configured"},503);
     try {
-      const subject=await authenticate(request.headers.get("Authorization"),clients,keys);
-      if (!subject) return unauthorized();
+      const identity=await authenticate(request.headers.get("Authorization"),clients,keys);
+      if (!identity) return unauthorized();
+      const {subject,email}=identity;
       const db=env.DB;
       const find=()=>db.prepare("SELECT id,created_at FROM accounts WHERE google_subject=?").bind(subject).first();
       let account=await find();
@@ -79,6 +83,19 @@ export function createApi(keys=googleKeys) {
         account=await find();
       }
       if (!account) return json({error:"account_missing"},404);
+      if (invitation) {
+        const input=await seatInput(request);
+        if (route==="POST /v1/team/respond") {
+          const ok=await respond(db,account.id,email,input);
+          return ok ? json({ok:true}) : json({error:"invitation_conflict"},409);
+        }
+        const id=route==="POST /v1/team/invite" ? await invite(db,account.id,email,input) : input?.id;
+        if (!id) return json({error:"invitation_conflict"},409);
+        const mail=await notify(env,account.id,email,id,input?.language);
+        if (!mail) return json({error:"invitation_conflict"},409);
+        if (route==="POST /v1/team/retry" && mail==="limited") return json({error:"retry_later"},429);
+        return json({ok:true,mail});
+      }
       if (trial && !await startTrial(db,account.id,trial))
         return json({error:"trial_unavailable"},409);
       if (update) {
@@ -97,7 +114,8 @@ export function createApi(keys=googleKeys) {
           UNION SELECT plan FROM subscription_events WHERE account_id=?
         `).bind(account.id,account.id).all();
         const used = new Set(history.results.map(row => row.plan));
-        return json({...profile, catalog, team:await team(db,account.id),
+        return json({...profile, catalog, team:await team(db,account.id),email,mailReady:mailReady(env),
+          invitations:await invitations(db,account.id,email),
           canTryPro:!used.has("Pro") && profile.subscription.plan==="Free",
           canTryBusiness:!used.has("Business")});
       }

@@ -18,18 +18,6 @@ public partial class MainWindow
     private void MoveSelectedShortcuts(object sender, RoutedEventArgs e)
     {
         if (!vm.HasMarked) return;
-        var ids = vm.MarkedIds;
-        var menu = new ContextMenu { PlacementTarget = (FrameworkElement)sender };
-        foreach (var folder in vm.Categories)
-        {
-            var item = new MenuItem { Header = folder.Name, Icon = Brnv.Desktop.Icon.Create("Folder") };
-            item.Click += (_, _) => Run(() =>
-            {
-                repository.MoveToFolder(ids, folder.Id == Guid.Empty ? null : folder.Id);
-                vm.MarkAll(false); vm.Reload();
-            });
-            menu.Items.Add(item);
-        }
-        menu.IsOpen = true;
+        ShowFolderPicker((FrameworkElement)sender,vm.MarkedIds,null);
     }
 }

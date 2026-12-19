@@ -46,6 +46,11 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (pendingOperation!=null)
+            {
+                if(e.Key==System.Windows.Input.Key.Escape) { e.Handled=true; CloseOperation(); }
+                return;
+            }
             if (WelcomeOverlay.Visibility == Visibility.Visible)
             {
                 if (e.Key == System.Windows.Input.Key.Escape)
@@ -56,10 +61,18 @@ public partial class MainWindow : Window
                 return;
             }
             pointerSelectingCard = false;
+            if (Library.IsVisible && e.Key == System.Windows.Input.Key.K &&
+                System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+                return;
+            }
             if (!e.IsRepeat && vm.Section == "Categories" && e.Key == System.Windows.Input.Key.A &&
                 System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
                 System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
-            { e.Handled = true; selectingFolders = true; selectedFolders.UnionWith(repository.Categories().Select(f => f.Id)); RefreshFolderSelectionPage(); return; }
+            { e.Handled = true; selectingFolders = true; SelectVisibleFolders(); return; }
             if (!e.IsRepeat && Library.Visibility == Visibility.Visible && e.Key == System.Windows.Input.Key.A &&
                 System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
                 System.Windows.Input.Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
@@ -78,32 +91,48 @@ public partial class MainWindow : Window
     }
     public void ShowPage(string section, Guid? folderId = null)
     {
+        CloseOperation();
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) { SelectNavigation(vm.Section); return; }
         selectingFolders = false; selectedFolders.Clear(); updateFolderSelection = null;
+        FolderToolbar.Children.Clear(); FolderList.ItemsSource=null;
+        if (section!="Categories") folderSearch="";
         editorIsDirty = null; editorBack = null; vm.IsSelecting = false; vm.MarkAll(false); EditorHost.Content = null; EditorHost.Visibility = Visibility.Collapsed;
-        vm.Section = section; vm.CategoryFilter = section == "Folder" ? folderId : null; vm.Refresh(); Heading.Text = L[section];
+        vm.Section = section; vm.CategoryFilter = section is "Folder" or "All" or "Favorites" ? folderId : null; vm.Refresh(); Heading.Text = L[section];
         var library = section is "All" or "Favorites" or "Recent" or "Folder";
         Library.Visibility = library ? Visibility.Visible : Visibility.Collapsed; Other.Visibility = library ? Visibility.Collapsed : Visibility.Visible;
         Page.Children.Clear();
         if (section == "Settings") BuildSettings();
-        if (section == "Trash") BuildTrash();
         if (section == "Statistics") BuildStatistics();
         if (section == "Account") BuildProfile();
         if (section == "Categories") BuildCategories();
         FolderActions.Visibility = section == "Folder" ? Visibility.Visible : Visibility.Collapsed;
         SelectNavigation(section);
-        Other.ScrollToTop(); UpdateLabels(); Motion.Reveal(library ? Library : Other);
+        Other.ScrollToTop(); UpdateLabels();
+        if (section == "Trash") BuildTrash();
+        Motion.Reveal(library ? Library : section=="Categories" ? FolderBrowser : Other);
     }
-    private void SelectNavigation(string section)
-    { foreach (var navigation in NavigationItems.Children.OfType<RadioButton>()) navigation.IsChecked = (string)navigation.Tag == (section == "Folder" ? "Categories" : section); }
-    private void Navigate(object sender, RoutedEventArgs e) => ShowPage((string)((RadioButton)sender).Tag);
-    private void UpdateLabels()
+    internal void SelectNavigation(string section)
     {
+        foreach (var navigation in NavigationItems.Children.OfType<RadioButton>())
+            navigation.IsChecked = (string)navigation.Tag == (section == "Folder" ? "Categories" : section);
+        ProfileLink.SetResourceReference(BackgroundProperty,section=="Account" ? "AccentSoftBrush" : "MutedBrush");
+        ProfileLink.SetResourceReference(BorderBrushProperty,section=="Account" ? "AccentBrush" : "BorderBrush");
+    }
+    private void Navigate(object sender, RoutedEventArgs e) => ShowPage((string)((RadioButton)sender).Tag);
+    internal void UpdateLabels()
+    {
+        var overview = vm.Section is "All" or "Favorites";
+        FolderBrowser.Visibility=vm.Section=="Categories" ? Visibility.Visible : Visibility.Collapsed;
+        if (vm.Section=="Categories") Other.Visibility=Visibility.Collapsed;
+        PageHeader.Visibility = overview ? Visibility.Collapsed : Visibility.Visible;
+        LibraryMenu.Visibility = overview ? Visibility.Visible : Visibility.Collapsed;
+        FolderFilters.Visibility = overview ? Visibility.Visible : Visibility.Collapsed;
         FolderBackButton.Visibility = vm.Section == "Folder" ? Visibility.Visible : Visibility.Collapsed;
         SaveSettingsHeader.Visibility = vm.Section == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         SaveSettingsHeader.IsDefault = vm.Section == "Settings";
         Heading.Text = vm.Section == "Folder" ? repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter)?.Name ?? L["Categories"] : L[vm.Section == "Editor" ? editorTitle : vm.Section];
-        Subtitle.Visibility = vm.Section is "All" or "Favorites" or "Recent" or "Folder" ? Visibility.Collapsed : Visibility.Visible;
+        Subtitle.Visibility = vm.Section is "All" or "Favorites" or "Recent" or "Folder" or "Settings" or "Statistics" or "Categories" ? Visibility.Collapsed : Visibility.Visible;
+        PageHeader.Margin = new Thickness(0,0,0,vm.Section is "Settings" or "Categories" or "Statistics" ? 14 : 24);
         Subtitle.Text = L[vm.Section switch { "Account" => "ProfileHint", "Editor" => "EditorSubtitle", "Settings" => "SettingsSubtitle", "Trash" => "TrashSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
 
     }
@@ -112,7 +141,13 @@ public partial class MainWindow : Window
     private Shortcut? RowModel(object sender) => (sender as FrameworkElement)?.Tag as Shortcut;
     private void RowEdit(object sender, RoutedEventArgs e) { if (RowModel(sender) is { } s) Edit(s with { }); e.Handled = true; }
     private void RowFavorite(object sender, RoutedEventArgs e) { if (RowModel(sender) is { } s) Run(() => vm.Save(s with { Favorite = !s.Favorite })); e.Handled = true; }
-    private void RowEnabled(object sender, RoutedEventArgs e) { if (RowModel(sender) is { } s) Run(() => vm.Save(s with { Enabled = !s.Enabled })); e.Handled = true; }
+    private void RowEnabled(object sender, RoutedEventArgs e)
+    {
+        if (RowModel(sender) is { } s) Run(() => vm.Save(s with { Enabled = !s.Enabled }));
+        // A conflict may reject activation. Reflect the persisted state in that case.
+        if (sender is CheckBox toggle) toggle.GetBindingExpression(CheckBox.IsCheckedProperty)?.UpdateTarget();
+        e.Handled = true;
+    }
     private void RowDuplicate(object sender, RoutedEventArgs e)
     {
         if (RowModel(sender) is { } s) Edit(s with { Id = Guid.NewGuid(), Trigger = "", Aliases = [], Pinned = false, Created = DateTimeOffset.UtcNow, UsageCount = 0, LastUsed = null, Revision = 1 });
@@ -123,7 +158,12 @@ public partial class MainWindow : Window
         if (RowModel(sender) is { } s && Confirm("ConfirmDelete")) Run(() => { repository.Delete(s); vm.Reload(); });
         e.Handled = true;
     }
-    public void CreateShortcut() => Edit(new Shortcut { CategoryId = vm.Section == "Folder" ? vm.CategoryFilter : null });
+    private void FilterByFolder(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: MainViewModel.FolderChoice choice })
+            vm.CategoryFilter = choice.Id;
+    }
+    public void CreateShortcut() => Edit(new Shortcut { CategoryId = vm.Section is "Folder" or "All" or "Favorites" ? vm.CategoryFilter : null });
     private void NewShortcut(object sender, RoutedEventArgs e) => CreateShortcut();
     private void OpenExtension(object sender, RoutedEventArgs e) => Run(App.OpenExtension);
     private void OpenQuickMenu(object sender, RoutedEventArgs e) => app.ShowQuickMenu((FrameworkElement)sender);
@@ -187,19 +227,32 @@ public partial class MainWindow : Window
         try { value.Text = TemplateField.Unpack(packed, custom); }
         catch (ValidationException) { custom.Clear(); }
         var original = value with { };
-        editorTitle = string.IsNullOrEmpty(value.Trigger) ? "New" : "Edit";
+        editorTitle = string.IsNullOrEmpty(value.Trigger) ? "New" : "EditShortcut";
         vm.Section = "Editor"; SelectNavigation("Editor"); UpdateLabels();
+        PageHeader.Visibility = Visibility.Collapsed;
         Library.Visibility = Visibility.Collapsed; Other.Visibility = Visibility.Collapsed;
         EditorHost.Visibility = Visibility.Visible;
-        var content = new StackPanel { Margin = new Thickness(16, 10, 16, 4) };
+        var content = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
         var layout = new DockPanel();
-        var card = new Border { Child = layout, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1) };
-        card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush"); card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-
-        EditorHost.Content = card;
-        var footer = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
-        DockPanel.SetDock(footer, Dock.Bottom); layout.Children.Add(footer);
-        layout.Children.Add(new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        EditorHost.Content = layout;
+        var header = new DockPanel { Margin=new Thickness(0,0,6,16) };
+        DockPanel.SetDock(header,Dock.Top);
+        layout.Children.Add(header);
+        var row = new StackPanel { Orientation=Orientation.Horizontal };
+        DockPanel.SetDock(row,Dock.Right);
+        header.Children.Add(row);
+        var back = new Button { Style=(Style)FindResource("IconButton"), Content=Brnv.Desktop.Icon.Create("Back"),
+            BorderThickness=new Thickness(1), ToolTip=L["BackFolders"], Margin=new Thickness(0,0,12,0) };
+        System.Windows.Automation.AutomationProperties.SetName(back,L["BackFolders"]);
+        back.Click+=(_,_)=>editorBack?.Invoke();
+        header.Children.Add(back);
+        header.Children.Add(new TextBlock { Text=L[editorTitle], FontSize=21, FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.Wrap });
+        var error = new TextBlock { TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,0,0,10), Visibility=Visibility.Collapsed };
+        error.SetResourceReference(TextBlock.ForegroundProperty,"AccentBrush");
+        DockPanel.SetDock(error,Dock.Top);
+        layout.Children.Add(error);
+        var scroll = new ScrollViewer { Content=content, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
+        layout.Children.Add(scroll);
         var inputs = new Grid();
         inputs.ColumnDefinitions.Add(new ColumnDefinition());
         inputs.ColumnDefinitions.Add(new ColumnDefinition());
@@ -224,7 +277,29 @@ public partial class MainWindow : Window
         ((TextBlock)names.Children[0]).MinHeight = 22;
         CompactInput(name);
         AddTriggerEditor(triggers, value);
-        var text = ReplacementEditor(content, value);
+        var textHeader = new DockPanel { Margin=new Thickness(0,14,0,8) };
+        var fields = new WrapPanel();
+        DockPanel.SetDock(fields,Dock.Right);
+        textHeader.Children.Add(fields);
+        textHeader.Children.Add(new TextBlock { Text=L["Text"], FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.Wrap });
+        content.Children.Add(textHeader);
+        var panes = new Grid();
+        panes.ColumnDefinitions.Add(new ColumnDefinition());
+        panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(0) });
+        panes.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+        panes.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+        var writing = new StackPanel();
+        panes.Children.Add(writing);
+        content.Children.Add(panes);
+        var text = ReplacementEditor(writing, value);
+        bool resized=false;
+        void FitText()
+        {
+            if (!resized) text.Height=Math.Max(text.MinHeight,scroll.ActualHeight-inputs.ActualHeight-textHeader.ActualHeight-144);
+        }
+        scroll.SizeChanged+=(_,_)=>FitText();
+        inputs.SizeChanged+=(_,_)=>FitText();
+        textHeader.SizeChanged+=(_,_)=>FitText();
         var originalText = text.Text;
         var originalFormat = text.Capture();
         var grip = new System.Windows.Controls.Primitives.Thumb
@@ -232,16 +307,16 @@ public partial class MainWindow : Window
             Style = (Style)FindResource("EditorGrip"), ToolTip = L["ResizeText"]
         };
         System.Windows.Automation.AutomationProperties.SetName(grip, L["ResizeText"]);
-        content.Children.Add(grip);
+        writing.Children.Add(grip);
         grip.DragDelta += (_, e) =>
         {
-            text.MaxHeight = double.PositiveInfinity;
+            resized=true;
             text.Height = Math.Max(text.MinHeight, text.ActualHeight + e.VerticalChange);
         };
-        grip.MouseDoubleClick += (_, _) => { text.MaxHeight = double.PositiveInfinity; text.Height = double.NaN; };
-        var fields = new WrapPanel();
-        content.Children.Add(fields);
+        grip.MouseDoubleClick += (_, _) => { resized=true; text.Height=double.NaN; };
         var fieldForm = AddFieldMenu(content, fields, text, custom);
+        content.Children.Remove(fieldForm);
+        content.Children.Insert(content.Children.IndexOf(panes),fieldForm);
         var preview = new Button();
         fields.Children.Add(preview);
         foreach (var button in fields.Children.OfType<Button>())
@@ -252,20 +327,27 @@ public partial class MainWindow : Window
             button.Margin = new Thickness(0, 2, 6, 2);
         }
         fields.Children.Add(TemplateHelpButton());
-        AddTemplatePreview(content, text, preview, custom);
-        Label(content, "Category"); var category = new ComboBox { ItemsSource = vm.Categories.ToArray(), DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = value.CategoryId ?? Guid.Empty }; content.Children.Add(category);
+        AddTemplatePreview(panes, text, preview, custom);
+        var options = new DockPanel { Margin=new Thickness(0,8,0,0) };
+        content.Children.Add(options);
+        var favorite=Check(options, "Favorite", value, nameof(value.Favorite));
+        var enabled=Check(options, "Enabled", value, nameof(value.Enabled));
+        foreach (var toggle in new[]{favorite,enabled})
+        {
+            DockPanel.SetDock(toggle,Dock.Right);
+            toggle.Margin=new Thickness(18,0,0,0);
+            toggle.MaxWidth=160;
+        }
+        options.Children.Add(new TextBlock { Text=L["Category"], Margin=new Thickness(0,0,10,0) });
+        var category = new ComboBox { ItemsSource = vm.Categories.ToArray(), DisplayMemberPath = "Name",
+            SelectedValuePath = "Id", SelectedValue = value.CategoryId ?? Guid.Empty, MinWidth=0, Margin=new Thickness(0) };
+        System.Windows.Automation.AutomationProperties.SetName(category,L["Category"]);
+        options.Children.Add(category);
         Guid? SelectedFolder() => category.SelectedValue is Guid id && id != Guid.Empty ? id : null;
         var originalFields = custom.Values.Select(f => f.Encode()).ToArray();
         editorIsDirty = () => fieldForm.IsVisible || value != original || text.Text != originalText || !text.Capture().SequenceEqual(originalFormat) || SelectedFolder() != original.CategoryId || !originalFields.SequenceEqual(custom.Values.Select(f => f.Encode()));
         void ReturnToLibrary() { editorIsDirty = null; ShowPage(returnSection, returnFolder); }
-        var options = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }; content.Children.Add(options);
-        Check(options, "Enabled", value, nameof(value.Enabled)).Margin = new Thickness(0, 8, 24, 8); Check(options, "Favorite", value, nameof(value.Favorite)).Margin = new Thickness(0, 8, 0, 8);
-        foreach (var child in content.Children.OfType<FrameworkElement>())
-            if (child is TextBlock) child.Margin = new Thickness(0, 3, 0, 3);
-            else if (child is TextBox or ComboBox) child.Margin = new Thickness(0, 0, 0, 4);
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); footer.Children.Add(error);
-        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right }; footer.Children.Add(row);
-        error.Visibility = Visibility.Collapsed;
+        Button(row, "Cancel", () => editorBack?.Invoke());
         Button(row, "Save", () =>
         {
             if (fieldForm.IsVisible) { fieldForm.BringIntoView(); return; }
@@ -279,10 +361,12 @@ public partial class MainWindow : Window
                 error.Visibility = Visibility.Visible;
             }
         });
-        Button(row, "Cancel", () => editorBack?.Invoke());
+        var save = (Button)row.Children[1];
+        save.Content=SaveCaption(L["Save"]);
         foreach (var button in row.Children.OfType<Button>())
         {
-            button.MinHeight = 34;
+            button.MinHeight = 38;
+            button.BorderThickness=new Thickness(1);
             button.Padding = new Thickness(14, 5, 14, 5);
             button.Margin = new Thickness(8, 0, 0, 0);
         }
@@ -294,24 +378,34 @@ public partial class MainWindow : Window
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
         var icon = Brnv.Desktop.Icon.Create(glyph, 20); icon.Margin = new Thickness(0, 0, 12, 0);
         icon.SetResourceReference(Brnv.Desktop.Icon.ForegroundProperty, "AccentBrush");
-        header.Children.Add(icon); header.Children.Add(new TextBlock { Text = L[title], FontWeight = FontWeights.SemiBold, FontSize = 18, TextWrapping = TextWrapping.Wrap }); panel.Children.Add(header);
+        header.Children.Add(icon); header.Children.Add(new TextBlock { Text = L[title], FontWeight = FontWeights.SemiBold, FontSize = 16, TextWrapping = TextWrapping.Wrap });
+        if (vm.Section=="Settings")
+        {
+            header.Margin=new Thickness(1,0,0,8);
+            Page.Children.Add(header);
+            var group=ProfileSurface(panel);
+            group.Padding = new Thickness(16,6,16,6);
+            group.Margin = new Thickness(0,0,0,18);
+            Page.Children.Add(group);
+            return panel;
+        }
+        panel.Children.Add(header);
         var card = new Border { CornerRadius = new CornerRadius(20), Padding = new Thickness(24), Margin = new Thickness(0, 0, 0, 18), BorderThickness = new Thickness(1), Child = panel };
         card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush"); card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush"); Page.Children.Add(card); return panel;
     }
     private void BuildSettings(Settings? draft = null)
     {
         var s = draft ?? System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(vm.Preferences))!; settingsDraft = s;
-        var appearance = SettingsCard("Appearance", "Appearance");
-        Choice(appearance, "Theme", s, nameof(s.Theme), ["System", "Light", "Dark"]);
-        Choice(appearance, "Language", s, nameof(s.Language), ["System", .. Localization.Languages.Keys]);
-        Check(appearance, "NumberShortcuts", s, nameof(s.NumberShortcuts));
+        SaveSettingsHeader.Content=SaveCaption(L["SaveSettings"]);
+        AppearanceRows(SettingsCard("Appearance", "Settings"),s);
         var behavior = SettingsCard("Behavior", "Monitor");
-        Check(behavior, "Startup", s, nameof(s.Startup)); Check(behavior, "CloseTray", s, nameof(s.CloseToTray)); Check(behavior, "MinimizeTray", s, nameof(s.MinimizeToTray));
+        SettingSwitch(behavior,"Power","Startup",s,nameof(s.Startup));
+        SettingSwitch(behavior,"Close","CloseTray",s,nameof(s.CloseToTray));
+        SettingSwitch(behavior,"Chevron","MinimizeTray",s,nameof(s.MinimizeToTray));
         var expansion = SettingsCard("Expansion", "Text");
-        Check(expansion, "EnableExpansion", s, nameof(s.Enabled));
-        Check(expansion, "IgnoreTriggerCase", s, nameof(s.IgnoreTriggerCase));
-        SettingsHint(expansion, "IgnoreTriggerCaseHint");
-        var delimiter = Check(expansion, "Delimiter", s, nameof(s.DelimiterMode));
+        SettingSwitch(expansion,"Power","EnableExpansion",s,nameof(s.Enabled));
+        SettingSwitch(expansion,"Text","IgnoreTriggerCase",s,nameof(s.IgnoreTriggerCase),"IgnoreTriggerCaseHint");
+        var delimiter=SettingSwitch(expansion,"Keyboard","Delimiter",s,nameof(s.DelimiterMode));
         var symbols = new StackPanel();
         symbols.SetBinding(VisibilityProperty, new Binding(nameof(CheckBox.IsChecked))
         {
@@ -319,37 +413,32 @@ public partial class MainWindow : Window
         });
         expansion.Children.Add(symbols);
         Field(symbols, "Delimiters", s, nameof(s.Delimiters));
-        Check(expansion, "Clipboard", s, nameof(s.ClipboardInsertion));
-        SettingsHint(expansion, "ClipboardHint");
-        Field(expansion, "Exclusions", s, nameof(s.ExcludedApps));
+        SettingSwitch(expansion,"Copy","Clipboard",s,nameof(s.ClipboardInsertion),"ClipboardHint");
 
-        var keys = SettingsCard("Hotkeys", "Settings");
+        var keys = SettingsCard("Hotkeys", "Keyboard");
         HotkeyChoice(keys, "SearchKey", s.SearchKey, value => s.SearchKey = value);
-        var divider = new Border { Height = 1, Margin = new Thickness(0, 12, 0, 12) };
-        divider.SetResourceReference(Border.BackgroundProperty, "BorderBrush");
-        keys.Children.Add(divider);
         HotkeyChoice(keys, "PauseKey", s.PauseKey, value => s.PauseKey = value);
+        ExclusionRows(s);
 
-        var statistics = SettingsCard("Statistics", "Settings");
+        var statistics = SettingsCard("Statistics", "Chart");
         Field(statistics, "TypingSpeed", s, nameof(s.CharactersPerMinute));
         SettingsHint(statistics, "StatsNote");
         var privacy = SettingsCard("Privacy", "Shield");
-        var consent = Check(privacy, "Analytics", s, nameof(s.AnalyticsConsent));
+        var consent = SettingSwitch(privacy,"Chart","Analytics",s,nameof(s.AnalyticsConsent),"AnalyticsNote");
         consent.Unchecked += (_, _) => { s.AnalyticsConsent = false; vm.Preferences.AnalyticsConsent = false; app.Analytics.SetConsent(false); Run(() => repository.SaveSettings(vm.Preferences)); };
-        Label(privacy, "AnalyticsNote"); Label(privacy, "PrivacyNote");
+        SettingsHint(privacy, "PrivacyNote");
 
         var backups = SettingsCard("AutomaticBackups", "Folder");
         BuildBackupControls(backups, s);
         var data = SettingsCard("DataManagement", "Folder");
-        AddLocalDriveSync(data);
         BuildExchangeControls(data, false);
         var row = new WrapPanel(); data.Children.Add(row);
         Button(row, "Backup", () => FileAction(true, "SQLite backup|*.brnvbackup", repository.Backup));
         Button(row, "Restore", () => FileAction(false, "SQLite backup|*.brnvbackup", path => RestoreBackup(path)));
-        var migration = SettingsCard("Migration", "Folder");
+        AddLocalDriveSync();
+        var migration = SettingsCard("Migration", "Import");
         SettingsHint(migration, "ImportSources");
         BuildExchangeControls(migration, true);
-        Button(migration, "ShowWelcome", ShowWelcome);
         Page.Children.Add(new TextBlock { Text = string.Format(L["About"], typeof(MainWindow).Assembly.GetName().Version!.ToString(3)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 5) });
     }
     private void SaveSettingsClick(object sender, RoutedEventArgs e) => Run(() =>
@@ -367,6 +456,37 @@ public partial class MainWindow : Window
         app.SaveSettings(settingsDraft); UpdateLabels(); ShowPage("Settings");
     });
     private void FileAction(bool save, string filter, Action<string> action) => Run(() => { if (save) { var dialog = new SaveFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } else { var dialog = new OpenFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == true) action(dialog.FileName); } });
+    private Action? pendingOperation;
+    private IInputElement? operationFocus;
+    private void AskOperation(string caption, string message, Action action)
+    {
+        if (pendingOperation!=null || WelcomeOverlay.IsVisible) return;
+        pendingOperation=action;
+        operationFocus=System.Windows.Input.Keyboard.FocusedElement;
+        ConfirmTitle.Text=L[caption];
+        ConfirmBody.Text=message;
+        AcceptOperation.Content=L[caption];
+        Workspace.IsEnabled=false;
+        ConfirmOverlay.Visibility=Visibility.Visible;
+        CancelOperation.Focus();
+        Motion.Reveal(ConfirmPanel);
+    }
+    private void CloseOperation()
+    {
+        if (pendingOperation==null) return;
+        pendingOperation=null;
+        ConfirmOverlay.Visibility=Visibility.Collapsed;
+        Workspace.IsEnabled=true;
+        operationFocus?.Focus();
+        operationFocus=null;
+    }
+    private void CancelOperationClick(object sender,RoutedEventArgs e)=>CloseOperation();
+    private void AcceptOperationClick(object sender,RoutedEventArgs e)
+    {
+        var action=pendingOperation;
+        CloseOperation();
+        if(action!=null) Run(action);
+    }
     private bool Confirm(string key) => MessageBox.Show(this, L[key], L["Confirm"], MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     private string ErrorText(Exception ex) => L[ex is ValidationException ? ex.Message : "Error"];
     private void Run(Action action) { try { action(); } catch (Exception ex) { MessageBox.Show(this, ErrorText(ex), Title, MessageBoxButton.OK, MessageBoxImage.Warning); } }
@@ -389,12 +509,10 @@ public partial class MainWindow : Window
 
     private void HotkeyChoice(Panel panel, string label, string current, Action<string> change)
     {
-        panel.Children.Add(new TextBlock { Text = L[label], FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        SettingsHint(panel, label + "Hint");
         var binding = GlobalHotkey.Parse(current) ?? GlobalHotkey.Parse(label == "PauseKey" ? "F8" : "Ctrl+Alt+Space")!;
         var row = new WrapPanel();
-        var modifiers = new ComboBox { ItemsSource = GlobalHotkey.Prefixes, SelectedItem = binding.Prefix, Width = 165 };
-        var key = new ComboBox { ItemsSource = GlobalHotkey.Keys, SelectedItem = binding.Name, Width = 110, MaxDropDownHeight = 260 };
+        var modifiers = new ComboBox { ItemsSource = GlobalHotkey.Prefixes, SelectedItem = binding.Prefix, MinWidth=0, Width = 148 };
+        var key = new ComboBox { ItemsSource = GlobalHotkey.Keys, SelectedItem = binding.Name, MinWidth=0, Width = 106, MaxDropDownHeight = 260 };
         void Update(object sender, SelectionChangedEventArgs args) =>
             change($"{modifiers.SelectedItem}+{key.SelectedItem}");
         modifiers.SelectionChanged += Update;
@@ -405,12 +523,7 @@ public partial class MainWindow : Window
         row.Children.Add(modifiers);
         row.Children.Add(new TextBlock { Text = "+", Margin = new Thickness(10, 0, 10, 0), FontSize = 18 });
         row.Children.Add(key);
-        panel.Children.Add(row);
-    }
-
-    private void Choice(Panel panel, string key, object source, string property, string[] options)
-    {
-        Label(panel, key); var combo = new ComboBox { ItemsSource = options.Select(x => new { Value = x, Label = Localization.Languages.GetValueOrDefault(x, L[x]) }), DisplayMemberPath = "Label", SelectedValuePath = "Value" }; combo.SetBinding(ComboBox.SelectedValueProperty, new Binding(property) { Source = source, Mode = BindingMode.TwoWay }); panel.Children.Add(combo);
+        SettingRow(panel,label=="SearchKey" ? "Search":"Pause",label,row,label+"Hint");
     }
     private void Button(Panel panel, string key, Action action) { var button = new Button { Content = L[key], HorizontalAlignment = HorizontalAlignment.Left, IsDefault = key == "Save" || (key == "Import" && vm.Section == "Editor") }; if (key is "Save" or "SaveSettings") button.Style = (Style)FindResource("Primary"); button.Click += (_, _) => action(); panel.Children.Add(button); }
 }

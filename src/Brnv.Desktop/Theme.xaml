@@ -10,6 +10,10 @@
   <SolidColorBrush x:Key="AccentBrush" Color="#D93036" />
   <SolidColorBrush x:Key="AccentSoftBrush" Color="#FBE8E9" />
   <SolidColorBrush x:Key="SuccessBrush" Color="#258462" />
+  <SolidColorBrush x:Key="SuccessSoftBrush" Color="#DCF7EC" />
+  <SolidColorBrush x:Key="ChartBrush" Color="#91A1BC" />
+  <SolidColorBrush x:Key="DeadlineBrush" Color="#914E00" />
+  <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
   <Style TargetType="Window">
     <Setter Property="Background" Value="{DynamicResource BackgroundBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -38,7 +42,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}">
-            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -61,7 +65,7 @@
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
     <Setter Property="Padding" Value="20,12" />
   </Style>
   <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -73,10 +77,52 @@
     <Setter Property="Margin" Value="3,0" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <Style x:Key="RowAction" TargetType="Button" BasedOn="{StaticResource IconButton}">
+    <Setter Property="Width" Value="30"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}"/>
+    <Setter Property="Margin" Value="0"/>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="ThemeOption" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Segment" Background="Transparent" CornerRadius="7" BorderThickness="1" Padding="12,6">
+            <ContentPresenter VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Segment" Property="Background" Value="{DynamicResource MutedBrush}"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Segment" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Segment" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style x:Key="Navigation" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
-    <Setter Property="Padding" Value="16,14" />
-    <Setter Property="Margin" Value="0,3" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="Margin" Value="0,2" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <Setter.Value>
@@ -249,6 +295,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
+          <DockPanel Background="Transparent">
           <Border x:Name="Box" Width="24" Height="24" CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource MutedBrush}">
             <Viewbox Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Canvas Width="20" Height="20">
@@ -256,6 +303,8 @@
               </Canvas>
             </Viewbox>
           </Border>
+          <ContentPresenter VerticalAlignment="Center"/>
+          </DockPanel>
           <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True"><Setter TargetName="Mark" Property="Visibility" Value="Visible"/><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
@@ -264,6 +313,16 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <DataTemplate x:Key="FolderAssignment">
+    <CheckBox Style="{StaticResource SelectionCheck}" IsChecked="{Binding Selected,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+              HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Label}">
+      <DockPanel Margin="12,3,0,3">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentFolder}" TextTrimming="CharacterEllipsis" MaxWidth="140" Margin="12,0,0,0" Foreground="{DynamicResource SecondaryBrush}" FontSize="12"/>
+        <TextBlock Text="{Binding Trigger}" Foreground="{DynamicResource AccentBrush}" FontFamily="Consolas" Width="100" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+      </DockPanel>
+    </CheckBox>
+  </DataTemplate>
   <Style TargetType="ListBox">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -274,11 +333,11 @@
   <Style TargetType="ListBoxItem">
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="Margin" Value="0,0,6,12" />
+    <Setter Property="Margin" Value="0,0,6,7" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Frame" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="18" Padding="20">
+          <Border x:Name="Frame" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="11" Padding="13,10">
             <ContentPresenter />
           </Border>
           <ControlTemplate.Triggers>
@@ -294,6 +353,7 @@
             </MultiDataTrigger>
             <DataTrigger Binding="{Binding Marked}" Value="True">
               <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+              <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
             </DataTrigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

@@ -11,8 +11,7 @@ public partial class MainWindow
     private bool restoreInProgress;
     private void BuildBackupControls(Panel panel, Settings draft)
     {
-        Check(panel, "Enabled", draft, nameof(draft.AutomaticBackups));
-        Label(panel, "AutoBackupNote");
+        SettingSwitch(panel,"Clock","Enabled",draft,nameof(draft.AutomaticBackups),"AutoBackupNote");
         backupStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 8) };
         panel.Children.Add(backupStatus);
         restoreAutomatic = new Button { Content = L["Restore"], HorizontalAlignment = HorizontalAlignment.Left };

@@ -16,28 +16,33 @@ public partial class MainWindow
     private void BuildExchangeControls(Panel panel, bool importing)
     {
         var exchangeFolderId = importing ? importFolderId : exportFolderId;
-        Label(panel, "ExchangeFolder");
         var choices = new[] { new Category(Guid.Empty, L["All"]) }.Concat(repository.Categories().OrderBy(c => c.Name)).ToList();
         var folder = new ComboBox { ItemsSource = choices, DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = exchangeFolderId ?? Guid.Empty };
         if (folder.SelectedIndex < 0) folder.SelectedIndex = 0;
         System.Windows.Automation.AutomationProperties.SetName(folder, L["ExchangeFolder"]);
-        panel.Children.Add(folder);
+        folder.MinWidth=0;
+        folder.Width=218;
+        SettingRow(panel,"Folder","ExchangeFolder",folder);
         folder.SelectionChanged += (_, _) =>
         {
             if (importing) importFolderId = SelectedFolder()?.Id;
             else exportFolderId = SelectedFolder()?.Id;
         };
         Category? SelectedFolder() => folder.SelectedItem is Category c && c.Id != Guid.Empty ? c : null;
-        Label(panel, "ExchangeHelp");
+        SettingsHint(panel, "ExchangeHelp");
         if (importing)
         {
-            Button(panel, "Import", () => ImportFile(SelectedFolder()));
+            var actions=new WrapPanel();
+            panel.Children.Add(actions);
+            Button(actions, "Import", () => ImportFile(SelectedFolder()));
+            Button(actions, "ShowWelcome", ShowWelcome);
             return;
         }
-        Label(panel, "ExchangeFormat");
         var format = new ComboBox { ItemsSource = new[] { "JSON", "CSV" }, SelectedIndex = exchangeCsv ? 1 : 0 };
         System.Windows.Automation.AutomationProperties.SetName(format, L["ExchangeFormat"]);
-        panel.Children.Add(format); format.SelectionChanged += (_, _) => exchangeCsv = format.SelectedIndex == 1;
+        format.Width=218;
+        SettingRow(panel,"Export","ExchangeFormat",format);
+        format.SelectionChanged += (_, _) => exchangeCsv = format.SelectedIndex == 1;
         Button(panel, "Export", () => ExportFile(format.SelectedIndex == 1, SelectedFolder()));
     }
     private void ImportFile(Category? destination)

@@ -17,7 +17,7 @@ public sealed class AccountClientTests
     public void ProfileDoesNotAskForDrive()
     {
         var flow = GoogleAuthorization.Start("client", new Uri("http://127.0.0.1:23456/"), accountOnly:true);
-        Assert.Contains("scope=openid&", flow.AuthorizationUrl.Query);
+        Assert.Contains("scope=openid email&", Uri.UnescapeDataString(flow.AuthorizationUrl.Query));
         Assert.DoesNotContain("drive", flow.AuthorizationUrl.Query);
         Assert.Contains("code_challenge_method=S256", flow.AuthorizationUrl.Query);
     }

@@ -21,7 +21,7 @@ public sealed record GoogleAuthorization(Uri AuthorizationUrl, string CodeVerifi
             ["client_id"] = clientId,
             ["redirect_uri"] = redirectUri.AbsoluteUri,
             ["response_type"] = "code",
-            ["scope"] = accountOnly ? "openid" : "openid https://www.googleapis.com/auth/drive.file",
+            ["scope"] = accountOnly ? "openid email" : "openid https://www.googleapis.com/auth/drive.file",
             ["code_challenge"] = challenge,
             ["code_challenge_method"] = "S256",
             ["state"] = state,

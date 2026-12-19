@@ -33,7 +33,9 @@ public partial class MainWindow
     {
         var client = DriveClient;
         var body = new StackPanel();
-        panel.Children.Add(body);
+        var identity = ProfileSurface(body);
+        identity.Visibility = Visibility.Collapsed;
+        panel.Children.Add(identity);
         var status = SettingsHint(panel,"ProfileLoading");
         var details = new StackPanel();
         panel.Children.Add(details);
@@ -61,40 +63,32 @@ public partial class MainWindow
                 body.Children.Clear();
                 details.Children.Clear();
                 status.Visibility = Visibility.Collapsed;
-                var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-                var top = new DockPanel();
-                DockPanel.SetDock(actions, Dock.Right);
-                top.Children.Add(actions);
-                body.Children.Add(top);
-                ProfileButton(actions,L["RefreshProfile"],()=> _ = Update());
-                ProfileButton(actions,L["AccountLogout"],Logout);
-                var plan = data.Subscription;
-                var name = plan.Plan + (plan.Status == "trial" ? " · " + L["AccountTrial"] :
-                    plan.Status == "canceled" ? " · " + L["AccountCanceled"] : "");
-                ProfileText(top,name,22).SetResourceReference(TextBlock.ForegroundProperty,"SuccessBrush");
-                if (plan.ValidUntil is {} until) ProfileText(body,string.Format(L["AccountUntil"],until.LocalDateTime));
-                var idRow = new WrapPanel();
-                body.Children.Add(idRow);
-                var copy = ProfileButton(idRow,"BRNV ID   ·   "+data.AccountId,() =>
+                identity.Visibility = Visibility.Visible;
+                BuildIdentity(body,data,()=> _ = Update(),Logout,()=> _ = Update(true),() =>
                 {
-                    try { Clipboard.SetText(data.AccountId.ToString()); }
-                    catch (System.Runtime.InteropServices.COMException) { status.Text=L["ClipboardUnavailable"]; status.Visibility=Visibility.Visible; }
+                    status.Text=L["ClipboardUnavailable"];
+                    status.Visibility=Visibility.Visible;
                 });
-                copy.ToolTip=L["CopyId"];
-                copy.Content = new StackPanel { Orientation=Orientation.Horizontal, Children={
-                    new TextBlock { Text="BRNV ID   ·   "+data.AccountId, FontSize=12 },
-                    Brnv.Desktop.Icon.Create("Copy",15) } };
                 void Apply(ProfileChange c) => _ = Update(change:c);
+                BuildInbox(details,data,Apply);
                 if (data.Team.Capacity>0 || data.Team.Members.Length>0) BuildRoster(details,data,Apply);
                 BuildRates(details,data,Apply);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 if (lifetime.IsCancellationRequested) return;
+                if (ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests })
+                {
+                    status.Text=L["MailLimit"];
+                    status.Visibility=Visibility.Visible;
+                    return;
+                }
                 details.Children.Clear();
                 body.Children.Clear();
+                identity.Visibility = Visibility.Visible;
+                status.Visibility = Visibility.Visible;
                 status.Text = L[ex is HttpRequestException { StatusCode: HttpStatusCode.Conflict }
-                    ? change is ProfileChange.Seat ? "SeatConflict" : "TrialUsed" : "AccountOffline"];
+                    ? change is ProfileChange.Trial ? "TrialUsed" : "SeatConflict" : "AccountOffline"];
                 var row = new WrapPanel();
                 body.Children.Add(row);
                 ProfileButton(row,L["RefreshProfile"],()=>ShowPage("Account"));
@@ -110,15 +104,118 @@ public partial class MainWindow
         }
     }
 
+    internal static Border ProfileSurface(UIElement child)
+    {
+        var frame = new Border { Child=child, BorderThickness=new Thickness(1),
+            CornerRadius=new CornerRadius(16), Padding=new Thickness(20) };
+        frame.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");
+        frame.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");
+        return frame;
+    }
+
+    private static Border StatusBadge(string text)
+    {
+        var label = new TextBlock { Text=text, FontSize=12, FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.Wrap };
+        label.SetResourceReference(TextBlock.ForegroundProperty,"SuccessBrush");
+        var badge = new Border { Child=label, CornerRadius=new CornerRadius(12), Padding=new Thickness(10,4,10,4),
+            VerticalAlignment=VerticalAlignment.Center, HorizontalAlignment=HorizontalAlignment.Left };
+        badge.SetResourceReference(Border.BackgroundProperty,"SuccessSoftBrush");
+        return badge;
+    }
+
+    internal void BuildIdentity(StackPanel body, ProfileDashboard data, Action refresh, Action logout, Action login, Action copyFailed)
+    {
+        var header = new DockPanel();
+        body.Children.Add(header);
+        var person = Brnv.Desktop.Icon.Create("Profile",24);
+        var avatar = new Border { Child=person, Width=46, Height=46,
+            CornerRadius=new CornerRadius(15), Margin=new Thickness(0,0,14,0) };
+        avatar.SetResourceReference(Border.BackgroundProperty,"AccentSoftBrush");
+        person.SetResourceReference(Control.ForegroundProperty,"AccentBrush");
+        header.Children.Add(avatar);
+        var actions = new WrapPanel { VerticalAlignment=VerticalAlignment.Center };
+        DockPanel.SetDock(actions,Dock.Right);
+        header.Children.Add(actions);
+        void ActionButton(string caption, string glyph, Action action)
+        {
+            var button = ProfileButton(actions,caption,action);
+            button.BorderThickness=new Thickness(1);
+            button.MinHeight=36;
+            var icon=Brnv.Desktop.Icon.Create(glyph,16);
+            icon.Margin=new Thickness(0,0,7,0);
+            button.Content=new StackPanel { Orientation=Orientation.Horizontal, Children={icon,new TextBlock { Text=caption }} };
+        }
+        ActionButton(L["RefreshProfile"],"Refresh",refresh);
+        ActionButton(L["AccountLogout"],"Logout",logout);
+        var info = new StackPanel();
+        header.Children.Add(info);
+        var row = new WrapPanel();
+        info.Children.Add(row);
+        ProfileText(row,"BRNV",20).Margin=new Thickness(0,0,10,0);
+        var plan=data.Subscription;
+        row.Children.Add(StatusBadge(plan.Plan + (plan.Status == "trial" ? " · " + L["AccountTrial"] :
+            plan.Status == "canceled" ? " · " + L["AccountCanceled"] : "")));
+        if (data.Email is {} email) ProfileText(info,email).FontWeight=FontWeights.Normal;
+        if (plan.ValidUntil is {} until) ProfileText(info,string.Format(L["AccountUntil"],until.LocalDateTime));
+        header.SizeChanged += (_,e) =>
+        {
+            bool narrow=e.NewSize.Width < 600;
+            DockPanel.SetDock(actions,narrow ? Dock.Bottom : Dock.Right);
+            actions.Margin=narrow ? new Thickness(0,10,0,0) : new Thickness();
+            avatar.VerticalAlignment=narrow ? VerticalAlignment.Top : VerticalAlignment.Center;
+        };
+        var symbol=Brnv.Desktop.Icon.Create("Copy",15);
+        var copy=ProfileButton(body,L["CopyId"],async () =>
+        {
+            try { Clipboard.SetText(data.AccountId.ToString()); }
+            catch (System.Runtime.InteropServices.COMException) { copyFailed(); return; }
+            symbol.Kind="Check";
+            await Task.Delay(1500);
+            symbol.Kind="Copy";
+        });
+        copy.HorizontalAlignment=HorizontalAlignment.Left;
+        copy.ToolTip=L["CopyId"];
+        System.Windows.Automation.AutomationProperties.SetName(copy,L["CopyId"]);
+        copy.Margin=new Thickness(0,12,0,0);
+        copy.MinHeight=32;
+        copy.BorderThickness=new Thickness(1);
+        var id = new TextBlock { Text="BRNV ID  ·  "+data.AccountId, FontSize=12, FontFamily=new System.Windows.Media.FontFamily("Consolas"),
+            Margin=new Thickness(0,0,10,0), TextWrapping=TextWrapping.Wrap };
+        id.SetResourceReference(TextBlock.ForegroundProperty,"SecondaryBrush");
+        var content=new DockPanel();
+        DockPanel.SetDock(symbol,Dock.Right);
+        content.Children.Add(symbol);
+        content.Children.Add(id);
+        copy.Content=content;
+        if (data.Email == null)
+        {
+            var verify=new StackPanel { Margin=new Thickness(0,14,0,0) };
+            body.Children.Add(verify);
+            SettingsHint(verify,"InviteLogin");
+            ProfileButton(verify,L["AccountLogin"],login).HorizontalAlignment=HorizontalAlignment.Left;
+        }
+    }
     internal void BuildRates(StackPanel root, ProfileDashboard data, Action<ProfileChange> apply)
     {
         var rates = data.Catalog;
         var business = rates.Business;
         var selected = data.Subscription.Plan == "Business" || data.Team.Capacity>0 ? "Business" : "Pro";
         bool yearly = false;
-        var periods = new WrapPanel { Margin = new Thickness(0,16,0,6) };
-        root.Children.Add(periods);
-        var choices = new UniformGrid { Rows=1, Columns=3 };
+        var heading = new DockPanel { Margin = new Thickness(0,22,0,12) };
+        root.Children.Add(heading);
+        var periods = new WrapPanel();
+        var switcher = ProfileSurface(periods);
+        switcher.Padding=new Thickness(3);
+        DockPanel.SetDock(switcher,Dock.Right);
+        heading.Children.Add(switcher);
+        ProfileText(heading,L["Subscription"],22);
+        var choices = new UniformGrid { Rows=1, Columns=3, Margin=new Thickness(-5,0,-5,0) };
+        choices.SizeChanged+=(_,e)=>
+        {
+            bool narrow=e.NewSize.Width<570;
+            choices.Columns=narrow ? 1 : 3;
+            choices.Rows=narrow ? 3 : 1;
+        };
         root.Children.Add(choices);
         var detail = new StackPanel { Margin=new Thickness(0,10,0,0) };
         root.Children.Add(detail);
@@ -128,25 +225,56 @@ public partial class MainWindow
             periods.Children.Clear();
             choices.Children.Clear();
             detail.Children.Clear();
-            ProfileButton(periods,L["PerMonth"],()=>{yearly=false;Draw();},!yearly);
-            ProfileButton(periods,L["PerYear"],()=>{yearly=true;Draw();},yearly);
+            foreach (var annual in new[]{ false,true })
+            {
+                var period=ProfileButton(periods,L[annual ? "PerYear":"PerMonth"],()=>{yearly=annual;Draw();},annual==yearly);
+                period.Margin=new Thickness(0);
+                period.MinHeight=34;
+                period.BorderThickness=new Thickness(1);
+                if (annual!=yearly)
+                {
+                    period.SetResourceReference(BackgroundProperty,"SurfaceBrush");
+                    period.SetResourceReference(BorderBrushProperty,"SurfaceBrush");
+                }
+            }
             foreach (var plan in new[]{"Free","Pro","Business"})
             {
                 var price = plan switch { "Pro" => (yearly ? rates.Pro.Yearly : rates.Pro.Monthly)/100m,
                     "Business" => business.Total(business.MinimumSeats,yearly), _ => 0m };
                 var button = ProfileButton(choices,plan,()=>{selected=plan;Draw();});
                 var card = new StackPanel();
-                ProfileText(card,plan,16);
-                ProfileText(card,plan=="Business" ? string.Format(L["FromPrice"],price) : $"$ {price:N2}",17);
+                card.SetResourceReference(TextBlock.ForegroundProperty,"TextBrush");
+                var title=new DockPanel { MinHeight=32 };
+                card.Children.Add(title);
+                if(selected==plan)
+                {
+                    var check=Brnv.Desktop.Icon.Create("Check",18);
+                    check.SetResourceReference(Control.ForegroundProperty,"AccentBrush");
+                    DockPanel.SetDock(check,Dock.Right);
+                    title.Children.Add(check);
+                }
+                ProfileText(title,plan,18);
+                var amount=ProfileText(card,plan=="Business" ? string.Format(L["FromPrice"],price) : $"$ {price:N2}",24);
+                amount.Margin=new Thickness(0,12,0,0);
+                SettingsHint(card,yearly ? "PerYear":"PerMonth");
+                var separator = new Border { Height=1, Margin=new Thickness(0,5,0,9) };
+                separator.SetResourceReference(Border.BackgroundProperty,"BorderBrush");
+                card.Children.Add(separator);
+                SettingsHint(card,"Plan"+plan).FontWeight=FontWeights.Normal;
+                if (data.Subscription.Plan==plan) card.Children.Add(StatusBadge(L["CurrentPlan"]));
                 button.Content=card;
-                button.HorizontalContentAlignment=HorizontalAlignment.Left;
+                button.Margin=new Thickness(5);
+                button.Padding=new Thickness(16);
+                button.BorderThickness=new Thickness(1);
+                button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                button.VerticalContentAlignment=VerticalAlignment.Top;
+                button.SetResourceReference(BackgroundProperty,"SurfaceBrush");
                 if (selected==plan)
                 {
                     button.SetResourceReference(BackgroundProperty,"AccentSoftBrush");
                     button.SetResourceReference(BorderBrushProperty,"AccentBrush");
                 }
             }
-            SettingsHint(detail,"Plan"+selected);
             if (selected=="Free") return;
             bool team = selected=="Business";
             if (team)
@@ -176,8 +304,17 @@ public partial class MainWindow
                 return;
             }
             var lineText = string.Format(L[team ? "TrialTeam" : "TrialPro"],team ? business.TrialDays : rates.Pro.TrialDays,business.TrialSeats);
+            var footer = new DockPanel { Margin=new Thickness(0,8,0,0) };
+            detail.Children.Add(footer);
             var actions = new WrapPanel();
-            detail.Children.Add(actions);
+            DockPanel.SetDock(actions,Dock.Right);
+            footer.Children.Add(actions);
+            var shield=Brnv.Desktop.Icon.Create("Shield",19);
+            shield.Margin=new Thickness(0,0,10,0);
+            shield.SetResourceReference(Control.ForegroundProperty,"SuccessBrush");
+            footer.Children.Add(shield);
+            SettingsHint(footer,"TrialNote").Margin=new Thickness(0,0,16,0);
+            footer.SizeChanged+=(_,e)=>DockPanel.SetDock(actions,e.NewSize.Width<710 ? Dock.Bottom : Dock.Right);
             ProfileButton(actions,lineText,() =>
             {
                 actions.Children.Clear();
@@ -185,7 +322,6 @@ public partial class MainWindow
                 ProfileButton(actions,L["Confirm"],()=>apply(new ProfileChange.Trial(team)),true);
                 ProfileButton(actions,L["Cancel"],Draw);
             },true);
-            SettingsHint(detail,"TrialNote");
         }
         Draw();
     }

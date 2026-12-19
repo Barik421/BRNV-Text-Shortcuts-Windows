@@ -39,6 +39,20 @@ public sealed class ProfileDashboardTests
     }
 
     [Fact]
+    public async Task InvitesUsePostAndReserveOnlyTheirSlots()
+    {
+        var id=Guid.NewGuid();
+        var team=new OwnedTeam(3,null,[]);
+        Assert.Equal(2,team.FirstVacancy([new(id,"employee@example.org",123,1)]));
+        var handler=new Handler();
+        using var http=new HttpClient(handler);
+        var api=new ProfileService(http);
+        await api.FetchAsync("test",new ProfileChange.Invite(1,null,"employee@example.org"),default);
+        await api.FetchAsync("test",new ProfileChange.Reply(id,"accept"),default);
+        Assert.Equal(["POST /v1/team/invite","GET /v1/profile","POST /v1/team/respond","GET /v1/profile"],handler.Calls);
+    }
+
+    [Fact]
     public async Task OnlyExplicitChangesWriteAndRefresh()
     {
         var handler=new Handler();

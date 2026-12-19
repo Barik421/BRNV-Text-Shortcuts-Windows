@@ -39,7 +39,7 @@ Identical retries return duplicate. Conflicting revisions, changed event IDs' pa
 
 ## Before launch
 
-For this preview the ignored wrangler.live.local.jsonc file selects the remote D1 ID, workers.dev and the desktop Google client ID. Keep wrangler.jsonc local. Use the private config explicitly for remote migrations and deployments. Before general release separate production from staging. Require HTTPS, request limits and redacted infrastructure logs. Check deletion, retention, recovery, identity switching and real Google sign-in. Windows uses browser sign-in with openid and PKCE. Windows reads GET /v1/profile for personal access, remaining trial eligibility, price tiers and the owner roster. Confirming a trial or seat change sends one mutation followed by a fresh read. Reopen Profile to reconcile an interrupted request. The free desktop provider remains active. Verify provider events and offline access policy before enforcing paid features. Do not grant paid access from local flags or synced files.
+For this preview the ignored wrangler.live.local.jsonc file selects the remote D1 ID, workers.dev and the desktop Google client ID. Keep wrangler.jsonc local. Use the private config explicitly for remote migrations and deployments. Before general release separate production from staging. Require HTTPS, request limits and redacted infrastructure logs. Check deletion, retention, recovery, identity switching and real Google sign-in. Windows uses browser sign-in with openid, email and PKCE. Windows reads GET /v1/profile for personal access, remaining trial eligibility, price tiers and the owner roster. Confirming a trial or seat change sends one mutation followed by a fresh read. Reopen Profile to reconcile an interrupted request. The free desktop provider remains active. Verify provider events and offline access policy before enforcing paid features. Do not grant paid access from local flags or synced files.
 
 Track [Worker request and CPU limits](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 row and storage limits](https://developers.cloudflare.com/d1/platform/pricing/). Check CPU on cold key fetches and read cost for long subscription histories before public rollout. Avoid API calls on each expansion.
 
@@ -63,4 +63,19 @@ All remaining routes require a registered account and the same Google authentica
 - PUT /v1/team/seat accepts application/json up to 512 bytes. Supply slot (1-based), previous (current holder UUID or null for a vacancy) and memberId (registered BRNV UUID or null to release). For example, assign slot 1 with `{"slot":1,"previous":null,"memberId":"<employee UUID>"}`. Transfer in one request by supplying both UUIDs. The authenticated owner determines the team. On 409 refresh the roster. A member can occupy only one slot per team.
 - If capacity shrinks, slots above capacity are inactive. Assignments remain and reactivate if capacity returns. Owners can remove stale assignments while inactive. Multiple Business grants use the largest active capacity.
 
-Direct assignment by UUID is for local testing. Before production add invitation acceptance, member departure, trial abuse controls and a review of inactive seats before renewal. No Free usage quotas are enforced.
+Direct assignment by UUID is for local testing. Before production add member departure, trial abuse controls and a review of inactive seats before renewal. No Free usage quotas are enforced.
+
+## Team invitations
+
+POST /v1/team/invite accepts slot, previous (null for a vacancy) and email. POST /v1/team/respond accepts id and action (accept, decline or cancel). GET /v1/profile includes email and invitations.sent / invitations.inbox. Only verified Google email claims enable address matching. Session identity remains the Google subject. The invited address must match exactly after trimming and lowercasing. The server attempts automatic notification after reserving a seat when mailReady is true.
+
+Migration 0003 adds reservations and the accepted address on each seat. The server checks availability, current holder and Business capacity again on acceptance. Scheduled cleanup runs at 03:17 UTC. Keep triggers in the deployment config.
+
+### Transactional mail
+
+Apply migration 0004 before deploying. Without mail settings, in-app invitations continue working. Configure one transport only. Never commit credentials or send them to desktop clients.
+
+- For Brevo, verify the sender and enable transactional mail. Use Wrangler secret put for INVITE_FROM and BREVO_API_KEY with the live config, entering each value at the prompt. Never set secrets on the command line.
+- For Cloudflare Email Sending, use a verified sending domain, INVITE_FROM and a send_email binding named EMAIL. The free plan is restricted to account-verified destination addresses. A binding takes precedence over Brevo.
+- POST /v1/team/retry takes the invitation id and optional language. Only the original owner with the same verified email can retry. Accepted messages cannot be resubmitted. No automatic replay of old invitations occurs when enabling a sender. An uncertain timeout requires a 15 minute wait. Provider acceptance does not prove delivery.
+- Limits over 24 hours are 3 attempts per recipient, 100 per owner and 300 for the service, with a minimum 60 seconds between attempts per recipient. Use an isolated test configuration with synthetic addresses to test failures and duplicates. Do not send live tests without recipient authorization.

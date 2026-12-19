@@ -22,7 +22,7 @@ export async function team(db, owner, now = Date.now()) {
     db.prepare(`SELECT seats,period,status,valid_until FROM access_terms
       WHERE account_id=? AND plan='Business' AND valid_until>? AND seats IS NOT NULL
       ORDER BY seats DESC, valid_until DESC LIMIT 1`).bind(owner,now),
-    db.prepare("SELECT slot,member_id AS memberId FROM team_seats WHERE owner_id=? ORDER BY slot").bind(owner)
+    db.prepare("SELECT slot,member_id AS memberId,invited_email AS email FROM team_seats WHERE owner_id=? ORDER BY slot").bind(owner)
   ]);
   const term = terms.results[0];
   const capacity = term?.seats ?? 0;
@@ -48,8 +48,9 @@ export async function changeSeat(db, owner, input, now = Date.now()) {
     return "invalid_seat";
 
   const result = memberId === null
-    ? await db.prepare("DELETE FROM team_seats WHERE owner_id=? AND slot=? AND member_id=?")
-        .bind(owner,slot,previous).run()
+    ? await db.prepare(`DELETE FROM team_seats WHERE owner_id=?1 AND slot=?2 AND member_id=?3
+        AND NOT EXISTS (SELECT 1 FROM team_invitations WHERE owner_id=?1 AND slot=?2 AND expires_at>?4)`)
+        .bind(owner,slot,previous,now).run()
     : await db.prepare(`
         INSERT INTO team_seats(owner_id,slot,member_id)
         SELECT ?1,?2,?3 WHERE EXISTS (SELECT 1 FROM accounts WHERE id=?3)
@@ -57,7 +58,8 @@ export async function changeSeat(db, owner, input, now = Date.now()) {
             WHERE account_id=?1 AND plan='Business' AND valid_until>?4 AND seats>=?2)
           AND NOT EXISTS (SELECT 1 FROM team_seats WHERE owner_id=?1 AND member_id=?3)
           AND (SELECT member_id FROM team_seats WHERE owner_id=?1 AND slot=?2) IS ?5
-        ON CONFLICT(owner_id,slot) DO UPDATE SET member_id=excluded.member_id
+          AND NOT EXISTS (SELECT 1 FROM team_invitations WHERE owner_id=?1 AND slot=?2 AND expires_at>?4)
+        ON CONFLICT(owner_id,slot) DO UPDATE SET member_id=excluded.member_id,invited_email=NULL
       `).bind(owner,slot,memberId,now,previous).run();
   return result.meta.changes === 1 ? "updated" : "seat_conflict";
 }

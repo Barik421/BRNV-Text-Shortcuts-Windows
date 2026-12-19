@@ -12,7 +12,9 @@ public partial class MainWindow
 
     private void BuildProfile()
     {
-        BuildDashboard(SettingsCard("Subscription", "Profile"));
+        var dashboard = new StackPanel { Margin = new Thickness(0,0,0,20) };
+        Page.Children.Add(dashboard);
+        BuildDashboard(dashboard);
         var account = SettingsCard("DriveTitle", "Shield");
         var configured = File.Exists(DriveClient) && File.Exists(DriveHelper);
         var connected = File.Exists(AuthPath);

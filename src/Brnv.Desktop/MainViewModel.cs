@@ -30,6 +30,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         public string Name => Model.Name;
         public string DisplayName => Number > 0 ? $"{Number}. {Name}" : Name;
         public string Trigger => string.Join("  ·  ", Model.Triggers());
+        public string Preview => Text.ReplaceLineEndings(" ");
         public string Text { get { var text = TemplateField.Display(Model.Text); return text.Length <= 240 ? text : text[..(char.IsHighSurrogate(text[239]) ? 239 : 240)] + "…"; } }
         public long UsageCount => Model.UsageCount;
         public bool Enabled => Model.Enabled;
@@ -38,6 +39,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ObservableCollection<ShortcutRow> Items { get; private set; } = [];
     private List<Shortcut> cachedShortcuts = [];
     private Dictionary<Guid, string> folderNames = [];
+    public int TotalCount => cachedShortcuts.Count;
+    public int FavoriteCount { get; private set; }
+    public int FolderCount => folderNames.Count;
+    public string SearchKey => Preferences.SearchKey;
+    public record FolderChoice(Guid? Id, string Name, bool Active);
+    public IReadOnlyList<FolderChoice> FolderChoices { get; private set; } = [];
+    public FolderChoice? ActiveFolder => FolderChoices.FirstOrDefault(x=>x.Active);
+    public bool ManyFolders => FolderCount > 5;
+    public IReadOnlyList<FolderChoice> FolderChips => ManyFolders ? [] : FolderChoices;
+    public bool ExpansionActive => Preferences.Enabled;
     public ObservableCollection<Category> Categories { get; } = [];
     public ShortcutRow? SelectedRow { get; set; }
     public Shortcut? Selected => SelectedRow?.Model;
@@ -70,16 +81,32 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action? Changed;
     public MainViewModel(Repository repository, Settings settings) { this.repository = repository; Preferences = settings; Refresh(); }
-    public void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
+    public void Notify([CallerMemberName] string? name = null)
+    {
+        PropertyChanged?.Invoke(this, new(name));
+        if (name==nameof(Status)) PropertyChanged?.Invoke(this,new(nameof(ExpansionActive)));
+    }
     public void Refresh(bool reload = true)
     {
         if (reload)
         {
             cachedShortcuts = repository.Shortcuts();
+            FavoriteCount = cachedShortcuts.Count(x=>x.Favorite);
             var folders = repository.Categories();
             folderNames = folders.ToDictionary(x => x.Id, x => x.Name);
             Categories.Clear(); Categories.Add(new(Guid.Empty, L["None"]));
-            foreach (var c in folders.OrderBy(x => x.Name)) Categories.Add(c);
+            foreach (var c in folders.OrderByDescending(x=>x.Pinned).ThenBy(x => x.Name)) Categories.Add(c);
+            if (Section is "All" or "Favorites" && category is Guid id && !folderNames.ContainsKey(id)) category=null;
+            Notify(nameof(TotalCount)); Notify(nameof(FavoriteCount)); Notify(nameof(FolderCount)); Notify(nameof(SearchKey));
+        }
+        if (reload || FolderChoices.FirstOrDefault(x=>x.Active)?.Id != category)
+        {
+            FolderChoices = folderNames.Count == 0 ? [] :
+                [new(null,L[Section=="Favorites" ? "Favorites":"All"],category==null), .. Categories.Skip(1).Select(c=>new FolderChoice(c.Id,c.Name,c.Id==category))];
+            Notify(nameof(FolderChoices));
+            Notify(nameof(ManyFolders));
+            Notify(nameof(FolderChips));
+            Notify(nameof(ActiveFolder));
         }
         var all = cachedShortcuts;
         IEnumerable<Shortcut> selected = all.Where(x => (x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) || x.Triggers().Any(t => t.Contains(search, StringComparison.OrdinalIgnoreCase)) || x.Text.Contains(search, StringComparison.CurrentCultureIgnoreCase)) && (!category.HasValue || x.CategoryId == category) && (filter == 0 || x.Enabled == (filter == 1)));

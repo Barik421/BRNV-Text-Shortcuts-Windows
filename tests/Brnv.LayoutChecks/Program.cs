@@ -22,23 +22,331 @@ internal static class Program
         {
             var app = new LayoutApp();
             app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Brnv.Desktop;component/Theme.xaml", UriKind.Relative) });
-            using var repository = new Repository(database);
+            var clock=new LayoutClock();
+            using var repository = new Repository(database, args.Contains("--sections") ? clock : TimeProvider.System);
             repository.Save(new Shortcut { Name = "Synthetic long shortcut name for layout checks", Trigger = ";layout", Text = "Synthetic multiline text\nUnicode: 🙂 Україна", Favorite = true });
             Localization.Current.SetLanguage("uk");
             var vm = new MainViewModel(repository, new Settings { CloseToTray = true });
+            if (args.Contains("--sections"))
+            {
+                var window=new MainWindow(vm,repository,app);
+                var l=Localization.Current;
+                var browser=(FrameworkElement)window.FindName("FolderBrowser");
+                var other=(FrameworkElement)window.FindName("Other");
+                var host=(FrameworkElement)window.FindName("EditorHost");
+                void Capture(string title)
+                {
+                    window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                    foreach(var target in new[]{browser,other,host})
+                    {
+                        target.BeginAnimation(UIElement.OpacityProperty,null);
+                        target.RenderTransform=Transform.Identity;
+                    }
+                    window.UpdateLayout();
+                    foreach(var bar in Descendants(other).OfType<Border>().Where(b=>b.HasAnimatedProperties))
+                        bar.BeginAnimation(FrameworkElement.HeightProperty,null);
+                    window.UpdateLayout();
+                    var shot=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
+                    shot.Render(window);
+                    var png=new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(shot));
+                    using var file=File.Create(Path.Combine(output,title+".png")); png.Save(file);
+                }
+                window.Show();
+                app.ApplyPalette(true);
+                window.ShowPage("Categories");
+                Capture("folders-empty");
+                window.ShowPage("Trash");
+                Capture("trash-empty");
+                var series=new[]{4,6,3,7,5,8,2};
+                var snippets=new[]{"Вітання клієнта","Підпис підтримки","Реквізити оплати","Статус замовлення","Повернення коштів"}
+                    .Select((name,i)=>new Shortcut { Name=name,Trigger=";"+new[]{"hi","sig","pay","status","refund"}[i],
+                        Text="Дякуємо за звернення. Ваш запит отримано, відповідь надійде найближчим часом.",UsageCount=140-i*25 }).ToArray();
+                foreach(var snippet in snippets) repository.Save(snippet);
+                for(int d=0;d<7;d++) for(int n=0;n<series[d];n++)
+                    repository.RecordUsage(snippets[d%5].Id,"layout",DateTimeOffset.Now.AddDays(d-6));
+                foreach(var title in new[]{"Підтримка","Листування","Договори","Звіти","Повернення коштів","Робота","Службові відповіді","Архів","Навчання","Фінанси"})
+                {
+                    var group=repository.CreateFolder(title,title=="Підтримка" ? snippets.Select(s=>s.Id).ToArray() : []);
+                    if(title=="Підтримка") repository.PinFolders([group.Id],true);
+                }
+                clock.Now=DateTimeOffset.UtcNow.AddDays(-29).AddHours(-3);
+                foreach(var label in new[]{"Нагадування про зустріч","Робочий підпис","Вітання колеги","Підтвердження оплати для корпоративних клієнтів"})
+                {
+                    var deleted=new Shortcut { Name=label,Trigger=";"+label.Split(' ')[0],Text="Test" };
+                    repository.Save(deleted); repository.Delete(deleted); clock.Now=clock.Now.AddDays(8);
+                }
+                clock.Now=DateTimeOffset.UtcNow;
+                repository.DeleteFolder(repository.CreateFolder("Тимчасові нотатки",[]).Id);
+                foreach(var dark in new[]{true,false})
+                {
+                    window.Width=dark ? 1200 : 900; window.Height=dark ? 820 : 600;
+                    app.ApplyPalette(dark);
+                    foreach(var page in new[]{"Statistics","Trash","Categories"})
+                    {
+                        window.ShowPage(page);
+                        Capture(page+(dark ? "-dark":"-light"));
+                        if(page=="Trash" && !Descendants(other).OfType<TextBlock>().Any(x=>x.Text==l["TrashSoon"]))
+                            throw new InvalidOperationException("Missing expiry warning");
+                        if(page!="Statistics") continue;
+                        foreach(var expected in new[]{30,8,12,7})
+                        {
+                            var key=expected switch {30=>"PeriodMonth",8=>"PeriodWeeks",12=>"PeriodYear",_=>"PeriodWeek"};
+                            Descendants(other).OfType<RadioButton>().Single(b=>Equals(b.Content,l[key])).IsChecked=true;
+                            window.UpdateLayout();
+                            if(Descendants(other).OfType<UsageChart>().Single().Children.OfType<UniformGrid>().Single().Columns!=expected)
+                                throw new InvalidOperationException("Statistics period");
+                        }
+                    }
+                }
+                void ClickFolder(string key)
+                {
+                    Descendants(browser).OfType<Button>().Single(b=>Equals(b.Content,l[key])).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                }
+                Descendants(browser).OfType<TextBox>().Single().Text="Догов";
+                ClickFolder("SelectMode"); ClickFolder("SelectAll"); ClickFolder("PinFolders");
+                if(repository.Categories().Count(c=>c.Pinned)!=2) throw new InvalidOperationException("Select only filtered folders");
+                ClickFolder("NewCategory");
+                Capture("new-folder");
+                Descendants(host).OfType<TextBox>().First().Text="Тести";
+                Descendants(host).OfType<CheckBox>().First().IsChecked=true;
+                Descendants(host).OfType<Button>().Single(b=>b.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(vm.Section!="Folder" || vm.Items.Count!=1) throw new InvalidOperationException("Folder assignment");
+                window.ShowPage("Trash"); window.UpdateLayout();
+                var before=repository.Trash().Count;
+                Descendants(other).OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(repository.Trash().Count!=before-1) throw new InvalidOperationException("Trash restore");
+                window.ShowPage("Statistics");
+                window.UpdateLayout();
+                var reset=Descendants(other).OfType<Button>().Single(b=>Equals(b.Content,l["ResetStats"]));
+                reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                ((Button)window.FindName("CancelOperation")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(repository.Usage().Count==0) throw new InvalidOperationException("Reset on cancel");
+                reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var shortcutCount=repository.Shortcuts().Count;
+                ((Button)window.FindName("AcceptOperation")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(repository.Usage().Count!=0 || repository.Shortcuts().Count!=shortcutCount)
+                    throw new InvalidOperationException("Reset must preserve shortcuts");
+                window.Hide();
+                Console.WriteLine("PASS: charts, filtered selection, folder creation, expiry warning and restore");
+                return;
+            }
+            if (args.Contains("--studio"))
+            {
+                var window=new MainWindow(vm,repository,app);
+                var l=Localization.Current;
+                var host=(FrameworkElement)window.FindName("EditorHost");
+                var settings=(ScrollViewer)window.FindName("Other");
+                void Capture(string title)
+                {
+                    window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                    foreach (var target in new FrameworkElement[]{host,settings})
+                    {
+                        target.BeginAnimation(UIElement.OpacityProperty,null);
+                        target.RenderTransform=Transform.Identity;
+                    }
+                    window.UpdateLayout();
+                    var shot=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
+                    shot.Render(window);
+                    var png=new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(shot));
+                    using var file=File.Create(Path.Combine(output,title+".png"));
+                    png.Save(file);
+                }
+                var sample=new Shortcut { Name="Запит деталей звернення", Trigger=";bug", Aliases=[";logs"],
+                    Text="Вітаємо, ⟦name⟧!\n\nДякуємо за звернення до підтримки BRNV. Щоб ми могли відтворити помилку, надішліть, будь ласка, такі дані.\n\n• Версія Windows\n• Знімок екрана\n• Короткий опис дій перед збоєм\n\nЗ повагою,\nкоманда BRNV" };
+                repository.Save(sample);
+                window.Show();
+                foreach (var dark in new[]{true,false})
+                {
+                    app.ApplyPalette(dark);
+                    var theme=dark ? "dark" : "light";
+                    window.Width=dark ? 1200 : 900;
+                    window.Height=dark ? 820 : 600;
+                    window.ShowPage("All");
+                    window.UpdateLayout();
+                    Descendants(window).OfType<Button>().Single(b=>b.Tag is Shortcut s && s.Id==sample.Id && Equals(b.ToolTip,l["Edit"]))
+                        .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Capture("editor-"+theme);
+                    var save=Descendants(host).OfType<Button>().Single(b=>b.IsDefault);
+                    AssertInside(window,save);
+                    var preview=Descendants(host).OfType<Button>().Single(b=>Equals(b.Content,l["ShowPreview"]));
+                    preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    var outputBox=Descendants(host).OfType<RichTextBox>().Single(b=>b.IsReadOnly);
+                    var inputBox=Descendants(host).OfType<RichTextBox>().Single(b=>!b.IsReadOnly);
+                    if (!outputBox.IsVisible || (outputBox.TranslatePoint(new Point(),window).X>inputBox.TranslatePoint(new Point(),window).X+200)!=dark)
+                        throw new InvalidOperationException("Preview pane position");
+                    var previewFrame=(Border)((FrameworkElement)outputBox.Parent).Parent;
+                    previewFrame.BeginAnimation(UIElement.OpacityProperty,null);
+                    previewFrame.RenderTransform=Transform.Identity;
+                    Capture("preview-"+theme);
+                    save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if(vm.Section!="All" || repository.Shortcuts().Single(s=>s.Id==sample.Id).Text!=sample.Text)
+                        throw new InvalidOperationException("Editor save");
+                    window.ShowPage("Settings");
+                    Capture("settings-"+theme);
+                    var themes=Descendants(settings).OfType<RadioButton>().ToArray();
+                    if(themes.Length!=3) throw new InvalidOperationException("Theme control");
+                    themes[1].IsChecked=true;
+                    if(!themes[1].IsChecked.GetValueOrDefault() || themes.Count(t=>t.IsChecked==true)!=1)
+                        throw new InvalidOperationException("Theme selection");
+                    var addApp=Descendants(settings).OfType<Button>().Single(b=>Equals(b.Content,l["AddApplication"]));
+                    addApp.BringIntoView();
+                    Capture("exceptions-"+theme);
+                    var excluded=Descendants(settings).OfType<TextBox>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)==l["Exclusions"]);
+                    var first=excluded.Text.Split(';').First();
+                    var remove=Descendants(settings).OfType<Button>().Single(b=>Equals(b.ToolTip,l["Delete"]+" · "+first));
+                    remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var draft=(Settings)excluded.GetBindingExpression(TextBox.TextProperty)!.ResolvedSource;
+                    if(draft.ExcludedApps.Split(';').Contains(first) || !vm.Preferences.ExcludedApps.Split(';').Contains(first))
+                        throw new InvalidOperationException("Exclusion must only change draft before save");
+                    settings.ScrollToEnd();
+                    Capture("settings-data-"+theme);
+                    AssertInside(window,(FrameworkElement)window.FindName("SaveSettingsHeader"));
+                }
+                window.Hide();
+                Console.WriteLine("PASS: responsive editor, preview, save and settings");
+                return;
+            }
+            if (args.Contains("--library"))
+            {
+                var mail=repository.CreateFolder("Листування",[]);
+                var work=repository.CreateFolder("Робота",[]);
+                var support=repository.CreateFolder("Підтримка",[]);
+                var examples = new[] {
+                    ("Підпис для листів","/sig","З повагою, Олександр Коваленко · BRNV",mail,248),
+                    ("Запрошення на зустріч","/meet","Зустрінемося завтра о 10:00. До зустрічі!",work,164),
+                    ("Деталі звернення",";bug","Надішліть версію програми та знімок екрана.",support,87),
+                    ("Подяка",";ty","Дякую за допомогу! Гарного дня 🙂",mail,72),
+                    ("Статус замовлення",";order","Ваше замовлення вже в дорозі.",support,65),
+                    ("Щотижневий звіт",";report","Результати тижня\nПлани на наступний тиждень",work,53),
+                    ("Відпустка",";away","Повернуся в понеділок.",mail,12)
+                };
+                foreach (var (name,trigger,text,group,uses) in examples)
+                    repository.Save(new Shortcut { Name=name,Trigger=trigger,Text=text,CategoryId=group.Id,
+                        UsageCount=uses,Enabled=uses!=12,Favorite=uses>100,Pinned=uses==248 });
+                vm.Sort=1;
+                var window=new MainWindow(vm,repository,app);
+                var menu=(Button)window.FindName("FolderSelector");
+                var query=(TextBox)window.FindName("FolderQuery");
+                var results=(ListBox)window.FindName("FolderResults");
+                void Pick(Button anchor, string search, Guid? id)
+                {
+                    anchor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                    query.Text=search;
+                    if (results.SelectedItem is not MainViewModel.FolderChoice choice || choice.Id!=id)
+                        throw new InvalidOperationException($"Folder search failed: items={results.Items.Count}, open={((Popup)window.FindName("FolderPopup")).IsOpen}, marked={vm.MarkedCount}, query matches={vm.Categories.Count(f=>f.Name.Contains(search,StringComparison.CurrentCultureIgnoreCase))}");
+                    query.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                        PresentationSource.FromVisual(query), 0, System.Windows.Input.Key.Enter)
+                        { RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+                    window.UpdateLayout();
+                }
+                window.ShowPage("All");
+                window.Show();
+                foreach (var dark in new[]{true,false})
+                {
+                    app.ApplyPalette(dark);
+                    window.Width=dark ? 1200 : 900;
+                    window.Height=820;
+                    window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                    var view=(FrameworkElement)window.FindName("Library");
+                    view.BeginAnimation(UIElement.OpacityProperty,null);
+                    view.RenderTransform=Transform.Identity;
+                    window.UpdateLayout();
+                    if(vm.TotalCount!=8 || vm.FavoriteCount!=3 || vm.FolderCount!=3)
+                        throw new InvalidOperationException("Library counts");
+                    var shot=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
+                    shot.Render(window);
+                    var png=new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(shot));
+                    using var file=File.Create(Path.Combine(output,dark ? "library-dark.png":"library-light.png"));
+                    png.Save(file);
+                    if (!dark)
+                    {
+                        if (!menu.IsVisible) throw new InvalidOperationException("Missing compact folder menu");
+                        Pick(menu,"обот",work.Id);
+                        window.UpdateLayout();
+                        if (vm.Items.Count!=2 || vm.CategoryFilter!=work.Id) throw new InvalidOperationException("Compact folder filter");
+                        Pick(menu,vm.L["All"],null);
+                        window.UpdateLayout();
+                        if (vm.Items.Count!=8) throw new InvalidOperationException("Clearing compact folder filter");
+                    }
+                }
+                window.Width=1200;
+                window.UpdateLayout();
+                var chip=Descendants(window).OfType<Button>().Single(b=>b.DataContext is MainViewModel.FolderChoice choice && choice.Id==mail.Id);
+                chip.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(vm.Items.Count!=3 || vm.Items.Any(i=>i.Model.CategoryId!=mail.Id)) throw new InvalidOperationException("Folder filter");
+                window.ShowPage("Favorites");
+                window.UpdateLayout();
+                if(vm.Items.Count!=3 || vm.CategoryFilter!=null) throw new InvalidOperationException("Folder filter leaked");
+                var enable=Descendants(window).OfType<CheckBox>().First(box=>box.Tag is Shortcut);
+                var target=(Shortcut)enable.Tag;
+                enable.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (repository.Shortcuts().Single(x=>x.Id==target.Id).Enabled || vm.HasMarked)
+                    throw new InvalidOperationException("Activation switch should only disable the target shortcut");
+                for (int n=4;n<=100;n++) repository.CreateFolder($"Проєкт {n:D3}",[]);
+                window.ShowPage("All");
+                window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                window.UpdateLayout();
+                if (!menu.IsVisible || vm.FolderChips.Count!=0 || vm.FolderCount!=100)
+                    throw new InvalidOperationException("Large folder list should use search");
+                var last=vm.FolderChoices.Single(f=>f.Name=="Проєкт 100");
+                vm.IsSelecting=true;
+                vm.Items[0].Marked=vm.Items[1].Marked=true;
+                window.UpdateLayout();
+                var move=Descendants(window).OfType<Button>().Single(b=>Equals(b.Content,vm.L["MoveSelected"]));
+                Pick(move,"ЄКТ 100",last.Id);
+                vm.IsSelecting=false;
+                Pick(menu,"100",last.Id);
+                if (vm.Items.Count!=2 || vm.Items.Any(i=>i.Model.CategoryId!=last.Id))
+                    throw new InvalidOperationException("Bulk move through folder search");
+                var rowMove=Descendants(window).OfType<Button>().First(b=>b.Tag is Shortcut && Equals(b.ToolTip,last.Name));
+                Pick(rowMove,"обот",work.Id);
+                if (vm.Items.Count!=1 || repository.Shortcuts().Count(s=>s.CategoryId==last.Id)!=1)
+                    throw new InvalidOperationException("Single move through folder search");
+                window.Hide();
+                Console.WriteLine("PASS: library themes, counts and folder filter");
+                return;
+            }
             if (args.Contains("--profile"))
             {
                 var window = new MainWindow(vm, repository, app) { Width=980, Height=760 };
                 window.ShowPage("Statistics");
+                vm.Section="Account";
+                window.SelectNavigation(vm.Section);
+                window.UpdateLabels();
                 var page=(StackPanel)window.FindName("Page");
                 page.Children.Clear();
                 var dashboard=new ProfileDashboard(Guid.NewGuid(),new("Free","free",null),
                     new(5,DateTimeOffset.UtcNow.AddDays(30),[]),
-                    new(new(399,3499,14),new(5,30,5,[new(1,549,4999),new(20,499,4499)])),true,false);
+                    new(new(399,3499,14),new(5,30,5,[new(1,549,4999),new(20,499,4499)])),true,false,"owner@example.org");
                 var actions=new List<ProfileChange>();
-                window.BuildRoster(page,dashboard,actions.Add);
-                window.BuildRates(page,dashboard,actions.Add);
+                var identity = new StackPanel();
+                page.Children.Add(MainWindow.ProfileSurface(identity));
+                window.BuildIdentity(identity,dashboard,()=>{},()=>{},()=>{},()=>{});
+                window.BuildRates(page,dashboard with { Team=new(0,null,[]) },actions.Add);
                 window.Show();
+                foreach (var dark in new[]{true,false})
+                {
+                    app.ApplyPalette(dark);
+                    window.Width=dark ? 1200 : 900;
+                    window.Height=860;
+                    window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                    window.UpdateLayout();
+                    var rateGrid=Descendants(page).OfType<UniformGrid>().Single(g=>g.Children.Count==3);
+                    if (rateGrid.ActualWidth<=0 || rateGrid.Children.Cast<Button>().Any(b=>b.ActualWidth<180))
+                        throw new InvalidOperationException("Plan cards too narrow");
+                    var shot=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
+                    shot.Render(window);
+                    var png=new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(shot));
+                    using var file=File.Create(Path.Combine(output,dark ? "profile-dark.png":"profile-light.png"));
+                    png.Save(file);
+                }
+                window.BuildRoster(page,dashboard,actions.Add);
                 void Click(string text)
                 {
                     window.UpdateLayout();
@@ -60,6 +368,16 @@ internal static class Program
                 if (actions.Count!=2 || actions[0] is not ProfileChange.Trial {Business:false} ||
                     actions[1] is not ProfileChange.Seat { Slot:1 } seat || seat.MemberId!=dashboard.AccountId)
                     throw new InvalidOperationException("Profile controls");
+                Click(l["AssignSeat"]);
+                var email=Descendants(page).OfType<TextBox>().Single(b=>b.MaxLength==254);
+                email.Text="employee@example.org";
+                Click(l["InviteNow"]);
+                var incoming=new TeamInvitation(Guid.NewGuid(),"owner@example.org",DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeMilliseconds());
+                window.BuildInbox(page,dashboard with { Invitations=new([], [incoming]) },actions.Add);
+                Click(l["JoinTeam"]);
+                if (actions.Count!=4 || actions[2] is not ProfileChange.Invite { Email:"employee@example.org" } ||
+                    actions[3] is not ProfileChange.Reply {Action:"accept"} reply || reply.Id!=incoming.Id)
+                    throw new InvalidOperationException("Invitation controls");
                 window.Hide();
                 Console.WriteLine("PASS: profile confirmation, pricing selection and seat assignment");
                 return;
@@ -98,7 +416,7 @@ internal static class Program
                 {
                     list.ScrollIntoView(rows[index]); testWindow.UpdateLayout();
                     var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(rows[index]);
-                    if (index < 2) Descendants(item).OfType<CheckBox>().Single().IsChecked = true;
+                    if (index < 2) SelectionBox(item).IsChecked = true;
                     else list.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
                         { RoutedEvent = UIElement.MouseLeftButtonUpEvent, Source = item });
                     if (vm.MarkedCount != index + 1 || vm.Items.Count != 3 || list.Items.Count != 3)
@@ -109,7 +427,7 @@ internal static class Program
                     list.SelectedItem = row; list.ScrollIntoView(row); testWindow.UpdateLayout();
                     var item = list.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
                     if (item == null || !ReferenceEquals(item.DataContext, row)) throw new InvalidOperationException("Row container lost its identity.");
-                    var check = Descendants(item).OfType<CheckBox>().Single(); check.IsChecked = false; check.IsChecked = true;
+                    var check = SelectionBox(item); check.IsChecked = false; check.IsChecked = true;
                     if (vm.MarkedCount != 3) throw new InvalidOperationException("Toggling one row changed another selection.");
                 }
                 if (repository.Shortcuts().Count != 3) throw new InvalidOperationException("Selection changed stored data.");
@@ -147,7 +465,7 @@ internal static class Program
             selectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (vm.MarkedCount != 1) throw new InvalidOperationException("Select-all button failed.");
             navigationWindow.UpdateLayout();
-            var checkbox = Descendants(library).OfType<CheckBox>().First();
+            var checkbox = SelectionBox(library);
             if (checkbox.IsChecked != true) throw new InvalidOperationException("Selection checkbox did not reflect select-all.");
             checkbox.IsChecked = false;
             if (vm.HasMarked) throw new InvalidOperationException("Checkbox did not clear selection.");
@@ -164,14 +482,14 @@ internal static class Program
                 repository.CreateFolder("Another synthetic folder", []); navigationWindow.ShowPage("Categories"); navigationWindow.UpdateLayout();
                 void FolderAction(string key)
                 {
-                    var page = (FrameworkElement)navigationWindow.FindName("Page");
+                    var page = (FrameworkElement)navigationWindow.FindName("FolderBrowser");
                     Descendants(page).OfType<Button>().Single(b => Equals(b.Content, Localization.Current[key])).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     navigationWindow.UpdateLayout();
                 }
                 FolderAction("SelectMode"); FolderAction("SelectAll"); FolderAction("PinFolders");
                 if (repository.Categories().Any(c => !c.Pinned)) throw new InvalidOperationException("Folder bulk pin failed.");
                 FolderAction("SelectAll");
-                var other = (UIElement)navigationWindow.FindName("Other"); other.BeginAnimation(UIElement.OpacityProperty, null); other.RenderTransform = Transform.Identity;
+                var other = (UIElement)navigationWindow.FindName("FolderBrowser"); other.BeginAnimation(UIElement.OpacityProperty, null); other.RenderTransform = Transform.Identity;
                 bitmap = new RenderTargetBitmap(1200, 820, 96, 96, PixelFormats.Pbgra32); bitmap.Render(navigationWindow);
                 encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using (var stream = File.Create(Path.Combine(output, "folder-selection.png"))) encoder.Save(stream);
@@ -247,6 +565,13 @@ internal static class Program
             var child = VisualTreeHelper.GetChild(root, i); yield return child;
             foreach (var descendant in Descendants(child)) yield return descendant;
         }
+    }
+    private static CheckBox SelectionBox(DependencyObject root) => Descendants(root).OfType<CheckBox>()
+        .Single(box=>box.GetBindingExpression(CheckBox.IsCheckedProperty)?.ParentBinding.Path.Path==nameof(MainViewModel.ShortcutRow.Marked));
+    private sealed class LayoutClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }=DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow()=>Now;
     }
     private sealed class LayoutApp : App { protected override void OnStartup(StartupEventArgs e) { } }
 }

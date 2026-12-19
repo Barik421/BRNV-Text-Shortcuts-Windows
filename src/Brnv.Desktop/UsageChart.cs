@@ -13,12 +13,12 @@ public sealed class UsageChart : Grid
 {
     public UsageChart(IReadOnlyList<UsageBucket> points, bool monthly)
     {
-        Height = 250;
-        Margin = new Thickness(0, 18, 0, 0);
+        Height = 172;
+        Margin = new Thickness(0, 16, 0, 0);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
         ColumnDefinitions.Add(new ColumnDefinition());
         var maximum = Math.Max(4, Math.Ceiling(points.Max(x => x.Count) / 4.0) * 4);
-        const double plotHeight = 192;
+        const double plotHeight = 140;
         var axis = new Canvas { Height = plotHeight, VerticalAlignment = VerticalAlignment.Top };
         Children.Add(axis);
         var plot = new Grid { Height = plotHeight, VerticalAlignment = VerticalAlignment.Top };
@@ -39,22 +39,25 @@ public sealed class UsageChart : Grid
             bucket.RowDefinitions.Add(new RowDefinition { Height = new GridLength(plotHeight) });
             bucket.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var date = point.Start.ToString(monthly ? "MMM yyyy" : "dd MMM", CultureInfo.CurrentCulture);
+            if(points.Count==8) date+=" – "+point.EndExclusive.AddDays(-1).ToString("dd MMM");
             var tooltip = date + " · " + point.Count.ToString("N0") + " " + Localization.Current["ExpansionsUnit"];
             bucket.ToolTip = tooltip;
             System.Windows.Automation.AutomationProperties.SetName(bucket, tooltip);
-            var bar = new Border { Height = Math.Max(2, plotHeight * point.Count / maximum), CornerRadius = new CornerRadius(5, 5, 0, 0), VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 48 };
-            bar.SetResourceReference(Border.BackgroundProperty, point.Count == 0 ? "BorderBrush" : "AccentBrush");
+            var bar = new Border { Height = point.Count==0 ? 0 : Math.Max(2, plotHeight * point.Count / maximum), CornerRadius = new CornerRadius(5, 5, 0, 0), VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 48 };
+            void Highlight() => bar.SetResourceReference(Border.BackgroundProperty,
+                bucket.IsMouseOver || bucket.IsKeyboardFocused || index==points.Count-1 ? "AccentBrush" : "ChartBrush");
+            Highlight();
             bucket.Children.Add(bar);
             var showLabel = points.Count <= 12 || index % 5 == 0 || index == points.Count - 1;
-            var caption = new TextBlock { Text = showLabel ? point.Start.ToString(monthly ? "MMM" : "dd.MM", CultureInfo.CurrentCulture) : "", FontSize = 10, Width = 48, TextAlignment = TextAlignment.Center };
+            var caption = new TextBlock { Text = showLabel ? point.Start.ToString(monthly ? "MMM" : points.Count==7 ? "ddd" : "dd.MM", CultureInfo.CurrentCulture) : "", FontSize = 11, Width = 48, TextAlignment = TextAlignment.Center };
             caption.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryBrush");
             var captionHost = new Canvas { Height = 32, Margin = new Thickness(0, 12, 0, 0), IsHitTestVisible = false };
             captionHost.Children.Add(caption); captionHost.SizeChanged += (_, _) => Canvas.SetLeft(caption, (captionHost.ActualWidth - caption.Width) / 2);
             SetRow(captionHost, 1); bucket.Children.Add(captionHost); columns.Children.Add(bucket);
-            bucket.MouseEnter += (_, _) => bar.Opacity = 0.7;
-            bucket.MouseLeave += (_, _) => bar.Opacity = 1;
-            bucket.GotKeyboardFocus += (_, _) => { bar.Opacity = 0.7; ToolTipService.SetIsEnabled(bucket, true); };
-            bucket.LostKeyboardFocus += (_, _) => bar.Opacity = 1;
+            bucket.MouseEnter += (_, _) => Highlight();
+            bucket.MouseLeave += (_, _) => Highlight();
+            bucket.GotKeyboardFocus += (_, _) => Highlight();
+            bucket.LostKeyboardFocus += (_, _) => Highlight();
             if (point.Count > 0 && Motion.Enabled)
                 bar.BeginAnimation(HeightProperty, new DoubleAnimation(0, bar.Height, TimeSpan.FromMilliseconds(350)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
