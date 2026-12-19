@@ -6,6 +6,8 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow
 {
+    private static string? DriveClient => Environment.GetEnvironmentVariable("BRNV_TEST_GOOGLE_CLIENT");
+    private static string DriveHelper => Path.Combine(AppContext.BaseDirectory,"DriveProbe","DriveProbe.exe");
     private bool syncingLibrary;
     private string? autoStatus;
     private DateTime? lastDriveSuccess;

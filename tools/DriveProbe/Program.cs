@@ -13,7 +13,7 @@ const string clientId = "438456051592-rrs57v395f3a1jqb016krpk5msaqb643.apps.goog
 const string marker = "BRNV synthetic sync probe v1";
 bool selfTest = args is ["--self-test"];
 bool verifyChrome = args is ["--verify-chrome", _, _];
-bool librarySync = args is ["--sync" or "--enable-auto" or "--auto", _, _];
+bool librarySync = args is ["--sync" or "--enable-auto" or "--auto" or "--profile", _, _];
 if (!selfTest && !verifyChrome && !librarySync && args.Length > 1) return 2;
 if (verifyChrome && !System.Text.RegularExpressions.Regex.IsMatch(args[1], @"\A[A-Za-z0-9_-]{1,200}\z")) return 2;
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
@@ -32,11 +32,28 @@ try
     }
     using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
     var auth = new GoogleTokenClient(http);
-    if (librarySync && args[0] == "--auto")
+    if (librarySync && args[0] is "--auto" or "--profile")
     {
         var encrypted = await File.ReadAllBytesAsync(args[1]+".drive-auth",ct);
         var refresh = ProtectedData.Unprotect(encrypted,null,DataProtectionScope.CurrentUser);
         var renewed = await auth.RefreshAsync(clientId,Encoding.UTF8.GetString(refresh),desktopSecret,ct);
+        if (args[0] == "--profile")
+        {
+            if (!Console.IsOutputRedirected) return 2;
+            using var state = JsonDocument.Parse(await File.ReadAllTextAsync(args[1]+".drive-state",ct));
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",renewed.AccessToken);
+            using var about = JsonDocument.Parse(await http.GetStringAsync(
+                "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,displayName,emailAddress)",ct));
+            var user = about.RootElement.GetProperty("user");
+            var permissionId = user.GetProperty("permissionId").GetString();
+            if (string.IsNullOrEmpty(permissionId) || permissionId != state.RootElement.GetProperty("account").GetString()) return 4;
+            var fields = new[]{"displayName","emailAddress"}.Where(key => user.TryGetProperty(key,out _))
+                .Select(key => user.GetProperty(key).GetString()).Where(x => !string.IsNullOrWhiteSpace(x));
+            var label = string.Join(Environment.NewLine,fields);
+            if (label.Length == 0) return 2;
+            Console.Write(Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(label),null,DataProtectionScope.CurrentUser)));
+            return 0;
+        }
         return await WindowsLibrary.RunAsync(args[1],renewed.AccessToken,ct,true);
     }
     using var listener = new TcpListener(IPAddress.Loopback, 0);

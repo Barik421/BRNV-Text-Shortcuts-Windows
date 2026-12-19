@@ -26,6 +26,44 @@ internal static class Program
             repository.Save(new Shortcut { Name = "Synthetic long shortcut name for layout checks", Trigger = ";layout", Text = "Synthetic multiline text\nUnicode: 🙂 Україна", Favorite = true });
             Localization.Current.SetLanguage("uk");
             var vm = new MainViewModel(repository, new Settings { CloseToTray = true });
+            if (args.Contains("--profile"))
+            {
+                var window = new MainWindow(vm, repository, app) { Width=980, Height=760 };
+                window.ShowPage("Statistics");
+                var page=(StackPanel)window.FindName("Page");
+                page.Children.Clear();
+                var dashboard=new ProfileDashboard(Guid.NewGuid(),new("Free","free",null),
+                    new(5,DateTimeOffset.UtcNow.AddDays(30),[]),
+                    new(new(399,3499,14),new(5,30,5,[new(1,549,4999),new(20,499,4499)])),true,false);
+                var actions=new List<ProfileChange>();
+                window.BuildRoster(page,dashboard,actions.Add);
+                window.BuildRates(page,dashboard,actions.Add);
+                window.Show();
+                void Click(string text)
+                {
+                    window.UpdateLayout();
+                    var button=Descendants(page).OfType<Button>().Single(b=>
+                        Descendants(b).OfType<TextBlock>().Any(label=>label.Text==text));
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                var l=Localization.Current;
+                Click(l["PerYear"]);
+                Click("Pro");
+                Click(string.Format(l["TrialPro"],14));
+                if(actions.Count!=0) throw new InvalidOperationException("Unconfirmed trial");
+                Click(l["Confirm"]);
+                Click(l["AssignSeat"]);
+                Click(l["MySeat"]);
+                // Simulate the refresh after confirmation by dismissing the trial panel.
+                Click("Business");
+                Click(l["Confirm"]);
+                if (actions.Count!=2 || actions[0] is not ProfileChange.Trial {Business:false} ||
+                    actions[1] is not ProfileChange.Seat { Slot:1 } seat || seat.MemberId!=dashboard.AccountId)
+                    throw new InvalidOperationException("Profile controls");
+                window.Hide();
+                Console.WriteLine("PASS: profile confirmation, pricing selection and seat assignment");
+                return;
+            }
             if (args.Contains("--selection-regression"))
             {
                 repository.Save(new Shortcut { Name = "Second synthetic", Trigger = ";second", Text = "Synthetic" });

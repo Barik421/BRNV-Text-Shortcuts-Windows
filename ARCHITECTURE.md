@@ -58,3 +58,7 @@ A session-local mutex guards the database/UI instance. Abandoned mutex ownership
 ## Monetization evolution
 
 See [the plan and account design](docs/MONETIZATION.md). Portable Core contracts describe Free/Pro/Business, free basic synchronization, account-scoped entitlements, workspace roles and optional cloud/team allowances. They are not wired into the unrestricted release provider. Authentication, billing verification and synchronization remain separate last-stage integrations.
+
+## Optional account authority
+
+The [Cloudflare Worker and D1 service](backend/README.md) resolves Google identities to BRNV IDs and calculates Free, Pro or Business access from private subscription snapshots. The desktop free provider remains active. Drive sync has no dependency on this service.

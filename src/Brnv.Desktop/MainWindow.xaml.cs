@@ -87,7 +87,7 @@ public partial class MainWindow : Window
         Page.Children.Clear();
         if (section == "Settings") BuildSettings();
         if (section == "Statistics") BuildStatistics();
-        if (section == "Account") Label(Page, "CloudUnavailable");
+        if (section == "Account") BuildProfile();
         if (section == "Categories") BuildCategories();
         FolderActions.Visibility = section == "Folder" ? Visibility.Visible : Visibility.Collapsed;
         SelectNavigation(section);
@@ -103,7 +103,7 @@ public partial class MainWindow : Window
         SaveSettingsHeader.IsDefault = vm.Section == "Settings";
         Heading.Text = vm.Section == "Folder" ? repository.Categories().FirstOrDefault(c => c.Id == vm.CategoryFilter)?.Name ?? L["Categories"] : L[vm.Section == "Editor" ? editorTitle : vm.Section];
         Subtitle.Visibility = vm.Section is "All" or "Favorites" or "Recent" or "Folder" ? Visibility.Collapsed : Visibility.Visible;
-        Subtitle.Text = L[vm.Section switch { "Editor" => "EditorSubtitle", "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
+        Subtitle.Text = L[vm.Section switch { "Account" => "ProfileHint", "Editor" => "EditorSubtitle", "Settings" => "SettingsSubtitle", "Statistics" => "StatisticsSubtitle", "Categories" => "CategoriesSubtitle", _ => "LibrarySubtitle" }];
 
     }
     private void Toggle(object sender, RoutedEventArgs e) => app.Toggle();
@@ -276,11 +276,11 @@ public partial class MainWindow : Window
     {
         var check = new CheckBox { Content = new TextBlock { Text = L[key], TextWrapping = TextWrapping.Wrap, MaxWidth = 500 } }; System.Windows.Automation.AutomationProperties.SetName(check, L[key]); check.SetBinding(CheckBox.IsCheckedProperty, new Binding(property) { Source = source, Mode = BindingMode.TwoWay }); panel.Children.Add(check); return check;
     }
-    private void SettingsHint(Panel panel, string key)
+    private TextBlock SettingsHint(Panel panel, string key)
     {
         var hint = new TextBlock { Text = L[key], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 8), FontSize = 13 };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryBrush");
-        panel.Children.Add(hint);
+        panel.Children.Add(hint); return hint;
     }
 
     private void HotkeyChoice(Panel panel, string label, string current, Action<string> change)

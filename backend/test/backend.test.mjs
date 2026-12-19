@@ -1,0 +1,217 @@
+import test, {before,after} from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {Miniflare,Response} from "miniflare";
+import {exportJWK,generateKeyPair,SignJWT} from "jose";
+import {recordSubscription,subscription} from "../src/subscriptions.mjs";
+import {changeSeat, startTrial, team} from "../src/teams.mjs";
+import {quote} from "../src/plans.mjs";
+
+const {privateKey,publicKey}=await generateKeyPair("RS256");
+const jwk={...await exportJWK(publicKey),kid:"fixture",alg:"RS256",use:"sig"};
+const now=Math.floor(Date.now()/1000);
+const token=(sub,overrides={},key=privateKey)=>new SignJWT({
+  sub,iss:"https://accounts.google.com",aud:"windows",iat:now,exp:now+600,...overrides
+}).setProtectedHeader({alg:"RS256",kid:"fixture"}).sign(key);
+
+let runtime,db;
+before(async()=>{
+  const contents=await readFile("dist/worker.js","utf8");
+  runtime=new Miniflare({workers:[{config:{
+    name:"accounts",compatibilityDate:"2026-01-15",
+    manifest:{mainModule:"worker.js",modules:{"worker.js":{type:"esm",contents}}},
+    env:{DB:{type:"d1",id:"test"},GOOGLE_CLIENT_IDS:{type:"text",value:"windows,mac"}}
+  },dev:{
+    unsafeRegisterWorker:false,
+    outboundService:{type:"fetcher",handler:async request=>{
+      assert.equal(request.url,"https://www.googleapis.com/oauth2/v3/certs");
+      assert.equal(request.headers.has("authorization"),false);
+      return Response.json({keys:[jwk]});
+    }}
+  }
+  }]});
+  db=await runtime.getD1Database("DB");
+  const sql=await readFile("migrations/0001_accounts.sql","utf8");
+  for(const statement of sql.split(/;\s*(?=CREATE |-- Each|-- Order)/).filter(s=>s.trim()))
+    await db.prepare(statement).run();
+  const teams=await readFile("migrations/0002_teams.sql","utf8");
+  for(const statement of teams.split(";").filter(s=>s.trim()))
+    await db.prepare(statement).run();
+});
+after(async()=>await runtime?.dispose());
+async function call(path,bearer,method="GET",body) {
+  const res=await runtime.dispatchFetch("https://brnv.test"+path,{
+    method,body,headers:bearer?{Authorization:"Bearer "+bearer,"Content-Type":"application/json"}:{}
+  });
+  assert.equal(res.headers.get("cache-control"),"no-store");
+  return {status:res.status,data:await res.json()};
+}
+async function account(sub){
+  const res=await call("/v1/account",await token(sub),"POST");
+  assert.equal(res.status,200);
+  return res.data.accountId;
+}
+
+test("login is idempotent and isolates identities across clients",async()=>{
+  const idToken=await token("one",{email:"fixture@example.invalid",plan:"Pro"});
+  assert.equal((await call("/v1/me",idToken)).status,404);
+  const a=await account("one");
+  const b=await call("/v1/account",await token("one",{aud:"mac"}),"POST");
+  assert.equal(b.data.accountId,a);
+  assert.notEqual(await account("two"),a);
+  const me=await call("/v1/me",idToken);
+  assert.equal(me.data.accountId,a);
+  assert.deepEqual(Object.keys(me.data).sort(),["accountId","createdAt","subscription"]);
+  assert.deepEqual(me.data.subscription,{plan:"Free",status:"free",validUntil:null});
+  const concurrent=await Promise.all([account("parallel"),account("parallel")]);
+  assert.equal(concurrent[0],concurrent[1]);
+});
+
+test("wrong audience, issuer, signature, presenter, missing or expired identity fail closed",async()=>{
+  const wrong=(await generateKeyPair("RS256")).privateKey;
+  for(const bearer of [null,"invalid",await token("a",{},wrong),await token("a",{iss:"elsewhere"}),
+    await token("a",{aud:"other"}),await token("a",{azp:"other"}),await token("a",{exp:now-1}),await token("")])
+    assert.equal((await call("/v1/account",bearer,"POST")).status,401);
+});
+
+test("public clients cannot send billing events or request another account",async()=>{
+  const bearer=await token("two");
+  assert.equal((await call("/v1/account",bearer,"POST",'{"plan":"Business"}')).status,400);
+  assert.equal((await call("/v1/me?account=one",bearer)).status,400);
+  assert.equal((await call("/v1/billing",bearer,"POST")).status,404);
+});
+
+const snapshot=(accountId,revision,changes={})=>({
+  accountId,revision,provider:"fixture",eventId:"event-"+revision,subscriptionId:"subscription",
+  plan:"Pro",period:"monthly",seats:1,status:"active",validUntil:Date.now()+3600000,...changes
+});
+test("cancellation preserves remaining time, revocation is immediate, late events cannot resurrect",async()=>{
+  const id=await account("paying");
+  const active=snapshot(id,1);
+  assert.equal(await recordSubscription(db,active),"accepted");
+  assert.equal(await recordSubscription(db,active),"duplicate");
+  assert.equal((await call("/v1/me",await token("paying"))).data.subscription.plan,"Pro");
+  await assert.rejects(recordSubscription(db,{...active,plan:"Business"}));
+  await assert.rejects(recordSubscription(db,snapshot(await account("other"),2)));
+  await assert.rejects(recordSubscription(db,snapshot(id,2,{plan:"admin"})));
+  const cancel=snapshot(id,3,{status:"canceled"});
+  await recordSubscription(db,cancel);
+  assert.equal((await subscription(db,id)).status,"canceled");
+  assert.equal((await subscription(db,id,cancel.validUntil)).plan,"Free");
+  await recordSubscription(db,snapshot(id,5,{status:"revoked"}));
+  await recordSubscription(db,snapshot(id,4));
+  assert.equal((await subscription(db,id)).plan,"Free");
+  assert.equal((await subscription(db,await account("other"))).plan,"Free");
+});
+
+test("Business takes precedence until its term ends",async()=>{
+  const id=await account("multiple");
+  await recordSubscription(db,snapshot(id,6,{subscriptionId:"personal"}));
+  const business=snapshot(id,7,{plan:"Business",seats:5,subscriptionId:"team",validUntil:Date.now()+60000});
+  await recordSubscription(db,business);
+  assert.equal((await subscription(db,id)).plan,"Pro");
+  assert.equal(await changeSeat(db,id,{slot:1,previous:null,memberId:id}),"updated");
+  assert.equal((await subscription(db,id)).plan,"Business");
+  assert.equal((await subscription(db,id,business.validUntil)).plan,"Pro");
+});
+
+test("public quotes use marginal cents for each period",async()=>{
+  assert.equal((await call("/v1/plans")).data.Business.minimumSeats,5);
+  assert.equal(quote("Pro","monthly").totalCents,399);
+  assert.equal(quote("Pro","yearly").totalCents,3499);
+  assert.equal(quote("Free","monthly").totalCents,0);
+  for(const [period,prices] of [["monthly",[549,499,449,399]],["yearly",[4999,4499,3999,3499]]]){
+    let total=0;
+    for(let i=1;i<=101;i++){
+      total+=prices[i<20?0:i<50?1:i<100?2:3];
+      if(i>=5) assert.equal(quote("Business",period,i).totalCents,total);
+    }
+  }
+  const route="/v1/quote?plan=Business&period=monthly&seats=";
+  assert.equal((await call(route+"20")).data.totalCents,10930);
+  for(const n of ["4","0","1.5","1e5","-7","9007199254740991"])
+    assert.equal((await call(route+n)).status,400);
+});
+
+test("Pro starts once across concurrent requests and expires exactly at 14 days",async()=>{
+  const id=await account("trial");
+  const auth=await token("trial");
+  const start=()=>call("/v1/trials/Pro",auth,"POST");
+  const results=await Promise.all([start(),start()]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const row=await db.prepare("SELECT * FROM trials WHERE account_id=?").bind(id).first();
+  assert.equal(row.valid_until-row.started_at,14*86400000);
+  assert.equal((await subscription(db,id,row.valid_until-1)).status,"trial");
+  assert.equal((await subscription(db,id,row.valid_until)).plan,"Free");
+  assert.equal(await startTrial(db,id,"Pro",row.valid_until+1),false);
+  assert.equal((await call("/v1/trials/Business",null,"POST")).status,401);
+});
+
+test("Business owner manages five trial seats, transfer is atomic and owner-scoped",async()=>{
+  const owner=await account("owner");
+  const auth=await token("owner");
+  const member=await account("employee");
+  const other=await account("successor");
+  const trial=await call("/v1/trials/Business",auth,"POST");
+  assert.equal(trial.data.capacity,5);
+  assert.equal((await call("/v1/trials/Business",auth,"POST")).status,409);
+  const end=Date.parse(trial.data.validUntil);
+  const row=await db.prepare("SELECT started_at FROM trials WHERE account_id=?").bind(owner).first();
+  assert.equal(end-row.started_at,30*86400000);
+  assert.equal((await subscription(db,owner)).plan,"Free");
+  const put=(slot,memberId,previous=null,bearer=auth)=>
+    call("/v1/team/seat",bearer,"PUT",JSON.stringify({slot,memberId,previous}));
+  assert.equal((await put(6,member)).status,409);
+  assert.equal((await put(5,member)).status,200);
+  assert.equal((await put(1,member)).status,409);
+  assert.equal((await put(5,other,member,await token("employee"))).status,409);
+  assert.equal((await call("/v1/me",await token("employee"))).data.subscription.plan,"Business");
+  assert.equal(await startTrial(db,member,"Pro"),false);
+  assert.equal((await put(5,other,member)).status,200);
+  assert.equal((await put(5,null,member)).status,409);
+  assert.equal((await subscription(db,member)).plan,"Free");
+  assert.equal((await subscription(db,other,end-1)).plan,"Business");
+  assert.equal((await subscription(db,other,end)).plan,"Free");
+  assert.equal((await team(db,owner,end)).capacity,0);
+  assert.equal((await put(5,null,other)).status,200);
+  const race=await Promise.all([put(1,member),put(1,other)]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await call("/v1/team",auth)).data.members.length,1);
+});
+
+test("downsizing and revocation immediately remove access without reviving Business trial",async()=>{
+  const owner=await account("company");
+  const member=await account("agent");
+  await startTrial(db,owner,"Business");
+  const paid=snapshot(owner,10,{plan:"Business",period:"yearly",seats:20,subscriptionId:"org"});
+  await assert.rejects(recordSubscription(db,{...paid,seats:4}));
+  await recordSubscription(db,paid);
+  assert.equal(await changeSeat(db,owner,{slot:20,previous:null,memberId:member}),"updated");
+  assert.equal((await subscription(db,member)).status,"active");
+  assert.equal((await subscription(db,member)).period,"yearly");
+  await recordSubscription(db,{...paid,eventId:"less",revision:11,seats:5});
+  assert.equal((await subscription(db,member)).plan,"Free");
+  await recordSubscription(db,{...paid,eventId:"refund",revision:12,status:"revoked"});
+  assert.equal((await team(db,owner)).capacity,0);
+  assert.equal(await startTrial(db,owner,"Business"),false);
+});
+
+test("profile separates personal access, owned seats and remaining trials",async()=>{
+  assert.equal((await call("/v1/profile")).status,401);
+  const auth=await token("dashboard");
+  const owner=await account("dashboard");
+  const read=async()=> (await call("/v1/profile",auth)).data;
+  const initial=await read();
+  assert.equal(initial.accountId,owner);
+  assert.equal(initial.canTryPro,true);
+  assert.equal(initial.canTryBusiness,true);
+  assert.equal(initial.catalog.Pro.trialDays,14);
+  await call("/v1/trials/Pro",auth,"POST");
+  await call("/v1/trials/Business",auth,"POST");
+  const active=await read();
+  assert.equal(active.subscription.plan,"Pro");
+  assert.equal(active.team.capacity,5);
+  assert.deepEqual(active.team.members,[]);
+  assert.equal(active.canTryBusiness,false);
+  assert.equal(active.canTryPro,false);
+});

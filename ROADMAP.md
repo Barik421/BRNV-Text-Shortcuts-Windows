@@ -104,3 +104,13 @@ macOS adapter, dynamic automation, shared libraries and team workspaces, optiona
 ## Agreed future plans
 
 Free includes unlimited local use and future basic cross-platform synchronization. Pro adds advanced capabilities; Business adds shared libraries and team administration. Core policy/contracts and tests are prepared; authentication, transport, account isolation and verified billing remain unfinished. See [MONETIZATION.md](docs/MONETIZATION.md). No paid limits are active.
+
+## Account service milestones
+
+- [x] Local accounts API and subscription state tests with simulated Google keys and billing events.
+- [x] Cloudflare preview and optional Windows profile client independent of Drive.
+- [ ] Verify Google sign-in, account switching, revocation and data deletion before release.
+- [x] Local monthly and yearly quotes, graduated Business rates, one-time trials and owner-managed seat transfers.
+- [ ] Team invitations, verified purchase adapter, reconciliation and offline access before commercial release.
+
+- [x] Windows plan comparison, explicit trial activation, seat assignment, transfer and release by BRNV ID.

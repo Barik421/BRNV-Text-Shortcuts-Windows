@@ -50,6 +50,12 @@
           </RadioButton>
         </StackPanel>
         <StackPanel VerticalAlignment="Bottom" Margin="12,16,0,0">
+          <Button Click="OpenProfile" Padding="10,9" Margin="-4,0,0,8">
+            <DockPanel>
+              <local:Icon Style="{StaticResource Icon}" Margin="0,0,9,0" Kind="Profile" Width="15" Height="15" />
+              <TextBlock TextWrapping="Wrap" Text="{Binding L[Account]}" FontSize="12" />
+            </DockPanel>
+          </Button>
           <Button Click="OpenExtension" ToolTip="{Binding L[ChromeExtension]}" Padding="10,9" Margin="-4,0,0,16">
             <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,9,0" Kind="Globe" Width="15" Height="15" />

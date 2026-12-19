@@ -8,7 +8,7 @@ namespace Brnv.Core;
 // Tokens are never persisted by this class.
 public sealed record GoogleAuthorization(Uri AuthorizationUrl, string CodeVerifier, string State, Uri RedirectUri)
 {
-    public static GoogleAuthorization Start(string clientId, Uri redirectUri)
+    public static GoogleAuthorization Start(string clientId, Uri redirectUri, bool accountOnly = false)
     {
         if (string.IsNullOrWhiteSpace(clientId) || redirectUri.Scheme != Uri.UriSchemeHttp ||
             redirectUri.Host is not ("127.0.0.1" or "localhost") || redirectUri.Port <= 0)
@@ -21,12 +21,13 @@ public sealed record GoogleAuthorization(Uri AuthorizationUrl, string CodeVerifi
             ["client_id"] = clientId,
             ["redirect_uri"] = redirectUri.AbsoluteUri,
             ["response_type"] = "code",
-            ["scope"] = "openid https://www.googleapis.com/auth/drive.file",
+            ["scope"] = accountOnly ? "openid" : "openid https://www.googleapis.com/auth/drive.file",
             ["code_challenge"] = challenge,
             ["code_challenge_method"] = "S256",
             ["state"] = state,
             ["access_type"] = "offline"
         };
+        if (accountOnly) query["prompt"] = "select_account consent";
         var uri = new Uri("https://accounts.google.com/o/oauth2/v2/auth?" +
             string.Join("&", query.Select(x => Uri.EscapeDataString(x.Key) + "=" + Uri.EscapeDataString(x.Value))));
         return new(uri, verifier, state, redirectUri);

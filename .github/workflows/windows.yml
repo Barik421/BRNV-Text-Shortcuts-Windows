@@ -18,6 +18,8 @@ jobs:
         shell: pwsh
       - run: dotnet run --project tests/Brnv.LayoutChecks -c Release --no-build -- --selection-regression
         shell: pwsh
+      - run: dotnet run --project tests/Brnv.LayoutChecks -c Release --no-build -- --profile
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
           name: BRNV-Text-Shortcuts-win-x64

@@ -1,0 +1,17 @@
+{
+  "name": "brnv-accounts",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-01-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": { "GOOGLE_CLIENT_IDS": "" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "brnv-accounts",
+      "database_id": "local-only",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

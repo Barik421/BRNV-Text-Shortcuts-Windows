@@ -90,3 +90,9 @@ With expansion enabled, focus a text field and press **Ctrl+Alt+Space**. Search 
 In Settings, select the destination folder or keep All shortcuts, then choose Import. The format selector only controls export. Review unchecked rows before confirming. Repair missing triggers or text and check Include, or leave these entries out. Duplicate triggers and conflicts with existing records can still block the transaction.
 
 Supported inputs include BRNV archives, Text Blaze v7 folder JSON, comma-separated CSV (including TextExpander abbreviation/snippet/label and shortcut/contents columns), Raycast snippet JSON arrays, Alfred .alfredsnippets ZIP collections containing plain alfredsnippet JSON, and Apple XML text replacement plists. Alfred collection-wide prefixes and suffixes are not applied. Check the triggers in preview. Binary plists and proprietary .textexpander files are unsupported. Rich formatting may be lost and automation commands remain literal. Files are limited to 20 MB.
+
+## Accounts API
+
+See [backend setup and contract](backend/README.md) for the deployed Cloudflare preview. The Windows test launcher provides the installed Google OAuth configuration. Under Profile → Subscription, sign in explicitly to register or retrieve a BRNV account. Drive and local access are independent.
+
+Signed-in users can compare monthly and annual estimates, start a one-time trial after confirmation, and manage Business seats by BRNV ID. The Business quote is the graduated total for the selected number of seats. A Business trial always starts with five seats. No card, checkout, automatic renewal or editor restrictions are enabled.
