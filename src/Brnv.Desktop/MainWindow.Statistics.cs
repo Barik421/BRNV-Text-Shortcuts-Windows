@@ -49,6 +49,13 @@ public partial class MainWindow
             body.Children.Add(line);
             return body;
         }
+        if (!vm.Access.Advanced)
+        {
+            ProfileButton(Page,"Pro · " + L["Activity"],()=>ShowPage("Account"));
+            Button(Page,"ResetStats",()=>AskOperation("ResetStats",L["ConfirmReset"],
+                ()=>{ repository.ResetStatistics(); vm.Refresh(); RefreshStatistics(); }));
+            return;
+        }
         var periods = new WrapPanel();
         var activity=Section("Activity",periods);
         var chartHost = new StackPanel();

@@ -1,6 +1,5 @@
 namespace Brnv.Core;
 
-// Future policy only. The shipped FreeFeatureAccess provider remains unrestricted.
 public enum ProductPlan { Free, Pro, Business }
 public enum ProductFeature { LocalShortcuts, Expansion, ImportExport, PersonalStatistics, BasicSync, AdvancedTemplates, ExtendedHistory, SharedLibraries, TeamAdministration }
 public enum WorkspaceRole { Viewer, Editor, Admin, Owner }
@@ -20,7 +19,6 @@ public static class PlanPolicy
 }
 
 // null means unlimited. Concrete cloud/team allowances require a separately agreed catalog.
-// No local-shortcut or expansion quota exists. This helper never deletes existing content.
 public sealed record ResourceAllowance
 {
     public long? Maximum { get; }

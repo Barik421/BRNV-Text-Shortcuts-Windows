@@ -107,7 +107,7 @@ public partial class MainWindow
                 }
             };
             DockPanel.SetDock(action, Dock.Right);
-            row.Children.Add(action);
+            if (vm.Access.Advanced) row.Children.Add(action);
             row.Children.Add(box);
             rows.Children.Add(row);
             return box;

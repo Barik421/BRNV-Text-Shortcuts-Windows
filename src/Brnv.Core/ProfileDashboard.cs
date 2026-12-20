@@ -36,7 +36,7 @@ public sealed record TeamRates(int MinimumSeats, int TrialDays, int TrialSeats, 
 public sealed record PriceList(PersonalRate Pro, TeamRates Business);
 public sealed record ProfileDashboard(Guid AccountId, AccountPlan Subscription, OwnedTeam Team,
     PriceList Catalog, bool CanTryPro, bool CanTryBusiness, string? Email = null, Invitations? Invitations = null,
-    bool MailReady = false);
+    bool MailReady = false, DesktopGrant? Desktop = null);
 
 public abstract record ProfileChange
 {

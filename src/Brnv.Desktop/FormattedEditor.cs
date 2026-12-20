@@ -47,12 +47,13 @@ internal sealed class FormattedEditor : RichTextBox
         };
     }
 
+    internal bool PlainOnly { get; set; }
     private void PasteSupported(object sender, DataObjectPastingEventArgs e)
     {
         var data = e.SourceDataObject;
         if (!data.GetDataPresent(DataFormats.UnicodeText)) { e.CancelCommand(); return; }
         e.FormatToApply = DataFormats.UnicodeText;
-        if (System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift)) return;
+        if (PlainOnly || System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift)) return;
         if (data.GetData(DataFormats.UnicodeText) is not string value) return;
         var plain = Normalize(value);
         var spans = ReadFormatting(data, plain);

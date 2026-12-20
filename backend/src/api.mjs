@@ -1,5 +1,5 @@
 import {createRemoteJWKSet, errors, jwtVerify} from "jose";
-import {subscription} from "./subscriptions.mjs";
+import {desktopAccess, subscription} from "./subscriptions.mjs";
 import {catalog, quote} from "./plans.mjs";
 import {changeSeat, startTrial, team} from "./teams.mjs";
 import {invite, invitations, normalizeEmail, respond} from "./invitations.mjs";
@@ -118,7 +118,7 @@ export function createApi(keys=googleKeys) {
           UNION SELECT plan FROM subscription_events WHERE account_id=?
         `).bind(account.id,account.id).all();
         const used = new Set(history.results.map(row => row.plan));
-        return json({...profile, catalog, team:await team(db,account.id),email,mailReady:mailReady(env),
+        return json({...profile, desktop:await desktopAccess(db,account.id,profile.subscription), catalog, team:await team(db,account.id),email,mailReady:mailReady(env),
           invitations:await invitations(db,account.id,email),
           canTryPro:!used.has("Pro") && profile.subscription.plan==="Free",
           canTryBusiness:!used.has("Business")});

@@ -1,4 +1,4 @@
-import {validPeriod, validSeats} from "./plans.mjs";
+import {catalog, validPeriod, validSeats} from "./plans.mjs";
 const plans = new Set(["Pro", "Business"]);
 const states = new Set(["active", "canceled", "revoked"]);
 const identifier = /^[A-Za-z0-9._:-]{1,160}$/;
@@ -28,6 +28,23 @@ export async function recordSubscription(db, event, now = Date.now()) {
   `).bind(provider,eventId,subscriptionId,accountId,revision,plan,status,validUntil,period,seats).first();
   if (!same) throw Error("event_conflict");
   return "duplicate";
+}
+
+// Personal desktop access only. Shared folders always require a current team grant.
+export async function desktopAccess(db, accountId, current, now = Date.now()) {
+  let {plan, status, validUntil} = current;
+  if (plan === "Free") {
+    const grace = 3 * 86400000;
+    const term = await db.prepare(`SELECT MAX(valid_until) AS expiry FROM access_terms
+      WHERE account_id=? AND plan='Pro' AND status IN ('active','canceled')
+      AND valid_until<=? AND valid_until>?`).bind(accountId,now,now-grace).first();
+    if (term?.expiry) {
+      plan = "Pro";
+      status = "grace";
+      validUntil = new Date(term.expiry + grace).toISOString();
+    }
+  }
+  return {plan,status,validUntil,limits:catalog[plan].limits};
 }
 
 export async function subscription(db, accountId, now = Date.now()) {

@@ -26,7 +26,7 @@ public partial class MainWindow
         var writing = new StackPanel();
         panes.Children.Add(writing);
         content.Children.Add(panes);
-        var text = ReplacementEditor(writing, value);
+        var text = ReplacementEditor(writing, value, scroll!=null && !vm.Access.Advanced);
         bool shared=scroll==null;
         if (shared) text.Height=180;
         bool resized=false;
@@ -49,6 +49,12 @@ public partial class MainWindow
             text.Height = Math.Max(text.MinHeight, text.ActualHeight + e.VerticalChange);
         };
         grip.MouseDoubleClick += (_, _) => { resized=true; text.Height=double.NaN; };
+        if (text.PlainOnly)
+        {
+            fields.Children.Add(StatusBadge("Pro · "+L["AddField"]));
+            fields.ToolTip=L["PlanPro"];
+            return (text,new Border { Visibility=Visibility.Collapsed });
+        }
         var fieldForm = AddFieldMenu(content, fields, text, custom, shared);
         content.Children.Remove(fieldForm);
         content.Children.Insert(content.Children.IndexOf(panes),fieldForm);
@@ -66,7 +72,7 @@ public partial class MainWindow
         return (text,fieldForm);
     }
 
-    private FormattedEditor ReplacementEditor(Panel panel, Shortcut draft)
+    private FormattedEditor ReplacementEditor(Panel panel, Shortcut draft, bool plainOnly=false)
     {
         var editor = new DockPanel();
         var toolbar = new WrapPanel { Margin = new Thickness(7, 5, 7, 5) };
@@ -102,6 +108,17 @@ public partial class MainWindow
         }
         UpdateHint();
         text.ContentSettled += UpdateHint;
+        if (plainOnly)
+        {
+            tools.Visibility=Visibility.Collapsed;
+            text.PlainOnly=true;
+            text.PreviewKeyDown += (_,e) =>
+            {
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && e.Key is Key.B or Key.I or Key.U)
+                    e.Handled=true;
+            };
+            return text;
+        }
         var states = new List<(Button Button, Func<bool> Active)>();
         bool Has(DependencyProperty property, object value) => Equals(text.Selection.GetPropertyValue(property), value);
         void Refresh()

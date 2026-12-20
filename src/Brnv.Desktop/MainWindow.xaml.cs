@@ -143,7 +143,12 @@ public partial class MainWindow : Window
     private void RowFavorite(object sender, RoutedEventArgs e) { if (RowModel(sender) is { } s) Run(() => vm.Save(s with { Favorite = !s.Favorite })); e.Handled = true; }
     private void RowEnabled(object sender, RoutedEventArgs e)
     {
-        if (RowModel(sender) is { } s) Run(() => vm.Save(s with { Enabled = !s.Enabled }));
+        if (RowModel(sender) is { } s)
+        {
+            if (!vm.Access.Advanced && (LibraryAccess.NeedsPro(s) || s.Enabled && !vm.Access.Active.Contains(s.Id)))
+                ShowPage("Account");
+            else Run(() => vm.Save(s with { Enabled = !s.Enabled }));
+        }
         // A conflict may reject activation. Reflect the persisted state in that case.
         if (sender is CheckBox toggle) toggle.GetBindingExpression(CheckBox.IsCheckedProperty)?.UpdateTarget();
         e.Handled = true;
@@ -227,7 +232,9 @@ public partial class MainWindow : Window
         try { value.Text = TemplateField.Unpack(packed, custom); }
         catch (ValidationException) { custom.Clear(); }
         var original = value with { };
-        editorTitle = string.IsNullOrEmpty(value.Trigger) ? "New" : "EditShortcut";
+        bool restricted = !vm.Access.Advanced && (LibraryAccess.NeedsPro(value) || value.Enabled &&
+            value.Trigger.Length>0 && !vm.Access.Active.Contains(value.Id) && repository.Shortcuts().Any(s=>s.Id==value.Id));
+        editorTitle = restricted ? "Text" : string.IsNullOrEmpty(value.Trigger) ? "New" : "EditShortcut";
         vm.Section = "Editor"; SelectNavigation("Editor"); UpdateLabels();
         PageHeader.Visibility = Visibility.Collapsed;
         Library.Visibility = Visibility.Collapsed; Other.Visibility = Visibility.Collapsed;
@@ -272,6 +279,15 @@ public partial class MainWindow : Window
             Grid.SetRow(triggers, wide ? 0 : 1);
             names.Margin = wide ? new Thickness(0, 0, 12, 0) : new Thickness(0, 0, 0, 6);
         };
+        if (restricted)
+        {
+            ProfileText(content,value.Name+"  ·  "+string.Join("  ·  ",value.Triggers()),18);
+            SettingsHint(content,LibraryAccess.NeedsPro(value) ? "PlanPro" : "ShortcutLimit");
+            content.Children.Add(new FormattedEditor(value.Text,value.Formatting)
+                { IsReadOnly=true, MinHeight=120, MaxHeight=420, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
+            ProfileButton(row,L["Account"],()=>ShowPage("Account"));
+            return;
+        }
         var name = Field(names, "Name", value, nameof(value.Name));
         ((TextBlock)names.Children[0]).Margin = new Thickness(0, 0, 0, 4);
         ((TextBlock)names.Children[0]).MinHeight = 22;
@@ -291,7 +307,7 @@ public partial class MainWindow : Window
             toggle.MaxWidth=160;
         }
         options.Children.Add(new TextBlock { Text=L["Category"], Margin=new Thickness(0,0,10,0) });
-        var category = new ComboBox { ItemsSource = vm.Categories.ToArray(), DisplayMemberPath = "Name",
+        var category = new ComboBox { ItemsSource = vm.Categories.Where(c=>c.Id==Guid.Empty || c.Id==value.CategoryId || vm.Access.Folders.Contains(c.Id)).ToArray(), DisplayMemberPath = "Name",
             SelectedValuePath = "Id", SelectedValue = value.CategoryId ?? Guid.Empty, MinWidth=0, Margin=new Thickness(0) };
         System.Windows.Automation.AutomationProperties.SetName(category,L["Category"]);
         options.Children.Add(category);
@@ -303,7 +319,7 @@ public partial class MainWindow : Window
         Button(row, "Save", () =>
         {
             if (fieldForm.IsVisible) { fieldForm.BringIntoView(); return; }
-            try { value.CategoryId = SelectedFolder(); vm.Save(value with { Text = TemplateField.Pack(text.Text, custom), Formatting = text.Capture() }); ReturnToLibrary(); }
+            try { value.CategoryId = SelectedFolder(); vm.Save(value with { Text = TemplateField.Pack(text.Text, custom), Formatting = text.PlainOnly ? [] : text.Capture() }); ReturnToLibrary(); }
             catch (Exception ex)
             {
                 error.Text = ErrorText(ex);

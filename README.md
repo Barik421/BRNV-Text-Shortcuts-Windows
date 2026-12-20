@@ -1,6 +1,6 @@
 # BRNV Text Shortcuts for Windows
 
-A free, offline-first Windows text expansion application. Create `;hello`, give it a replacement, and type the trigger at the start of a field or after whitespace. No account, advertisements, shortcut limits, or paid infrastructure.
+A free, offline-first Windows text expansion application. Create `;hello`, give it a replacement, and type the trigger at the start of a field or after whitespace. Free works offline without an account and supports 30 active plain shortcuts, five writable folders and unlimited expansions. See [plan rules](docs/MONETIZATION.md).
 
 ## Current implementation
 
@@ -32,7 +32,7 @@ Use **+** beside the first trigger to add another spelling such as `;hi` for `;h
 - Light, dark and system themes in Settings (System by default). English, Ukrainian, German, Polish, Spanish, French, Portuguese, Italian, Japanese, Korean and Simplified Chinese, with system-language selection and English fallback.
 - Local daily/device counters, time estimates, daily/weekly/monthly charts and statistics reset.
 - Versioned BRNV JSON and CSV import/export, reviewed external imports, SQLite backups and validated restore with a recovery backup.
-- Consent-gated analytics abstraction with no network transport; unavailable authentication/sync providers and unrestricted free feature access.
+- Consent-gated analytics abstraction with no network transport; optional accounts and desktop plan checks without checkout.
 
 Optional Google Drive sync works in paired local Windows and Chrome test builds. A live automatic round trip passed. For setup, sync timing and known limitations see [personal Drive sync](docs/CLOUD.md). Public distribution, billing and live analytics remain future work.
 

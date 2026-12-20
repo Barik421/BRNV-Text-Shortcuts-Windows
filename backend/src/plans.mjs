@@ -1,10 +1,11 @@
 // All amounts are USD cents per seat for the entire indicated period.
+const personal = { activeShortcuts:null, folders:null, expansions:null, advanced:true };
 export const catalog = {
   currency: "USD",
-  Free: { monthly: 0, yearly: 0 },
-  Pro: { monthly: 399, yearly: 3499, trialDays: 14 },
+  Free: { limits:{activeShortcuts:30, folders:5, expansions:null, advanced:false}, monthly: 0, yearly: 0 },
+  Pro: { limits:personal, monthly: 399, yearly: 3499, trialDays: 14 },
   Business: {
-    minimumSeats: 5, trialDays: 30, trialSeats: 5,
+    limits:personal, minimumSeats: 5, trialDays: 30, trialSeats: 5,
     tiers: [
       { from: 1, monthly: 549, yearly: 4999 },
       { from: 20, monthly: 499, yearly: 4499 },

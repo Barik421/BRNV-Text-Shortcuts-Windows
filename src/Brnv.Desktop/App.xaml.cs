@@ -55,12 +55,14 @@ public partial class App : System.Windows.Application
         {
             repository = new Repository(Path.Combine(DataDirectory, "library.db")); settings = repository.LoadSettings(); repository.SaveSettings(settings);
             Localization.Current.SetLanguage(settings.Language); ApplyTheme();
-            vm = new MainViewModel(repository, settings); window = new MainWindow(vm, repository, this); MainWindow = window;
+            AccountSession.RestoreAccess();
+            vm = new MainViewModel(repository, settings, AccountSession.Plan); window = new MainWindow(vm, repository, this); MainWindow = window;
             source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle()); source.AddHook(WindowMessage);
             ApplyTheme();
             var registered = RegisterBindings();
             engine = new WindowsExpansionEngine(settings, Dispatcher); ReloadEngine(); vm.Changed += ReloadEngine;
             engine.Expanded += (id, trigger) => { if (IsSharedActive(id)) return; try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now, trigger); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
+            AccountSession.AccessChanged += RefreshPlan;
             StartShared();
             engine.Failed += () => Notify("InsertFailed");
             engine.ClipboardUnavailable += () => Notify("ClipboardUnavailable");
@@ -83,10 +85,20 @@ public partial class App : System.Windows.Application
         if (vm?.Section == "All") window.ShowWelcome();
     }
 
+    private void RefreshPlan()
+    {
+        if (Exiting || vm == null || vm.Plan == AccountSession.Plan) return;
+        engine?.Reset();
+        vm.SetPlan(AccountSession.Plan);
+        window?.RefreshStatistics();
+    }
+    private List<Shortcut> AvailableShortcuts() =>
+        repository!.Shortcuts().Where(s => s.Enabled && vm!.Access.Active.Contains(s.Id)).ToList();
+
     private void ReloadEngine()
     {
         if (repository == null) return;
-        var values = repository.Shortcuts();
+        var values = AvailableShortcuts();
         if (TriggerMatcher.Conflict(values, settings) is string conflict)
         {
             settings.Enabled = false;
@@ -158,12 +170,12 @@ public partial class App : System.Windows.Application
             var target = WindowsExpansionEngine.GetForegroundWindow();
             var identity = await engine.CapturePickerFocusAsync(target);
             if (identity == null || Exiting) { if (!Exiting) Notify("InsertFailed"); return; }
-            var picker = new ShortcutPicker(repository.Shortcuts().Concat(activeShared).ToList(), target);
+            var picker = new ShortcutPicker(AvailableShortcuts().Concat(activeShared).ToList(), target);
             picker.ShowDialog();
             if (picker.Choice == null || Exiting) return;
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (WindowsExpansionEngine.GetForegroundWindow() != target) { Notify("InsertFailed"); return; }
-            var item = repository.Shortcuts().Concat(activeShared).FirstOrDefault(s => s.Id == picker.Choice.Id && s.Enabled && s.Text==picker.Choice.Text);
+            var item = AvailableShortcuts().Concat(activeShared).FirstOrDefault(s => s.Id == picker.Choice.Id && s.Enabled && s.Text==picker.Choice.Text);
             if (item != null) await engine.InsertPickedAsync(item, target, identity);
         }
         catch { Notify("InsertFailed"); }

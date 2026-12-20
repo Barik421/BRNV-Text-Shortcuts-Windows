@@ -81,6 +81,7 @@ public partial class MainWindow
         }
         if (destination != null) header.Children.Add(new TextBlock { Text = string.Format(L["ImportDestination"], destination.Name), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         if (preview.FormattingRemoved) Label(header, "ImportFormatting");
+        if (!vm.Access.Advanced) SettingsHint(header,"PlanFree");
         if (preview.TemplatesPresent) Label(header, "ImportTemplates");
         var footer = new StackPanel { Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(footer, Dock.Bottom); layout.Children.Add(footer);
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); footer.Children.Add(error);

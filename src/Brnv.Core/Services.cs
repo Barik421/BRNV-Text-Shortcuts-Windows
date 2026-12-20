@@ -8,8 +8,7 @@ public sealed class UnavailableSync : ISyncService
     public bool Available => false;
     public Task SyncAsync(CancellationToken cancellationToken) => Task.FromException(new NotSupportedException("CloudUnavailable"));
 }
-public interface IFeatureAccessService { bool Allows(string feature); }
-public sealed class FreeFeatureAccess : IFeatureAccessService { public bool Allows(string feature) => true; }
+
 public interface IAnalyticsService { void SetConsent(bool consent); void Track(string name, IReadOnlyDictionary<string, object> properties); }
 public sealed class PrivateAnalytics : IAnalyticsService
 {

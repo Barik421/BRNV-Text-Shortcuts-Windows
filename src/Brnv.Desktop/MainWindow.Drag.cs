@@ -36,7 +36,7 @@ public partial class MainWindow
             destination = null;
             try
             {
-                foreach (var folder in repository.Categories().Append(new Brnv.Core.Category(Guid.Empty, vm.L["None"])))
+                foreach (var folder in repository.Categories().Where(f=>vm.Access.Folders.Contains(f.Id)).Append(new Brnv.Core.Category(Guid.Empty, vm.L["None"])))
                 {
                     var line = new DockPanel();
                     var icon = Brnv.Desktop.Icon.Create("Folder", 18);
@@ -56,6 +56,7 @@ public partial class MainWindow
                 var effect = DragDrop.DoDragDrop((ListBox)sender, new DataObject("BRNV.Move", "1"), DragDropEffects.Move);
                 if (effect == DragDropEffects.Move && destination is Guid folderId)
                 {
+                    vm.Access.CheckFolder(folderId == Guid.Empty ? null : folderId);
                     repository.MoveToFolder(dragging, folderId == Guid.Empty ? null : folderId);
                     vm.MarkAll(false);
                     vm.Reload();

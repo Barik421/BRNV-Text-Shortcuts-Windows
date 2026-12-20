@@ -37,7 +37,7 @@ public partial class MainWindow
     private void ShowFolderPicker(FrameworkElement anchor, Guid[]? ids, Guid? active)
     {
         moveTargets = ids;
-        pickerOptions = ids == null ? vm.FolderChoices : vm.Categories.Select(folder =>
+        pickerOptions = ids == null ? vm.FolderChoices : vm.Categories.Where(f=>f.Id==Guid.Empty || vm.Access.Folders.Contains(f.Id)).Select(folder =>
             new MainViewModel.FolderChoice(folder.Id == Guid.Empty ? null : folder.Id,
                 folder.Name, ids.Length == 1 && folder.Id == (active ?? Guid.Empty))).ToArray();
         FolderPopup.PlacementTarget = anchor;
@@ -109,6 +109,7 @@ public partial class MainWindow
         if (ids == null) vm.CategoryFilter = choice.Id;
         else Run(() =>
         {
+            vm.Access.CheckFolder(choice.Id);
             repository.MoveToFolder(ids, choice.Id);
             if (vm.IsSelecting) vm.MarkAll(false);
             vm.Reload();
@@ -151,12 +152,17 @@ public partial class MainWindow
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap }; error.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush"); panel.Children.Add(error);
         editorIsDirty = () => name.Text != folder.Name;
         var row = new WrapPanel(); panel.Children.Add(row);
-        Button(row, "Save", () => { try { repository.RenameFolder(folder.Id, name.Text); vm.Reload(); editorIsDirty = null; ShowPage("Categories"); } catch (Exception ex) { error.Text = ErrorText(ex); } });
+        Button(row, "Save", () => { try { vm.Access.CheckFolder(folder.Id); repository.RenameFolder(folder.Id, name.Text); vm.Reload(); editorIsDirty = null; ShowPage("Categories"); } catch (Exception ex) { error.Text = ErrorText(ex); } });
         Button(row, "Cancel", () => { editorIsDirty = null; ShowPage("Categories"); });
         name.Loaded += (_, _) => { name.Focus(); name.SelectAll(); };
     }
     private void FolderForm(Category? folder)
     {
+        if (!vm.Access.Advanced && (folder==null ? vm.FolderCount>=LibraryAccess.FolderLimit : !vm.Access.Folders.Contains(folder.Id)))
+        {
+            ShowPage("Account");
+            return;
+        }
         if (editorIsDirty?.Invoke() == true && !Confirm("DiscardDraft")) return;
         editorBack = () => ShowPage(folder == null ? "Categories" : "Folder", folder?.Id);
         var names=vm.Categories.ToDictionary(c=>c.Id,c=>c.Name);
@@ -206,6 +212,7 @@ public partial class MainWindow
             try
             {
                 var ids = choices.Where(c => c.Selected).Select(c => c.Id).ToArray();
+                if (folder == null) vm.Access.CheckCreateFolder(); else vm.Access.CheckFolder(folder.Id);
                 var destination = folder ?? repository.CreateFolder(name.Text, ids);
                 if (folder != null) repository.MoveToFolder(ids, folder.Id);
                 vm.Reload(); editorIsDirty = null; ShowPage("Folder", destination.Id);

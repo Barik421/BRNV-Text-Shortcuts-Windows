@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {Miniflare,Response} from "miniflare";
 import {exportJWK,generateKeyPair,SignJWT} from "jose";
-import {recordSubscription,subscription} from "../src/subscriptions.mjs";
+import {desktopAccess,recordSubscription,subscription} from "../src/subscriptions.mjs";
 import {changeSeat, startTrial, team} from "../src/teams.mjs";
 import {quote} from "../src/plans.mjs";
 
@@ -193,7 +193,11 @@ test("cancellation preserves remaining time, revocation is immediate, late event
   await recordSubscription(db,cancel);
   assert.equal((await subscription(db,id)).status,"canceled");
   assert.equal((await subscription(db,id,cancel.validUntil)).plan,"Free");
+  const free = await subscription(db,id,cancel.validUntil);
+  assert.equal((await desktopAccess(db,id,free,cancel.validUntil)).status,"grace");
+  assert.equal((await desktopAccess(db,id,free,cancel.validUntil+3*86400000)).plan,"Free");
   await recordSubscription(db,snapshot(id,5,{status:"revoked"}));
+  assert.equal((await desktopAccess(db,id,free,cancel.validUntil)).plan,"Free");
   await recordSubscription(db,snapshot(id,4));
   assert.equal((await subscription(db,id)).plan,"Free");
   assert.equal((await subscription(db,await account("other"))).plan,"Free");
@@ -211,7 +215,11 @@ test("Business takes precedence until its term ends",async()=>{
 });
 
 test("public quotes use marginal cents for each period",async()=>{
-  assert.equal((await call("/v1/plans")).data.Business.minimumSeats,5);
+  const plans = (await call("/v1/plans")).data;
+  assert.equal(plans.Business.minimumSeats,5);
+  assert.deepEqual(plans.Free.limits,{activeShortcuts:30,folders:5,expansions:null,advanced:false});
+  assert.equal(plans.Pro.limits.activeShortcuts,null);
+  assert.deepEqual(plans.Business.limits,plans.Pro.limits);
   assert.equal(quote("Pro","monthly").totalCents,399);
   assert.equal(quote("Pro","yearly").totalCents,3499);
   assert.equal(quote("Free","monthly").totalCents,0);
@@ -238,6 +246,7 @@ test("Pro starts once across concurrent requests and expires exactly at 14 days"
   assert.equal(row.valid_until-row.started_at,14*86400000);
   assert.equal((await subscription(db,id,row.valid_until-1)).status,"trial");
   assert.equal((await subscription(db,id,row.valid_until)).plan,"Free");
+  assert.equal((await desktopAccess(db,id,await subscription(db,id,row.valid_until),row.valid_until)).plan,"Free");
   assert.equal(await startTrial(db,id,"Pro",row.valid_until+1),false);
   assert.equal((await call("/v1/trials/Business",null,"POST")).status,401);
 });
@@ -298,6 +307,8 @@ test("profile separates personal access, owned seats and remaining trials",async
   const read=async()=> (await call("/v1/profile",auth)).data;
   const initial=await read();
   assert.equal(initial.accountId,owner);
+  assert.equal(initial.desktop.limits.activeShortcuts,30);
+  assert.equal(initial.desktop.limits.folders,5);
   assert.equal(initial.canTryPro,true);
   assert.equal(initial.canTryBusiness,true);
   assert.equal(initial.catalog.Pro.trialDays,14);
@@ -305,6 +316,8 @@ test("profile separates personal access, owned seats and remaining trials",async
   await call("/v1/trials/Business",auth,"POST");
   const active=await read();
   assert.equal(active.subscription.plan,"Pro");
+  assert.equal(active.desktop.limits.advanced,true);
+  assert.equal(active.desktop.plan,"Pro");
   assert.equal(active.team.capacity,5);
   assert.deepEqual(active.team.members,[]);
   assert.equal(active.canTryBusiness,false);

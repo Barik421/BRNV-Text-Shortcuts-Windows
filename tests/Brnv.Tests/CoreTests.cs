@@ -45,7 +45,7 @@ public sealed class CoreTests
         analytics.SetConsent(false); Assert.Null(analytics.Prepare("shortcut_created", properties));
     }
     [Fact] public void AllFeaturesFreeAndCloudUnavailable()
-    { Assert.True(new FreeFeatureAccess().Allows("unlimited_shortcuts")); Assert.False(new UnavailableAuthentication().Available); Assert.False(new UnavailableSync().Available); }
+    { Assert.False(new UnavailableAuthentication().Available); Assert.False(new UnavailableSync().Available); }
 }
 
 public sealed class StorageTests : IDisposable

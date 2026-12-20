@@ -19,7 +19,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public Settings Preferences { get; }
     public Localization L => Localization.Current;
     // Mutable UI state must not participate in equality/hash codes used by WPF selectors.
-    public sealed class ShortcutRow(Shortcut model, string category, int number = 0) : INotifyPropertyChanged
+    public sealed class ShortcutRow(Shortcut model, string category, int number = 0, string restriction = "") : INotifyPropertyChanged
     {
         public Shortcut Model { get; } = model;
         public string Category { get; } = category;
@@ -28,12 +28,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         public bool Marked { get => marked; set { if (marked == value) return; marked = value; PropertyChanged?.Invoke(this, new(nameof(Marked))); } }
         public event PropertyChangedEventHandler? PropertyChanged;
         public string Name => Model.Name;
-        public string DisplayName => Number > 0 ? $"{Number}. {Name}" : Name;
+        public string DisplayName => (Number > 0 ? $"{Number}. " : "") + Name + restriction;
         public string Trigger => string.Join("  ·  ", Model.Triggers());
         public string Preview => Text.ReplaceLineEndings(" ");
         public string Text { get { var text = TemplateField.Display(Model.Text); return text.Length <= 240 ? text : text[..(char.IsHighSurrogate(text[239]) ? 239 : 240)] + "…"; } }
         public long UsageCount => Model.UsageCount;
-        public bool Enabled => Model.Enabled;
+        public bool Enabled => Model.Enabled && restriction.Length == 0;
         public bool Favorite => Model.Favorite;
     }
     public ObservableCollection<ShortcutRow> Items { get; private set; } = [];
@@ -66,7 +66,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void SelectionChanged() { if (changingSelection) return; Notify(nameof(MarkedCount)); Notify(nameof(HasMarked)); Notify(nameof(SelectionLabel)); }
     public void MarkAll(bool value) { changingSelection = true; try { foreach (var row in Items) row.Marked = value; } finally { changingSelection = false; SelectionChanged(); } }
     public void DeleteMarked() { repository.DeleteMany(MarkedIds); Reload(); }
-    public void MoveMarked(Guid? folder) { repository.MoveToFolder(MarkedIds, folder); MarkAll(false); Reload(); }
+    public void MoveMarked(Guid? folder) { Access.CheckFolder(folder); repository.MoveToFolder(MarkedIds, folder); MarkAll(false); Reload(); }
     public string Section { get; set; } = "All";
     private string search = "";
     public string Search { get => search; set { search = value; Refresh(false); } }
@@ -79,7 +79,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string Status => L[Preferences.Enabled ? "Active" : "Paused"];
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action? Changed;
-    public MainViewModel(Repository repository, Settings settings) { this.repository = repository; Preferences = settings; Refresh(); }
+    public LibraryAccess Access { get; private set; } = null!;
+    public ProductPlan Plan { get; private set; }
+    public void SetPlan(ProductPlan plan) { if (Plan != plan) { Plan = plan; Reload(); } }
+    public MainViewModel(Repository repository, Settings settings, ProductPlan plan=ProductPlan.Free) { Plan=plan; this.repository = repository; Preferences = settings; Refresh(); }
     public void Notify([CallerMemberName] string? name = null)
     {
         PropertyChanged?.Invoke(this, new(name));
@@ -91,6 +94,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             cachedShortcuts = repository.Shortcuts();
             var folders = repository.Categories();
+            Access = new(Plan, Preferences, cachedShortcuts, folders);
             folderNames = folders.ToDictionary(x => x.Id, x => x.Name);
             Categories.Clear(); Categories.Add(new(Guid.Empty, L["None"]));
             foreach (var c in folders.OrderByDescending(x=>x.Pinned).ThenBy(x => x.Name)) Categories.Add(c);
@@ -107,14 +111,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Notify(nameof(ActiveFolder));
         }
         var all = cachedShortcuts;
-        IEnumerable<Shortcut> selected = all.Where(x => (x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) || x.Triggers().Any(t => t.Contains(search, StringComparison.OrdinalIgnoreCase)) || x.Text.Contains(search, StringComparison.CurrentCultureIgnoreCase)) && (!category.HasValue || x.CategoryId == category) && (filter == 0 || x.Enabled == (filter == 1)));
+        IEnumerable<Shortcut> selected = all.Where(x => (x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) || x.Triggers().Any(t => t.Contains(search, StringComparison.OrdinalIgnoreCase)) || x.Text.Contains(search, StringComparison.CurrentCultureIgnoreCase)) && (!category.HasValue || x.CategoryId == category) && (filter == 0 || Access.Active.Contains(x.Id) == (filter == 1)));
         if (Section == "Favorites") selected = selected.Where(x => x.Favorite);
         if (Section == "Recent") selected = selected.Where(x => x.LastUsed.HasValue).OrderByDescending(x => x.LastUsed);
         else selected = sort switch { 1 => selected.OrderByDescending(x => x.UsageCount), 2 => selected.OrderByDescending(x => x.Modified), _ => selected.OrderBy(x => x.Name) };
         selected = ShortcutSearch.PinsFirst(selected);
         var selectedId = Selected?.Id;
         var markedIds = MarkedIds.ToHashSet();
-        Items = new(selected.Select((s, index) => new ShortcutRow(s, s.CategoryId is Guid id ? folderNames.GetValueOrDefault(id, L["None"]) : L["None"], Preferences.NumberShortcuts ? index + 1 : 0)));
+        Items = new(selected.Select((s, index) => new ShortcutRow(s, s.CategoryId is Guid id ? folderNames.GetValueOrDefault(id, L["None"]) : L["None"], Preferences.NumberShortcuts ? index + 1 : 0,
+            Access.Advanced || Access.Active.Contains(s.Id) ? "" : LibraryAccess.NeedsPro(s) ? "  ·  Pro" : s.Enabled ? "  ·  Free 30/30" : "")));
         foreach (var row in Items) { row.Marked = markedIds.Contains(row.Model.Id); row.PropertyChanged += (_, _) => SelectionChanged(); }
         SelectedRow = Items.FirstOrDefault(x => x.Model.Id == selectedId);
         Notify(nameof(Items)); Notify(nameof(SelectedRow));
@@ -123,7 +128,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
     public void Save(Shortcut shortcut)
     {
-        var all = repository.Shortcuts().Where(x => x.Id != shortcut.Id).Append(shortcut).ToArray();
+        var library = repository.Shortcuts();
+        var previous = library.FirstOrDefault(x=>x.Id==shortcut.Id);
+        var access = new LibraryAccess(Plan, Preferences, library, repository.Categories());
+        access.CheckSave(shortcut,previous);
+        var all = library.Where(x => x.Id != shortcut.Id).Append(shortcut).ToArray();
         Validation.Shortcut(shortcut, all);
         if (TriggerMatcher.Conflict(all, Preferences) is string conflict) throw new ValidationException(conflict);
         repository.Save(shortcut); Refresh(); Changed?.Invoke();

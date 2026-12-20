@@ -100,7 +100,7 @@ This backlog compares official material from [TextExpander](https://textexpander
 - [ ] Evaluate team templates, shared variables and administrative controls only after a trusted identity/authorization service is justified. Keep personal and team libraries separate to prevent accidental disclosure.
 - [ ] Keep local-only operation and user-controlled data export as permanent alternatives to cloud features (Beeftext, PhraseExpress, aText).
 
-Free keeps unlimited local shortcuts and basic personal sync. Advanced template workflows may fit Pro; shared libraries and administration may fit Business. No paid gates or shortcut limits are active. Sequence remains: native reliability and personal sync, then individual workflows, then rich content and team services.
+Windows plan limits and trials are implemented. Payment integration remains pending. See [desktop plans](docs/MONETIZATION.md).
 
 ## Phase 3 — full public release (not ready)
 
@@ -115,7 +115,7 @@ Free keeps unlimited local shortcuts and basic personal sync. Advanced template 
 macOS adapter, dynamic automation, shared libraries and team workspaces, optional Pro/Business entitlements and Microsoft Store purchases. All implemented features remain free in the initial release. Cross-platform purchase verification may require a centralized service; local flags cannot enforce paid licensing securely.
 ## Agreed future plans
 
-Free includes unlimited local use and future basic cross-platform synchronization. Pro adds advanced capabilities; Business adds shared libraries and team administration. Core policy/contracts and tests are prepared; authentication, transport, account isolation and verified billing remain unfinished. See [MONETIZATION.md](docs/MONETIZATION.md). No paid limits are active.
+Windows plan limits and trials are implemented. Payment integration remains pending. See [desktop plans](docs/MONETIZATION.md).
 
 ## Account service milestones
 

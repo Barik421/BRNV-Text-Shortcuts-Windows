@@ -67,7 +67,7 @@ All remaining routes require a registered account and the same Google authentica
 - PUT /v1/team/seat accepts application/json up to 512 bytes. Supply slot (1-based), previous (current holder UUID or null for a vacancy) and memberId (registered BRNV UUID or null to release). For example, assign slot 1 with `{"slot":1,"previous":null,"memberId":"<employee UUID>"}`. Transfer in one request by supplying both UUIDs. The authenticated owner determines the team. On 409 refresh the roster. A member can occupy only one slot per team.
 - If capacity shrinks, slots above capacity are inactive. Assignments remain and reactivate if capacity returns. Owners can remove stale assignments while inactive. Multiple Business grants use the largest active capacity.
 
-Direct assignment by UUID is for local testing. Before production add member departure, trial abuse controls and a review of inactive seats before renewal. No Free usage quotas are enforced.
+Direct assignment by UUID is for local testing. Before production add member departure, trial abuse controls and a review of inactive seats before renewal. GET /v1/profile returns desktop plan, status, expiration and limits. Free allows 30 active shortcuts and five writable folders. Null expansion limits mean unlimited. Windows applies personal quotas locally. The Worker never receives personal shortcut data for metering. Expired paid Pro has a three-day desktop grace period, excluding revoked terms, trials and team grants.
 
 ## Team invitations
 

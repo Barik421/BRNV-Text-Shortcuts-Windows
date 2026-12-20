@@ -15,7 +15,7 @@ public partial class App
 
     private void StartShared()
     {
-        sharedTimer.Tick += (_,_) => { if (sharedLock.CurrentCount>0) _=SyncShared(); };
+        sharedTimer.Tick += (_,_) => { RefreshPlan(); if (sharedLock.CurrentCount>0) _=SyncShared(); };
         sharedTimer.Start();
         _=SyncShared();
     }

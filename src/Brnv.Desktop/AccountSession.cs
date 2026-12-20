@@ -23,12 +23,44 @@ internal static class AccountSession
     private static DateTimeOffset expires;
     private static int generation;
     internal static bool Business { get; private set; }
+    private sealed record Receipt(DesktopGrant Grant, DateTimeOffset Verified);
+    private static Receipt? receipt;
+    private static string ReceiptPath => Path.Combine(App.DataDirectory,"desktop.dpapi");
+    private static byte[] Binding() => SHA256.HashData(File.ReadAllBytes(SessionPath));
+    internal static event Action? AccessChanged;
+    internal static ProductPlan Plan => receipt?.Grant?.Resolve(receipt.Verified,DateTimeOffset.UtcNow) ?? ProductPlan.Free;
+    internal static void RestoreAccess()
+    {
+        if (!Connected || !File.Exists(ReceiptPath)) return;
+        try
+        {
+            var bytes=ProtectedData.Unprotect(File.ReadAllBytes(ReceiptPath),Binding(),DataProtectionScope.CurrentUser);
+            receipt=JsonSerializer.Deserialize<Receipt>(bytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
+        { receipt=null; }
+    }
+
+    private static void SetAccess(DesktopGrant? grant)
+    {
+        receipt=grant == null ? null : new Receipt(grant,DateTimeOffset.UtcNow);
+        try
+        {
+            if (Plan==ProductPlan.Free) File.Delete(ReceiptPath);
+            else File.WriteAllBytes(ReceiptPath,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(receipt),
+                Binding(),DataProtectionScope.CurrentUser));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { }
+        AccessChanged?.Invoke();
+    }
+
     public static void Disconnect()
     {
         File.Delete(SessionPath);
         generation++;
         cachedToken=null;
         Business=false;
+        SetAccess(null);
     }
 
     private static readonly HttpClient LibraryHttp = new(new HttpClientHandler
@@ -98,6 +130,7 @@ internal static class AccountSession
             ct.ThrowIfCancellationRequested();
             File.WriteAllBytes(SessionPath, encrypted);
             generation++;
+            SetAccess(null);
         }
         else if (session!=generation) throw new OperationCanceledException();
         cachedToken=idToken;
@@ -106,6 +139,10 @@ internal static class AccountSession
         var dashboard=await new ProfileService(Http).FetchAsync(idToken, change, ct);
         if (current!=generation) throw new OperationCanceledException();
         Business=dashboard.Subscription.Plan=="Business" || dashboard.Team.Capacity>0;
+        // Older Workers return only the authenticated subscription.
+        var sub=dashboard.Subscription;
+        SetAccess(dashboard.Desktop ?? (sub.Plan is "Pro" or "Business"
+            ? new DesktopGrant(sub.Plan,sub.Status,sub.ValidUntil,new(null,null,null,true)) : null));
         return dashboard;
     }
 

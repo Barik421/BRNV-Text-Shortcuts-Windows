@@ -70,6 +70,7 @@ public partial class MainWindow
                     status.Visibility=Visibility.Visible;
                 });
                 void Apply(ProfileChange c) => _ = Update(change:c);
+                BuildUsage(details);
                 BuildInbox(details,data,Apply);
                 BuildShared(details,data);
                 _ = app.SyncShared();
@@ -95,6 +96,7 @@ public partial class MainWindow
                 body.Children.Add(row);
                 ProfileButton(row,L["RefreshProfile"],()=>ShowPage("Account"));
                 if (AccountSession.Connected) ProfileButton(row,L["AccountLogout"],Logout);
+                BuildUsage(details);
             }
             finally { panel.IsEnabled=true; busy=false; }
         }
@@ -103,7 +105,72 @@ public partial class MainWindow
         {
             status.Text=L[File.Exists(client) ? "FreeProfile" : "ProfileUnavailable"];
             if (File.Exists(client)) ProfileButton(details,L["AccountLogin"],()=> _ = Update(true),true);
+            BuildUsage(details);
         }
+    }
+
+    internal void BuildUsage(StackPanel root)
+    {
+        var access=vm.Access;
+        var panel=new StackPanel();
+        var frame=ProfileSurface(panel);
+        frame.Margin=new Thickness(0,12,0,12);
+        root.Children.Add(frame);
+        var shortcuts=access.Advanced ? "∞" : LibraryAccess.ShortcutLimit.ToString();
+        var folders=access.Advanced ? "∞" : LibraryAccess.FolderLimit.ToString();
+        ProfileText(panel,$"{vm.Plan}   ·   {L["EnabledOnly"]}   {access.Active.Count}/{shortcuts}     ·     {L["Categories"]}   {access.Folders.Count}/{folders}",16);
+        SettingsHint(panel,access.Advanced ? "PlanPro" : "PlanFree");
+        if (access.Advanced) return;
+        var eligible=repository.Shortcuts().Where(s=>s.Enabled && !LibraryAccess.NeedsPro(s)).OrderBy(s=>s.Name).ToList();
+        var categories=repository.Categories().OrderBy(f=>f.Name).ToList();
+        void Choose(string label, (Guid Id,string Title)[] rows, IReadOnlySet<Guid> selected, int limit, bool folder)
+        {
+            if (rows.Length<=limit) return;
+            var section=new StackPanel { Visibility=Visibility.Collapsed };
+            var open=ProfileButton(panel,label,()=>section.Visibility=section.IsVisible ? Visibility.Collapsed : Visibility.Visible);
+            open.HorizontalAlignment=HorizontalAlignment.Left;
+            panel.Children.Add(section);
+            var choices=selected.ToHashSet();
+            var list=new StackPanel();
+            var counter=ProfileText(section,"");
+            section.Children.Add(new ScrollViewer { Content=list, MaxHeight=240, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
+            var save=ProfileButton(section,L["Save"],()=>Run(()=>
+            {
+                if (vm.Access.Advanced || choices.Count!=limit) return;
+                var settings=repository.LoadSettings();
+                if (folder) settings.FreeFolders=choices.ToArray();
+                else settings.FreeShortcuts=choices.ToArray();
+                repository.SaveSettings(settings);
+                vm.Preferences.FreeFolders=settings.FreeFolders;
+                vm.Preferences.FreeShortcuts=settings.FreeShortcuts;
+                vm.Reload();
+                section.Visibility=Visibility.Collapsed;
+                open.Content=label+"  ✓";
+            }),true);
+            save.HorizontalAlignment=HorizontalAlignment.Left;
+            void UpdateCount()
+            {
+                counter.Text=string.Format(L["SelectedCount"],choices.Count)+" / "+limit;
+                save.IsEnabled=choices.Count==limit;
+            }
+            UpdateCount();
+            section.IsVisibleChanged+=(_,_)=>{
+                if (!section.IsVisible || list.Children.Count!=0) return;
+                foreach (var item in rows)
+                {
+                    var toggle=new CheckBox { Content=item.Title, IsChecked=choices.Contains(item.Id), Margin=new Thickness(0,3,8,3) };
+                    toggle.SetResourceReference(ForegroundProperty,"TextBrush");
+                    toggle.Click+=(_,_)=>{
+                        if (toggle.IsChecked==true) choices.Add(item.Id);
+                        else choices.Remove(item.Id);
+                        UpdateCount();
+                    };
+                    list.Children.Add(toggle);
+                }
+            };
+        }
+        Choose(L["SelectShortcuts"],eligible.Select(s=>(s.Id,s.Name+"  ·  "+s.Trigger)).ToArray(),access.Active,LibraryAccess.ShortcutLimit,false);
+        Choose(L["Categories"],categories.Select(f=>(f.Id,f.Name)).ToArray(),access.Folders,LibraryAccess.FolderLimit,true);
     }
 
     internal static Border ProfileSurface(UIElement child)
@@ -154,7 +221,8 @@ public partial class MainWindow
         var row = new WrapPanel();
         info.Children.Add(row);
         ProfileText(row,"BRNV",20).Margin=new Thickness(0,0,10,0);
-        var plan=data.Subscription;
+        var plan=data.Desktop is { Status:"grace" } grace
+            ? new AccountPlan(grace.Plan, grace.Status, grace.ValidUntil) : data.Subscription;
         row.Children.Add(StatusBadge(plan.Plan + (plan.Status == "trial" ? " · " + L["AccountTrial"] :
             plan.Status == "canceled" ? " · " + L["AccountCanceled"] : "")));
         if (data.Email is {} email) ProfileText(info,email).FontWeight=FontWeights.Normal;
@@ -263,7 +331,7 @@ public partial class MainWindow
                 separator.SetResourceReference(Border.BackgroundProperty,"BorderBrush");
                 card.Children.Add(separator);
                 SettingsHint(card,"Plan"+plan).FontWeight=FontWeights.Normal;
-                if (data.Subscription.Plan==plan) card.Children.Add(StatusBadge(L["CurrentPlan"]));
+                if ((data.Desktop?.Plan ?? data.Subscription.Plan)==plan) card.Children.Add(StatusBadge(L["CurrentPlan"]));
                 button.Content=card;
                 button.Margin=new Thickness(5);
                 button.Padding=new Thickness(16);

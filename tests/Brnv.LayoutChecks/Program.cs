@@ -26,7 +26,7 @@ internal static class Program
             using var repository = new Repository(database, args.Contains("--sections") ? clock : TimeProvider.System);
             repository.Save(new Shortcut { Name = "Synthetic long shortcut name for layout checks", Trigger = ";layout", Text = "Synthetic multiline text\nUnicode: 🙂 Україна", Favorite = true });
             Localization.Current.SetLanguage("uk");
-            var vm = new MainViewModel(repository, new Settings { CloseToTray = true });
+            var vm = new MainViewModel(repository, new Settings { CloseToTray = true }, ProductPlan.Pro);
             if (args.Contains("--sections"))
             {
                 var window=new MainWindow(vm,repository,app);
@@ -363,6 +363,11 @@ internal static class Program
                 var identity = new StackPanel();
                 page.Children.Add(MainWindow.ProfileSurface(identity));
                 window.BuildIdentity(identity,dashboard,()=>{},()=>{},()=>{},()=>{});
+                for(int i=0;i<30;i++)
+                    repository.Save(new Shortcut { Name=$"Basic {i}", Trigger=$";s{i:00}", Text="Test" });
+                for(int i=0;i<6;i++) repository.CreateFolder($"Folder {i}",[]);
+                vm.SetPlan(ProductPlan.Free);
+                window.BuildUsage(page);
                 window.BuildRates(page,dashboard with { Team=new(0,null,[]) },actions.Add);
                 window.Show();
                 foreach (var dark in new[]{true,false})
@@ -391,6 +396,19 @@ internal static class Program
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 var l=Localization.Current;
+                Click(l["SelectShortcuts"]);
+                window.UpdateLayout();
+                var options=Descendants(page).OfType<CheckBox>().Where(box=>box.Content is string title && title.Contains(";")).ToList();
+                if (options.Count!=31 || options.Count(o=>o.IsChecked==true)!=30) throw new InvalidOperationException("Free selection");
+                var swap=options.Single(o=>o.IsChecked==false);
+                var remove=options.First(o=>o.IsChecked==true);
+                remove.IsChecked=false;
+                remove.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                swap.IsChecked=true;
+                swap.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Click(l["Save"]);
+                if (repository.LoadSettings().FreeShortcuts.Length!=30 || vm.Access.Folders.Count!=5)
+                    throw new InvalidOperationException("Free usage persistence");
                 Click(l["PerYear"]);
                 Click("Pro");
                 Click(string.Format(l["TrialPro"],14));

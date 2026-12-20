@@ -13,8 +13,30 @@ public sealed class MonetizationTests
         Assert.True(PlanPolicy.Includes(ProductPlan.Pro, ProductFeature.AdvancedTemplates));
         Assert.False(PlanPolicy.Includes(ProductPlan.Pro, ProductFeature.SharedLibraries));
         Assert.True(PlanPolicy.Includes(ProductPlan.Business, ProductFeature.SharedLibraries));
-        Assert.True(new FreeFeatureAccess().Allows("all_implemented_features"));
     }
+    [Fact] public void FiveFoldersRemainWritableWithoutDeletingExtras()
+    {
+        var folders=Enumerable.Range(1,6).Select(i=>new Category(Guid.NewGuid(),i.ToString())).ToArray();
+        var access=new LibraryAccess(ProductPlan.Free,new Settings(),[],folders);
+        var extra=folders.Single(x=>!access.Folders.Contains(x.Id));
+        Assert.Throws<ValidationException>(access.CheckCreateFolder);
+        Assert.Throws<ValidationException>(()=>access.CheckFolder(extra.Id));
+        new LibraryAccess(ProductPlan.Free,new Settings {FreeFolders=[extra.Id]},[],folders).CheckFolder(extra.Id);
+        new LibraryAccess(ProductPlan.Free,new Settings(),[],folders.Take(4)).CheckCreateFolder();
+        new LibraryAccess(ProductPlan.Pro,new Settings(),[],folders).CheckCreateFolder();
+    }
+
+    [Fact] public void OfflinePlanExpiresAtEarlierOfGrantOrSevenDays()
+    {
+        var now=DateTimeOffset.UtcNow;
+        var grant=new DesktopGrant("Pro","trial",now.AddDays(14),new(null,null,null,true));
+        Assert.Equal(ProductPlan.Pro,grant.Resolve(now,now.AddDays(6)));
+        Assert.Equal(ProductPlan.Free,grant.Resolve(now,now.AddDays(7)));
+        Assert.Equal(ProductPlan.Free,grant.Resolve(now,now.AddSeconds(-1)));
+        Assert.Equal(ProductPlan.Free,(grant with {ValidUntil=now}).Resolve(now,now));
+        Assert.Equal(ProductPlan.Free,(grant with {Status="revoked"}).Resolve(now,now));
+    }
+
     [Fact] public void QuotasHandleBoundariesWithoutOverflow()
     {
         var allowance = new ResourceAllowance(10);

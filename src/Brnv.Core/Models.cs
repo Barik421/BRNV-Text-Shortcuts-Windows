@@ -42,6 +42,8 @@ public sealed class Settings
     public bool ClipboardInsertion { get; set; }
     public bool AnalyticsConsent { get; set; }
     public bool AutomaticBackups { get; set; } = true;
+    public Guid[] FreeShortcuts { get; set; } = [];
+    public Guid[] FreeFolders { get; set; } = [];
     public bool NumberShortcuts { get; set; }
     public int CharactersPerMinute { get; set; } = 200;
     public bool WelcomePending { get; set; }

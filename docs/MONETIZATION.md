@@ -1,18 +1,18 @@
 # Plans, accounts and cross-platform ownership
 
-Status: architecture only. All shipped features remain available through `FreeFeatureAccess`. No purchase UI, billing, account service, cloud transport or production entitlement verifier is implemented. Basic synchronization is planned, not available yet.
+## Desktop access
 
-Revised decision (11 December 2026): Free personal sync will initially use the user's Google Drive, with no BRNV hosting cost. Google sign-in identifies the cloud library; local features remain account-free. A trusted service for verified Pro/Business entitlements and team authorization will be designed now but deployed only when those products are ready. See [CLOUD.md](CLOUD.md).
-
-## Agreed product model
-
-| Plan | Intended scope |
+| Plan | Windows library |
 | --- | --- |
-| Free | Unlimited local shortcuts and expansion; folders, favorites, personal statistics, import/export and backups; free basic personal synchronization across Windows, Chrome and future macOS |
-| Pro | Free plus advanced templates/automation and extended version history |
-| Business | Pro plus shared libraries, team seats, membership roles and administration |
+| Free | 30 enabled plain shortcuts, five writable folders, unlimited expansions, basic statistics, personal sync, search, import, export and backups |
+| Pro | Unlimited personal shortcuts and folders, rich formatting, dynamic fields, aliases and activity charts |
+| Business | Pro for assigned seats plus team folders with server-side permissions. Owners can manage seats without assigning themselves one. |
 
-Prices, billing periods and numeric quotas are deliberately undecided. `PlanPolicy` describes future feature grouping; it does not restrict the current application. `ResourceAllowance` can represent cloud storage, history versions, team seats and shared libraries. There is no local-shortcut or expansion quota. Proposals require a later cost review and explicit product decision before enforcement.
+Profile lets a Free user swap active entries and writable folders. Local preferences contain IDs only. Eligible shortcuts fill vacant slots by creation date then ID. Folder selection defaults to stable ID order. Existing folders remain readable. A shortcut in an extra folder can still be active. Import, restore and Drive sync retain the whole library. Returning to Pro reactivates all previously enabled shortcuts. The plan never rewrites enable flags or template data.
+
+The authenticated Worker profile returns desktop access and the catalog. A Pro trial lasts 14 days. Business trials have five seats for 30 days. Only expired paid personal Pro terms have three extra days of desktop access. Revocation does not grant grace. No payment processing is connected.
+
+Windows caches the last server grant with current-user DPAPI tied to the encrypted account session. Offline personal capabilities expire after seven days or at the grant deadline, whichever comes first. The client periodically checks expiry and refreshes the profile on account token renewal. Offline access cannot detect revocation until reconnection or expiry. Local enforcement is not tamper-proof. Team authorization remains online. Personal usage and library contents are not sent to the Worker for counting. Chrome is outside this desktop policy.
 
 ## One account across platforms
 
