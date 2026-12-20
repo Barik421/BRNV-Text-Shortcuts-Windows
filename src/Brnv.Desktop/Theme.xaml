@@ -77,6 +77,39 @@
     <Setter Property="Margin" Value="3,0" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <Style x:Key="HelpButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+    <Setter Property="FocusVisualStyle">
+      <Setter.Value>
+        <Style TargetType="Control">
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="Control">
+                <Ellipse Margin="-3" Stroke="{DynamicResource SecondaryBrush}" StrokeThickness="1.5"/>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Frame" CornerRadius="11" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource SecondaryBrush}"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Frame" Property="Opacity" Value="0.88"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style x:Key="RowAction" TargetType="Button" BasedOn="{StaticResource IconButton}">
     <Setter Property="Width" Value="30"/>
     <Setter Property="Height" Value="32"/>
@@ -319,7 +352,7 @@
       <DockPanel Margin="12,3,0,3">
         <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentFolder}" TextTrimming="CharacterEllipsis" MaxWidth="140" Margin="12,0,0,0" Foreground="{DynamicResource SecondaryBrush}" FontSize="12"/>
         <TextBlock Text="{Binding Trigger}" Foreground="{DynamicResource AccentBrush}" FontFamily="Consolas" Width="100" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
       </DockPanel>
     </CheckBox>
   </DataTemplate>

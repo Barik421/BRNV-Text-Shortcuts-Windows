@@ -4,6 +4,10 @@ The Windows profile uses the Cloudflare preview at https://brnv-accounts.brnv-ac
 
 ## Run locally
 
+The Windows team editor sends X-BRNV-Shared-Version: 2 on both GET and POST /v1/shared. A v2 save includes a formatting array, even if empty. Offsets are UTF-16 units in the displayed template after removing packed field definitions. Only numeric style flags and alignment are accepted, with at most 4096 spans. The server rejects the clipboard placeholder. The existing JSON column stores enriched items with version 2. Legacy reads omit enriched items and legacy item mutations targeting them fail. Deploy the Worker before distributing new clients.
+
+For team folders apply migration 0005_shared.sql. GET /v1/shared returns the authenticated actor's authorized folders. POST /v1/shared takes accountId and action (create, grant, save, remove, deleteFolder). Except for create, include folder and its expected revision. A stale revision or insufficient access returns 409. Never automatically replay a write after a timeout. Read the folder again. Folder contents are plain text, up to 32,000 UTF-16 units per replacement, 1 MB serialized per folder. Windows bounds the full response at 16 MiB. Add pagination before large rollouts. The service rechecks active terms and seat capacity at write time. Removing or transferring seats revokes grants. Expiration suspends access without deleting data.
+
 Use Node.js 24 and npm from this directory.
 
 ```sh

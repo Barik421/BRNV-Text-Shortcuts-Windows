@@ -65,11 +65,17 @@ public static class RichText
         if (offset < text.Length) yield return new(offset, text.Length-offset, 0, 0);
     }
 
-    public static string ClipboardHtml(string text, FormatSpan[] spans)
+    public static Alignment LastParagraphAlignment(string text, FormatSpan[] spans)
+    {
+        var start = text.LastIndexOf('\n') + 1;
+        return spans.FirstOrDefault(s => s.Start <= start && s.Start + s.Length > start).Align;
+    }
+
+    public static string ClipboardHtml(string text, FormatSpan[] spans, bool inlineEnd = false)
     {
         const string header = "Version:1.0\r\nStartHTML:{0:D10}\r\nEndHTML:{1:D10}\r\nStartFragment:{2:D10}\r\nEndFragment:{3:D10}\r\n";
         const string prefix = "<html><body><!--StartFragment-->";
-        const string suffix = "<!--EndFragment--></body></html>";
+        var suffix = "<!--EndFragment-->" + (inlineEnd ? "</div>" : "") + "</body></html>";
         var html = new StringBuilder();
         bool newLine = true;
         foreach (var s in Segments(text, spans))
@@ -91,7 +97,7 @@ public static class RichText
                 if (newLine) html.Append("</div>");
             }
         }
-        html.Append("</div>");
+        if (!inlineEnd) html.Append("</div>");
         int start = string.Format(header,0,0,0,0).Length;
         int fragment = start + prefix.Length;
         int end = fragment + Encoding.UTF8.GetByteCount(html.ToString());

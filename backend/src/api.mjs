@@ -5,10 +5,11 @@ import {changeSeat, startTrial, team} from "./teams.mjs";
 import {invite, invitations, normalizeEmail, respond} from "./invitations.mjs";
 import {mailReady, notify} from "./mail.mjs";
 
-async function seatInput(request) {
+import {shared} from "./shared.mjs";
+async function seatInput(request, limit=512) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json" || !request.body)
     return null;
-  const bytes = new Uint8Array(512);
+  const bytes = new Uint8Array(limit);
   let length = 0;
   for await (const chunk of request.body) {
     if (length + chunk.length > bytes.length) return null;
@@ -63,10 +64,11 @@ export function createApi(keys=googleKeys) {
     const update = route === "PUT /v1/team/seat";
     const invitation = ["POST /v1/team/invite","POST /v1/team/respond","POST /v1/team/retry"].includes(route);
     const trial = /^POST \/v1\/trials\/(Pro|Business)$/.exec(route)?.[1];
-    if (!register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
+    const library = route==="GET /v1/shared" || route==="POST /v1/shared";
+    if (!library && !register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
       return json({error:"not_found"},404);
     // Workers may expose an empty stream for a POST with Content-Length: 0.
-    if (url.search || (!update && !invitation && request.body !== null && request.headers.get("content-length") !== "0"))
+    if (url.search || (!update && !invitation && route!=="POST /v1/shared" && request.body !== null && request.headers.get("content-length") !== "0"))
       return json({error:"unexpected_input"},400);
     const clients=(env.GOOGLE_CLIENT_IDS??"").split(",").map(x=>x.trim()).filter(Boolean);
     if (!clients.length || !env.DB) return json({error:"not_configured"},503);
@@ -83,6 +85,8 @@ export function createApi(keys=googleKeys) {
         account=await find();
       }
       if (!account) return json({error:"account_missing"},404);
+      if (library) return await shared(db,account.id,request.method==="GET" ? undefined : await seatInput(request,512000),
+        json,request.headers.get("X-BRNV-Shared-Version")==="2");
       if (invitation) {
         const input=await seatInput(request);
         if (route==="POST /v1/team/respond") {

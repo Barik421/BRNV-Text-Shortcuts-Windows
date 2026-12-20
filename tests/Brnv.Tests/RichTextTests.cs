@@ -8,6 +8,25 @@ namespace Brnv.Tests;
 public class RichTextTests
 {
     [Fact]
+    public void WordInlineSelectionKeepsExplicitNewlinesAndUtf8Offsets()
+    {
+        const string text="Привіт 🙂\nГотово";
+        var start=text.IndexOf('Г');
+        FormatSpan[] spans=[new(0,6,Emphasis.Bold,Alignment.Center),new(start,6,Emphasis.Italic,Alignment.Left)];
+        Assert.Equal(Alignment.Left,RichText.LastParagraphAlignment(text,spans));
+        var html=RichText.ClipboardHtml(text,spans,inlineEnd:true);
+        var bytes=Encoding.UTF8.GetBytes(html);
+        var offsets=html.Split("\r\n").Skip(1).Take(4).Select(x=>int.Parse(x.Split(':')[1])).ToArray();
+        Assert.Equal(bytes.Length,offsets[1]);
+        Assert.StartsWith("<!--EndFragment--></div>",Encoding.UTF8.GetString(bytes[offsets[3]..]));
+        Assert.Contains("</div><div",Encoding.UTF8.GetString(bytes[offsets[2]..offsets[3]]));
+        spans[1]=spans[1] with {Align=Alignment.Right};
+        Assert.Equal(Alignment.Right,RichText.LastParagraphAlignment(text,spans));
+        Assert.Equal(Alignment.Left,RichText.LastParagraphAlignment(text+"\n",spans));
+        Assert.Equal(Alignment.Center,RichText.LastParagraphAlignment("Hello",[new(0,5,0,Alignment.Center)]));
+    }
+
+    [Fact]
     public void TemplateFieldsKeepStyleWithoutFormattingDelimiter()
     {
         const string template = "A⟦name⟧⟦cursor⟧!";

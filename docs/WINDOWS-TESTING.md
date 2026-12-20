@@ -1,5 +1,12 @@
 # Windows verification checklist
 
+## Team insertion check, 2026-12-20
+
+An isolated native test used a serialized team template and prefilled trigger, fed the matcher and invoked the Windows expansion path with automated answers in the BRNV prompt. Hardware typing, live account sync, browser extensions and third-party web editors remain separate checks.
+
+- A new Word document received the Ukrainian name, emoji, dropdown replacement, amount, date, time and custom code once. Word reported bold, italic, underline, yellow shading, centered first paragraph and right-aligned second paragraph. After the inline paste fix, all three cases had exactly two paragraphs. The cursor landed before the final punctuation with an internal marker, and before the existing suffix with either an end marker or no marker. The suffix survived both centered and right-aligned endings. Alignment applies to the whole paragraph. If Word rejects native object access, the final paragraph can inherit destination alignment.
+- A local Chrome contenteditable received the same fields, styles, alignment and cursor position. A textarea received plain text and the expected cursor position. The rich case also passed with the expansion engine running before Chrome launched.
+
 Record Windows build, application versions, keyboard layout, insertion strategy and actual result for each manual run. Empty checkboxes mean **not verified**, not passed. Use synthetic data, never passwords or real customer information.
 
 ## Automated checks

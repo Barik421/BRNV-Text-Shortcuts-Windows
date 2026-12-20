@@ -60,7 +60,8 @@ public partial class App : System.Windows.Application
             ApplyTheme();
             var registered = RegisterBindings();
             engine = new WindowsExpansionEngine(settings, Dispatcher); ReloadEngine(); vm.Changed += ReloadEngine;
-            engine.Expanded += (id, trigger) => { try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now, trigger); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
+            engine.Expanded += (id, trigger) => { if (IsSharedActive(id)) return; try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now, trigger); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
+            StartShared();
             engine.Failed += () => Notify("InsertFailed");
             engine.ClipboardUnavailable += () => Notify("ClipboardUnavailable");
             Analytics.SetConsent(settings.AnalyticsConsent); UpdateTray();
@@ -92,7 +93,11 @@ public partial class App : System.Windows.Application
             engine?.Configure([]);
             Notify(conflict);
         }
-        else engine?.Configure(values);
+        else
+        {
+            activeShared=Library?.Active(values,settings) ?? [];
+            engine?.Configure(values.Concat(activeShared));
+        }
         vm?.Notify(nameof(MainViewModel.Status));
     }
     public void Toggle()
@@ -153,12 +158,12 @@ public partial class App : System.Windows.Application
             var target = WindowsExpansionEngine.GetForegroundWindow();
             var identity = await engine.CapturePickerFocusAsync(target);
             if (identity == null || Exiting) { if (!Exiting) Notify("InsertFailed"); return; }
-            var picker = new ShortcutPicker(repository.Shortcuts(), target);
+            var picker = new ShortcutPicker(repository.Shortcuts().Concat(activeShared).ToList(), target);
             picker.ShowDialog();
             if (picker.Choice == null || Exiting) return;
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (WindowsExpansionEngine.GetForegroundWindow() != target) { Notify("InsertFailed"); return; }
-            var item = repository.Shortcuts().Find(s => s.Id == picker.Choice.Id && s.Enabled);
+            var item = repository.Shortcuts().Concat(activeShared).FirstOrDefault(s => s.Id == picker.Choice.Id && s.Enabled && s.Text==picker.Choice.Text);
             if (item != null) await engine.InsertPickedAsync(item, target, identity);
         }
         catch { Notify("InsertFailed"); }
@@ -250,7 +255,7 @@ public partial class App : System.Windows.Application
             ("SuccessBrush", dark ? "#60DCAC" : "#116849")
         }) Resources[name] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
     }
-    public async void ExitApplication() { if (Exiting) return; Exiting = true; backupTimer?.Stop(); engine?.Dispose(); if (backupJob != null) await backupJob; Shutdown(); }
+    public async void ExitApplication() { if (Exiting) return; Exiting = true; sharedTimer.Stop(); sharedStop.Cancel(); backupTimer?.Stop(); engine?.Dispose(); if (backupJob != null) await backupJob; Shutdown(); }
     protected override void OnExit(ExitEventArgs e)
     {
         Exiting = true; activation?.Dispose(); SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;

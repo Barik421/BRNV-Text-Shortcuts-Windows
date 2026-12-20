@@ -2,6 +2,7 @@ using Brnv.Core;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,11 +19,52 @@ internal static class AccountSession
     }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 65536 };
     private static string SessionPath => Path.Combine(App.DataDirectory, "account.dpapi");
     public static bool Connected => File.Exists(SessionPath);
-    public static void Disconnect() => File.Delete(SessionPath);
+    private static string? cachedToken;
+    private static DateTimeOffset expires;
+    private static int generation;
+    internal static bool Business { get; private set; }
+    public static void Disconnect()
+    {
+        File.Delete(SessionPath);
+        generation++;
+        cachedToken=null;
+        Business=false;
+    }
+
+    private static readonly HttpClient LibraryHttp = new(new HttpClientHandler
+    {
+        AllowAutoRedirect=false, UseCookies=false
+    }) { Timeout=TimeSpan.FromSeconds(15), MaxResponseContentBufferSize=16*1024*1024 };
+
+    public static async Task<SharedLibrary> SharedAsync(string configPath, object? command, CancellationToken ct)
+    {
+        var session = generation;
+        if (cachedToken == null || expires <= DateTimeOffset.UtcNow)
+            await LoadAsync(configPath,false,ct);
+        async Task<HttpResponseMessage> Send(object? body)
+        {
+            if (session!=generation || !Connected || cachedToken==null) throw new OperationCanceledException();
+            using var request=new HttpRequestMessage(body==null ? HttpMethod.Get : HttpMethod.Post, AccountClient.Origin+"/v1/shared");
+            request.Headers.Add("X-BRNV-Shared-Version","2");
+            request.Headers.Authorization=new("Bearer",cachedToken);
+            if (body!=null) request.Content=JsonContent.Create(body);
+            var response=await LibraryHttp.SendAsync(request,ct);
+            if (response.StatusCode==HttpStatusCode.Unauthorized && session==generation) cachedToken=null;
+            if (response.IsSuccessStatusCode) return response;
+            response.Dispose();
+            throw new HttpRequestException(null,null,response.StatusCode);
+        }
+        if (command!=null) (await Send(command)).Dispose();
+        using var snapshot=await Send(null);
+        var data=await snapshot.Content.ReadFromJsonAsync<SharedLibrary>(ct);
+        if (generation!=session || data?.Folders==null) throw new InvalidDataException();
+        return data;
+    }
 
     public static async Task<ProfileDashboard> LoadAsync(string configPath, bool connect, CancellationToken ct,
         ProfileChange? change = null)
     {
+        var session=generation;
         using var config = JsonDocument.Parse(await File.ReadAllTextAsync(configPath, ct));
         var installed = config.RootElement.GetProperty("installed");
         if (installed.GetProperty("client_id").GetString() != ClientId) throw new InvalidDataException();
@@ -55,8 +97,16 @@ internal static class AccountSession
             var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(tokens.RefreshToken!), null, DataProtectionScope.CurrentUser);
             ct.ThrowIfCancellationRequested();
             File.WriteAllBytes(SessionPath, encrypted);
+            generation++;
         }
-        return await new ProfileService(Http).FetchAsync(idToken, change, ct);
+        else if (session!=generation) throw new OperationCanceledException();
+        cachedToken=idToken;
+        expires=tokens.ExpiresAt.AddMinutes(-5);
+        var current=generation;
+        var dashboard=await new ProfileService(Http).FetchAsync(idToken, change, ct);
+        if (current!=generation) throw new OperationCanceledException();
+        Business=dashboard.Subscription.Plan=="Business" || dashboard.Team.Capacity>0;
+        return dashboard;
     }
 
     private static async Task<string> ReceiveAsync(TcpListener listener, GoogleAuthorization flow, CancellationToken ct)

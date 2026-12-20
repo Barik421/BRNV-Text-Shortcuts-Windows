@@ -15,7 +15,7 @@ public partial class MainWindow
         box.Margin = new Thickness(0);
     }
 
-    private Button TemplateHelpButton()
+    private Button TemplateHelpButton(bool shared)
     {
         var help = HelpButton("TemplateHint");
         var panel = new StackPanel { MaxWidth = 340 };
@@ -30,7 +30,7 @@ public partial class MainWindow
         Explain(L["AddField"], "HelpCustom");
         Explain(L["Template_name"] + " / " + L["Template_amount"], "HelpAnswers");
         Explain(L["Template_date"] + " / " + L["Template_time"], "HelpNow");
-        Explain(L["Template_clipboard"], "TemplateClipboardHint");
+        if (!shared) Explain(L["Template_clipboard"], "TemplateClipboardHint");
         Explain(L["Template_cursor"], "CursorHint");
         Explain(L["ShowPreview"], "HelpPreview");
         ((ToolTip)help.ToolTip).Content = panel;
@@ -42,7 +42,7 @@ public partial class MainWindow
     {
         var help = new Button
         {
-            Style = (Style)FindResource("IconButton"), Content = Brnv.Desktop.Icon.Create("Question", 18),
+            Style = (Style)FindResource("HelpButton"), Content = Brnv.Desktop.Icon.Create("Question", 18),
             MinHeight = 22, Height = 22, Width = 22, Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };

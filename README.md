@@ -4,6 +4,14 @@ A free, offline-first Windows text expansion application. Create `;hello`, give 
 
 ## Current implementation
 
+### Shared team folders on Windows
+
+Sign into the BRNV profile. A Business owner can create folders under **Profile → Team folders** and assign each accepted member **No access**, **Use only** or **Can edit**. Members can use active triggers and quick search. Editors can also create, update and remove shared shortcuts. Only the owner can delete a folder or grant access. Deletion is immediate and does not go through personal Trash.
+
+Use the formatting toolbar, **Add field** and preview in the shared editor. Name, amount, date, time, custom fields, dropdowns and cursor placement work like personal shortcuts. Shared templates cannot request clipboard contents. All recipients need an updated Windows client to see rich shortcuts. Older clients receive only plain entries. The destination app determines which styles survive paste.
+
+The Windows app checks for team updates every 30 seconds in the background. A conflicting personal trigger takes priority. Shared data is held in memory separately from personal SQLite, statistics, backup and Google Drive. Team access requires connectivity. The Chrome extension does not participate.
+
 Select text in the Windows replacement editor and use Ctrl+B, Ctrl+I, Ctrl+U, highlighting or paragraph alignment. Clear formatting returns the selection to plain text. Ctrl+V in the Windows editor reads supported HTML and RTF styles from the clipboard. Bold, italic, underline, paragraph alignment and a single highlight color are supported. The Unicode text controls spacing and line breaks. Unsupported content, mismatched text or excessively large markup falls back to plain text. Fonts, exact colors, images and table layouts are outside this subset. Windows stores style ranges in SQLite and native BRNV JSON/CSV. Drive and Chrome carry plain content only. A changed incoming body drops stale local formatting. Templates with a clipboard field expand as plain text to avoid overwriting the source clipboard.
 
 Formatted expansion temporarily places Unicode, HTML and RTF on the clipboard, then requests paste. The destination decides which styles to keep. Clipboard restoration is best effort. For large plain text, enable clipboard paste in Settings to send the answer in one block. Test multiline snippets in a draft first, especially in chat apps that send on Enter.

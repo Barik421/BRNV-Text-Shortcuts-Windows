@@ -277,57 +277,9 @@ public partial class MainWindow : Window
         ((TextBlock)names.Children[0]).MinHeight = 22;
         CompactInput(name);
         AddTriggerEditor(triggers, value);
-        var textHeader = new DockPanel { Margin=new Thickness(0,14,0,8) };
-        var fields = new WrapPanel();
-        DockPanel.SetDock(fields,Dock.Right);
-        textHeader.Children.Add(fields);
-        textHeader.Children.Add(new TextBlock { Text=L["Text"], FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.Wrap });
-        content.Children.Add(textHeader);
-        var panes = new Grid();
-        panes.ColumnDefinitions.Add(new ColumnDefinition());
-        panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(0) });
-        panes.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
-        panes.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
-        var writing = new StackPanel();
-        panes.Children.Add(writing);
-        content.Children.Add(panes);
-        var text = ReplacementEditor(writing, value);
-        bool resized=false;
-        void FitText()
-        {
-            if (!resized) text.Height=Math.Max(text.MinHeight,scroll.ActualHeight-inputs.ActualHeight-textHeader.ActualHeight-144);
-        }
-        scroll.SizeChanged+=(_,_)=>FitText();
-        inputs.SizeChanged+=(_,_)=>FitText();
-        textHeader.SizeChanged+=(_,_)=>FitText();
+        var (text,fieldForm)=BuildTemplateEditor(content,value,custom,scroll,inputs);
         var originalText = text.Text;
         var originalFormat = text.Capture();
-        var grip = new System.Windows.Controls.Primitives.Thumb
-        {
-            Style = (Style)FindResource("EditorGrip"), ToolTip = L["ResizeText"]
-        };
-        System.Windows.Automation.AutomationProperties.SetName(grip, L["ResizeText"]);
-        writing.Children.Add(grip);
-        grip.DragDelta += (_, e) =>
-        {
-            resized=true;
-            text.Height = Math.Max(text.MinHeight, text.ActualHeight + e.VerticalChange);
-        };
-        grip.MouseDoubleClick += (_, _) => { resized=true; text.Height=double.NaN; };
-        var fieldForm = AddFieldMenu(content, fields, text, custom);
-        content.Children.Remove(fieldForm);
-        content.Children.Insert(content.Children.IndexOf(panes),fieldForm);
-        var preview = new Button();
-        fields.Children.Add(preview);
-        foreach (var button in fields.Children.OfType<Button>())
-        {
-            button.MinHeight = 28;
-            button.Padding = new Thickness(10, 3, 10, 3);
-            button.FontSize = 13;
-            button.Margin = new Thickness(0, 2, 6, 2);
-        }
-        fields.Children.Add(TemplateHelpButton());
-        AddTemplatePreview(panes, text, preview, custom);
         var options = new DockPanel { Margin=new Thickness(0,8,0,0) };
         content.Children.Add(options);
         var favorite=Check(options, "Favorite", value, nameof(value.Favorite));

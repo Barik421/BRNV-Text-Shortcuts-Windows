@@ -69,7 +69,20 @@ public partial class MainWindow
         language.SetBinding(ComboBox.SelectedValueProperty,new Binding(nameof(Settings.Language)) { Source=draft, Mode=BindingMode.TwoWay });
         System.Windows.Automation.AutomationProperties.SetName(language,L["Language"]);
         SettingRow(section,"Language","Language",language);
-        SettingSwitch(section,"Library","NumberShortcuts",draft,nameof(Settings.NumberShortcuts));
+        var numbering=SettingSwitch(section,"Library","NumberShortcuts",draft,nameof(Settings.NumberShortcuts));
+        numbering.Click+=(_,_)=>Run(() =>
+        {
+            var previous=vm.Preferences.NumberShortcuts;
+            vm.Preferences.NumberShortcuts=draft.NumberShortcuts=numbering.IsChecked==true;
+            try { repository.SaveSettings(vm.Preferences); }
+            catch
+            {
+                vm.Preferences.NumberShortcuts=draft.NumberShortcuts=previous;
+                numbering.SetCurrentValue(CheckBox.IsCheckedProperty,previous);
+                throw;
+            }
+            vm.Refresh(false);
+        });
     }
 
     private void ExclusionRows(Settings draft)

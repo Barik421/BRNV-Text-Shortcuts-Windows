@@ -40,7 +40,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private List<Shortcut> cachedShortcuts = [];
     private Dictionary<Guid, string> folderNames = [];
     public int TotalCount => cachedShortcuts.Count;
-    public int FavoriteCount { get; private set; }
     public int FolderCount => folderNames.Count;
     public string SearchKey => Preferences.SearchKey;
     public record FolderChoice(Guid? Id, string Name, bool Active);
@@ -91,13 +90,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (reload)
         {
             cachedShortcuts = repository.Shortcuts();
-            FavoriteCount = cachedShortcuts.Count(x=>x.Favorite);
             var folders = repository.Categories();
             folderNames = folders.ToDictionary(x => x.Id, x => x.Name);
             Categories.Clear(); Categories.Add(new(Guid.Empty, L["None"]));
             foreach (var c in folders.OrderByDescending(x=>x.Pinned).ThenBy(x => x.Name)) Categories.Add(c);
             if (Section is "All" or "Favorites" && category is Guid id && !folderNames.ContainsKey(id)) category=null;
-            Notify(nameof(TotalCount)); Notify(nameof(FavoriteCount)); Notify(nameof(FolderCount)); Notify(nameof(SearchKey));
+            Notify(nameof(TotalCount)); Notify(nameof(FolderCount)); Notify(nameof(SearchKey));
         }
         if (reload || FolderChoices.FirstOrDefault(x=>x.Active)?.Id != category)
         {

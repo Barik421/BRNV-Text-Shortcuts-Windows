@@ -9,6 +9,63 @@ namespace Brnv.Desktop;
 
 public partial class MainWindow
 {
+    private (FormattedEditor Editor, Border Form) BuildTemplateEditor(StackPanel content, Shortcut value,
+        Dictionary<string, TemplateField> custom, ScrollViewer? scroll=null, Grid? inputs=null)
+    {
+        var textHeader = new DockPanel { Margin=new Thickness(0,14,0,8) };
+        var fields = new WrapPanel();
+        DockPanel.SetDock(fields,Dock.Right);
+        textHeader.Children.Add(fields);
+        textHeader.Children.Add(new TextBlock { Text=L["Text"], FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.Wrap });
+        content.Children.Add(textHeader);
+        var panes = new Grid();
+        panes.ColumnDefinitions.Add(new ColumnDefinition());
+        panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(0) });
+        panes.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+        panes.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+        var writing = new StackPanel();
+        panes.Children.Add(writing);
+        content.Children.Add(panes);
+        var text = ReplacementEditor(writing, value);
+        bool shared=scroll==null;
+        if (shared) text.Height=180;
+        bool resized=false;
+        void FitText()
+        {
+            if (!resized && scroll!=null && inputs!=null) text.Height=Math.Max(text.MinHeight,scroll.ActualHeight-inputs.ActualHeight-textHeader.ActualHeight-144);
+        }
+        if (scroll!=null) scroll.SizeChanged+=(_,_)=>FitText();
+        if (inputs!=null) inputs.SizeChanged+=(_,_)=>FitText();
+        textHeader.SizeChanged+=(_,_)=>FitText();
+        var grip = new System.Windows.Controls.Primitives.Thumb
+        {
+            Style = (Style)FindResource("EditorGrip"), ToolTip = L["ResizeText"]
+        };
+        System.Windows.Automation.AutomationProperties.SetName(grip, L["ResizeText"]);
+        writing.Children.Add(grip);
+        grip.DragDelta += (_, e) =>
+        {
+            resized=true;
+            text.Height = Math.Max(text.MinHeight, text.ActualHeight + e.VerticalChange);
+        };
+        grip.MouseDoubleClick += (_, _) => { resized=true; text.Height=double.NaN; };
+        var fieldForm = AddFieldMenu(content, fields, text, custom, shared);
+        content.Children.Remove(fieldForm);
+        content.Children.Insert(content.Children.IndexOf(panes),fieldForm);
+        var preview = new Button();
+        fields.Children.Add(preview);
+        foreach (var button in fields.Children.OfType<Button>())
+        {
+            button.MinHeight = 28;
+            button.Padding = new Thickness(10, 3, 10, 3);
+            button.FontSize = 13;
+            button.Margin = new Thickness(0, 2, 6, 2);
+        }
+        fields.Children.Add(TemplateHelpButton(shared));
+        AddTemplatePreview(panes, text, preview, custom);
+        return (text,fieldForm);
+    }
+
     private FormattedEditor ReplacementEditor(Panel panel, Shortcut draft)
     {
         var editor = new DockPanel();

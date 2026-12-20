@@ -22,6 +22,8 @@ public sealed class WindowsExpansionEngine : IDisposable
     private readonly HookProc mouseCallback;
     private nint mouseHook;
     private Task<bool>? safetyTask;
+    private Task? browserWarmup;
+    private Task? wordAlignment;
     private nint lastFocus;
     private long sequence;
     private bool busy;
@@ -32,13 +34,42 @@ public sealed class WindowsExpansionEngine : IDisposable
     public WindowsExpansionEngine(Settings settings, Dispatcher dispatcher)
     {
         this.settings = settings; this.dispatcher = dispatcher; callback = OnKey;
-        focusCallback = (_, _, _, _, _, _, _) => Reset();
+        focusCallback = (_, kind, hwnd, _, _, _, _) =>
+        {
+            Reset();
+            if (kind == 3 && !disposed)
+                dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => PrepareBrowser(hwnd)));
+        };
         mouseCallback = (code, message, data) => { if (code >= 0 && message is 0x201 or 0x204 or 0x207 or 0x20A) Reset(); return CallNextHookEx(mouseHook, code, message, data); };
         mouseHook = SetWindowsHookEx(14, mouseCallback, GetModuleHandle(null), 0);
         focusHook = SetWinEventHook(0x8005, 0x8005, 0, focusCallback, 0, 0, 0);
         foregroundHook = SetWinEventHook(3, 3, 0, focusCallback, 0, 0, 0);
         hook = SetWindowsHookEx(13, callback, GetModuleHandle(null), 0);
         if (hook == 0 || mouseHook == 0 || focusHook == 0 || foregroundHook == 0) { Dispose(); throw new System.ComponentModel.Win32Exception(); }
+        PrepareBrowser(GetForegroundWindow());
+    }
+    // The first UIA request in Chrome can itself signal a focus change and
+    // invalidate a pending match. Initialize before typing, never relax the stamp check.
+    private async void PrepareBrowser(nint target)
+    {
+        if (target==0 || disposed || !settings.Enabled) return;
+        await Task.Delay(150);
+        if (disposed || !settings.Enabled || target!=GetForegroundWindow() || browserWarmup is { IsCompleted:false }) return;
+        var excluded=settings.ExcludedApps;
+        browserWarmup=Task.Run(() =>
+        {
+            try
+            {
+                GetWindowThreadProcessId(target,out var pid);
+                using var process=Process.GetProcessById((int)pid);
+                if (!process.ProcessName.Equals("chrome",StringComparison.OrdinalIgnoreCase) ||
+                    excluded.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)
+                        .Any(s=>Path.GetFileNameWithoutExtension(s).Equals("chrome",StringComparison.OrdinalIgnoreCase))) return;
+                if (!disposed && settings.Enabled && target==GetForegroundWindow())
+                    _=AutomationElement.FocusedElement?.GetRuntimeId();
+            }
+            catch { /* Optional warmup. Expansion always performs its own safety check. */ }
+        });
     }
     public void Configure(IEnumerable<Shortcut> values) => matcher.Configure(values, settings.IgnoreTriggerCase);
     public void Reset() { sequence++; matcher.Reset(); }
@@ -265,11 +296,17 @@ public sealed class WindowsExpansionEngine : IDisposable
 
     private async Task PasteAsync(string text, int erase, nint target, long stamp, int moveLeft, FormatSpan[] formatting)
     {
+        var alignment = Alignment.Left;
         var data = new DataObject();
         data.SetData(DataFormats.UnicodeText, text.ReplaceLineEndings("\r\n"), true);
         if (formatting.Length > 0)
         {
-            data.SetData(DataFormats.Html, RichText.ClipboardHtml(text, formatting), false);
+            GetWindowThreadProcessId(target, out var pid);
+            using var destination = Process.GetProcessById((int)pid);
+            var word = destination.ProcessName.Equals("WINWORD", StringComparison.OrdinalIgnoreCase);
+            // End inside the last block. Word would otherwise paste an extra paragraph mark.
+            if (word) alignment = RichText.LastParagraphAlignment(text, formatting);
+            data.SetData(DataFormats.Html, RichText.ClipboardHtml(text, formatting, inlineEnd: word), false);
             data.SetData(DataFormats.Rtf, FormattedEditor.Rtf(text, formatting), false);
         }
         if (disposed || !settings.Enabled || sequence != stamp || GetForegroundWindow() != target) throw new InvalidOperationException();
@@ -286,6 +323,17 @@ public sealed class WindowsExpansionEngine : IDisposable
             inputs.Add(Key(0x11)); inputs.Add(Key(0x56)); inputs.Add(Key(0x56, 2)); inputs.Add(Key(0x11, 2));
             if (SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) != inputs.Count) throw new InvalidOperationException();
             await Task.Delay(Math.Clamp(350 + text.Length / 50, 350, 1500));
+            if (alignment != Alignment.Left && wordAlignment is not { IsCompleted: false })
+            {
+                // A busy Office process must not block clipboard restoration or later expansions.
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+                var token = timeout.Token;
+                wordAlignment = Task.Run(() => WordPaste.Align(target, text, alignment,
+                    () => !token.IsCancellationRequested && !disposed && settings.Enabled &&
+                        sequence == stamp && GetForegroundWindow() == target));
+                try { await wordAlignment.WaitAsync(token); }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            }
             await MoveCaretAsync(moveLeft, target, stamp);
         }
         finally

@@ -86,21 +86,18 @@
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="All" Click="Navigate" IsChecked="True">
             <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Library" />
-              <TextBlock DockPanel.Dock="Right" FontSize="12" Margin="6,0,0,0" Text="{Binding TotalCount}"/>
               <TextBlock TextWrapping="Wrap" Text="{Binding L[All]}" />
             </DockPanel>
           </RadioButton>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Favorites" Click="Navigate">
             <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Star" />
-              <TextBlock DockPanel.Dock="Right" FontSize="12" Margin="6,0,0,0" Text="{Binding FavoriteCount}"/>
               <TextBlock TextWrapping="Wrap" Text="{Binding L[Favorites]}" />
             </DockPanel>
           </RadioButton>
           <RadioButton Style="{StaticResource Navigation}" GroupName="Navigation" Tag="Categories" Click="Navigate">
             <DockPanel>
               <local:Icon Style="{StaticResource Icon}" Margin="0,0,14,0" Kind="Folder" />
-              <TextBlock DockPanel.Dock="Right" FontSize="12" Margin="6,0,0,0" Text="{Binding FolderCount}"/>
               <TextBlock TextWrapping="Wrap" Text="{Binding L[Categories]}" />
             </DockPanel>
           </RadioButton>

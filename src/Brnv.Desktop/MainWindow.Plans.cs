@@ -44,7 +44,7 @@ public partial class MainWindow
         bool busy = false;
         void Logout()
         {
-            try { AccountSession.Disconnect(); ShowPage("Account"); }
+            try { AccountSession.Disconnect(); app.ForgetShared(); ShowPage("Account"); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { status.Text = L["Error"]; }
         }
         async Task Update(bool login = false, ProfileChange? change = null)
@@ -71,6 +71,8 @@ public partial class MainWindow
                 });
                 void Apply(ProfileChange c) => _ = Update(change:c);
                 BuildInbox(details,data,Apply);
+                BuildShared(details,data);
+                _ = app.SyncShared();
                 if (data.Team.Capacity>0 || data.Team.Members.Length>0) BuildRoster(details,data,Apply);
                 BuildRates(details,data,Apply);
             }

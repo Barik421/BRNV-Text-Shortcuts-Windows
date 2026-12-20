@@ -52,11 +52,59 @@ before(async()=>{
   const mail=await readFile("migrations/0004_invite_mail.sql","utf8");
   for(const statement of mail.split(";").filter(s=>s.trim()))
     await db.prepare(statement).run();
+  const shared=await readFile("migrations/0005_shared.sql","utf8");
+  for(const statement of shared.split(/;\s*(?=CREATE )/)) await db.prepare(statement).run();
 });
 after(async()=>await runtime?.dispose());
-async function call(path,bearer,method="GET",body) {
+test("shared folders isolate members, guard revisions and revoke access on seat transfer",async()=>{
+  const owner=await account("org"), member=await account("staff"), other=await account("other-staff");
+  await startTrial(db,owner,"Business");
+  await changeSeat(db,owner,{slot:1,previous:null,memberId:member});
+  const read=async who=>(await call("/v1/shared",await token(who))).data.folders;
+  const write=async (who,body)=>(await call("/v1/shared",await token(who),"POST",
+    JSON.stringify({accountId:who==="org"?owner:member,...body}))).status;
+  assert.equal(await write("org",{action:"create",name:"Support"}),200);
+  const folder=(await read("org"))[0].id;
+  const grant=(role,revision)=>write("org",{action:"grant",folder,member,role,revision});
+  assert.deepEqual(await read("staff"),[]);
+  assert.equal(await grant("use",1),200);
+  const item={action:"save",folder,name:"Greeting",trigger:";hi",text:"Welcome!"};
+  assert.equal(await write("org",{...item,revision:2}),200);
+  const copy=(await read("staff"))[0];
+  assert.equal(copy.items[0].text,item.text);
+  assert.deepEqual(copy.grants,{});
+  assert.equal(await write("staff",{...item,revision:3}),409);
+  assert.equal(await grant("edit",2),409);
+  assert.equal((await read("staff"))[0].role,"use");
+  assert.equal(await grant("edit",3),200);
+  assert.equal(await write("staff",{action:"grant",folder,member:other,revision:4,role:"edit"}),409);
+  const edit={...item,id:copy.items[0].id,revision:4,text:"Updated"};
+  assert.equal(await write("staff",{...edit,text:"⟦clipboard⟧"}),400);
+  assert.equal(await write("staff",edit),200);
+  assert.equal(await write("org",edit),409);
+  assert.equal((await read("org"))[0].items[0].text,"Updated");
+  assert.equal(await grant("none",5),200);
+  assert.deepEqual(await read("staff"),[]);
+  assert.equal(await grant("edit",6),200);
+  await changeSeat(db,owner,{slot:1,previous:member,memberId:other});
+  assert.deepEqual(await read("staff"),[]);
+  assert.deepEqual(await read("other-staff"),[]);
+  await changeSeat(db,owner,{slot:1,previous:other,memberId:member});
+  assert.deepEqual(await read("staff"),[]);
+  assert.equal(await grant("use",7),200);
+  assert.equal(await write("staff",{action:"deleteFolder",folder,revision:8}),409);
+  assert.equal(await write("staff",{...edit,action:"remove",revision:8}),409);
+  assert.equal(await write("org",{action:"create",name:"Temporary"}),200);
+  const second=(await read("org")).find(f=>f.id!==folder);
+  assert.equal(await write("org",{action:"deleteFolder",folder:second.id,revision:1}),200);
+  assert.equal((await read("org")).length,1);
+  await db.prepare("UPDATE trials SET valid_until=started_at+1 WHERE account_id=?").bind(owner).run();
+  assert.deepEqual(await read("staff"),[]);
+  assert.equal(await write("org",{...edit,revision:8}),409);
+});
+async function call(path,bearer,method="GET",body,headers={}) {
   const res=await runtime.dispatchFetch("https://brnv.test"+path,{
-    method,body,headers:bearer?{Authorization:"Bearer "+bearer,"Content-Type":"application/json"}:{}
+    method,body,headers:bearer?{Authorization:"Bearer "+bearer,"Content-Type":"application/json",...headers}:{}
   });
   assert.equal(res.headers.get("cache-control"),"no-store");
   return {status:res.status,data:await res.json()};
@@ -66,6 +114,38 @@ async function account(sub){
   assert.equal(res.status,200);
   return res.data.accountId;
 }
+
+test("team templates round trip with safe UTF-16 formatting and legacy isolation",async()=>{
+  const owner=await account("format-owner"),staff=await account("format-staff");
+  await startTrial(db,owner,"Business");
+  await changeSeat(db,owner,{slot:1,previous:null,memberId:staff});
+  const send=async(accountId,body,modern=true)=>call("/v1/shared",await token(accountId===owner?"format-owner":"format-staff"),
+    body?"POST":"GET",body?JSON.stringify({accountId,...body}):undefined,modern?{"X-BRNV-Shared-Version":"2"}:{});
+  const read=async(actor,modern=true)=>(await send(actor,null,modern)).data.folders[0];
+  await send(owner,{action:"create",name:"Team"});
+  const folder=(await read(owner)).id;
+  assert.equal((await send(owner,{action:"grant",folder,member:staff,role:"use",revision:1})).status,200);
+  const text="🙂 ⟦?Status|!s|OK=Approved|No=Denied⟧ ⟦date⟧";
+  const span={start:3,length:9,style:7,align:1};
+  const save={action:"save",name:"Status",trigger:";status",folder,revision:2,text,formatting:[span]};
+  for (const bad of [{start:1},{start:19},{style:16},{align:3},{length:0}])
+    assert.equal((await send(owner,{...save,formatting:[{...span,...bad}]})).status,400);
+  for (const invalid of ["⟦clipboard⟧","⟦?x⟧","⟦?x|!s|bad⟧","⟦?x|!t|⟦clipboard⟧⟧"])
+    assert.equal((await send(owner,{...save,text:invalid,formatting:[]})).status,400);
+  assert.equal((await send(owner,save)).status,200);
+  const item=(await read(staff)).items[0];
+  assert.equal(item.text,text);
+  assert.deepEqual(item.formatting,[span]);
+  assert.deepEqual((await read(staff,false)).items,[]);
+  const edit={...save,id:item.id,revision:3,text:"Hello ⟦name⟧",formatting:[{...span,start:0,length:5}]};
+  assert.equal((await send(staff,edit)).status,409);
+  assert.equal((await send(owner,{...edit,text:"legacy",formatting:undefined},false)).status,409);
+  await send(owner,{action:"grant",folder,member:staff,role:"edit",revision:3});
+  assert.equal((await send(staff,{...edit,revision:4})).status,200);
+  const copy=(await read(owner)).items[0];
+  assert.deepEqual(copy.formatting,edit.formatting);
+  assert.equal(copy.text,edit.text);
+});
 
 test("login is idempotent and isolates identities across clients",async()=>{
   const idToken=await token("one",{email:"fixture@example.invalid",plan:"Pro"});

@@ -107,7 +107,16 @@ internal static class Program
                 ClickFolder("SelectMode"); ClickFolder("SelectAll"); ClickFolder("PinFolders");
                 if(repository.Categories().Count(c=>c.Pinned)!=2) throw new InvalidOperationException("Select only filtered folders");
                 ClickFolder("NewCategory");
-                Capture("new-folder");
+                foreach (var dark in new[]{true,false})
+                {
+                    app.ApplyPalette(dark);
+                    Capture(dark ? "new-folder-dark" : "new-folder");
+                    var choice=Descendants(host).OfType<CheckBox>().First();
+                    var label=Descendants(choice).OfType<TextBlock>().Single(t=>
+                        t.Text==System.Windows.Automation.AutomationProperties.GetName(choice));
+                    if (label.Foreground!=window.FindResource("TextBrush"))
+                        throw new InvalidOperationException("Folder assignment label must follow the theme");
+                }
                 Descendants(host).OfType<TextBox>().First().Text="Тести";
                 Descendants(host).OfType<CheckBox>().First().IsChecked=true;
                 Descendants(host).OfType<Button>().Single(b=>b.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -168,6 +177,13 @@ internal static class Program
                     Descendants(window).OfType<Button>().Single(b=>b.Tag is Shortcut s && s.Id==sample.Id && Equals(b.ToolTip,l["Edit"]))
                         .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Capture("editor-"+theme);
+                    var help=Descendants(host).OfType<Button>().Single(b=>
+                        System.Windows.Automation.AutomationProperties.GetName(b)==l["TriggerHelp"]);
+                    help.Focus();
+                    help.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var ring=(Border)help.Template.FindName("Frame",help);
+                    if (ring.BorderBrush==help.FindResource("AccentBrush") || help.FocusVisualStyle==null || help.ToolTip==null)
+                        throw new InvalidOperationException("Trigger help focus");
                     var save=Descendants(host).OfType<Button>().Single(b=>b.IsDefault);
                     AssertInside(window,save);
                     var preview=Descendants(host).OfType<Button>().Single(b=>Equals(b.Content,l["ShowPreview"]));
@@ -245,6 +261,26 @@ internal static class Program
                 }
                 window.ShowPage("All");
                 window.Show();
+                foreach (var numbered in new[]{true,false})
+                {
+                    window.ShowPage("Settings");
+                    window.UpdateLayout();
+                    var toggle=Descendants(window).OfType<CheckBox>().Single(b=>
+                        System.Windows.Automation.AutomationProperties.GetName(b)==Localization.Current["NumberShortcuts"]);
+                    toggle.SetCurrentValue(CheckBox.IsCheckedProperty,numbered);
+                    toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                    if (repository.LoadSettings().NumberShortcuts!=numbered)
+                        throw new InvalidOperationException("Numbering did not persist immediately");
+                    foreach (var section in new[]{"Favorites","All"})
+                    {
+                        window.ShowPage(section);
+                        window.UpdateLayout();
+                        var first=vm.Items.First();
+                        var title=(numbered ? "1. " : "")+first.Name;
+                        if (!Descendants(window).OfType<TextBlock>().Any(t=>t.DataContext==first && t.Text==title))
+                            throw new InvalidOperationException("Numbering in "+section);
+                    }
+                }
                 foreach (var dark in new[]{true,false})
                 {
                     app.ApplyPalette(dark);
@@ -255,7 +291,7 @@ internal static class Program
                     view.BeginAnimation(UIElement.OpacityProperty,null);
                     view.RenderTransform=Transform.Identity;
                     window.UpdateLayout();
-                    if(vm.TotalCount!=8 || vm.FavoriteCount!=3 || vm.FolderCount!=3)
+                    if(vm.TotalCount!=8 || vm.Items.Count(x=>x.Favorite)!=3 || vm.FolderCount!=3)
                         throw new InvalidOperationException("Library counts");
                     var shot=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
                     shot.Render(window);
@@ -378,8 +414,37 @@ internal static class Program
                 if (actions.Count!=4 || actions[2] is not ProfileChange.Invite { Email:"employee@example.org" } ||
                     actions[3] is not ProfileChange.Reply {Action:"accept"} reply || reply.Id!=incoming.Id)
                     throw new InvalidOperationException("Invitation controls");
+                page.Children.Clear();
+                var member=Guid.NewGuid();
+                window.BuildShared(page,dashboard with { Team=new(5,null,[new(1,member,true,"staff@example.org")]) });
+                window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                var teamFolder=new SharedFolder(Guid.NewGuid(),"Support",1,"owner",
+                    [new(Guid.NewGuid(),"Welcome",";hi","Hello")], new() { [member]="use" });
+                app.ApplyShared(new(dashboard.AccountId,[teamFolder]));
+                Click("Support · 1");
+                window.UpdateLayout();
+                bool Shows(string label) => Descendants(page).OfType<TextBlock>().Any(x=>x.Text==label);
+                if (!Shows("staff@example.org") || !Shows(l["Edit"])) throw new InvalidOperationException("Sharing owner");
+                var formatted=teamFolder.Items[0] with {Version=2,Text="Hello ⟦?Status|!s|OK=Approved⟧",
+                    Formatting=[new(0,5,Emphasis.Bold,Alignment.Left)]};
+                app.ApplyShared(new(dashboard.AccountId,[teamFolder with {Role="edit",Revision=2,Items=[formatted]}]));
+                Click(l["Edit"]);
+                window.UpdateLayout();
+                var teamEditor=Descendants(page).OfType<FormattedEditor>().Single();
+                if (teamEditor.Text!="Hello ⟦?Status⟧" || !teamEditor.Capture().SequenceEqual(formatted.Formatting!))
+                    throw new InvalidOperationException("Team editor lost formatting or field");
+                Click(l["ShowPreview"]);
+                window.UpdateLayout();
+                var previewBox=Descendants(page).OfType<RichTextBox>().Single(x=>x.IsReadOnly);
+                if (!new System.Windows.Documents.TextRange(previewBox.Document.ContentStart,previewBox.Document.ContentEnd).Text.Contains("Approved"))
+                    throw new InvalidOperationException("Shared field preview");
+                app.ApplyShared(new(dashboard.AccountId,[teamFolder with {Role="use",Revision=2}]));
+                window.UpdateLayout();
+                if (Shows(l["Edit"]) || !Shows("Hello")) throw new InvalidOperationException("Read only");
+                app.ApplyShared(new(dashboard.AccountId,[]));
+                if (Shows("Hello")) throw new InvalidOperationException("Revoked access");
                 window.Hide();
-                Console.WriteLine("PASS: profile confirmation, pricing selection and seat assignment");
+                Console.WriteLine("PASS: profile, seat assignment and shared folder permissions");
                 return;
             }
             if (args.Contains("--selection-regression"))

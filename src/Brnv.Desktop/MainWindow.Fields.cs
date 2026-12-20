@@ -28,7 +28,7 @@ public partial class MainWindow
         return host;
     }
 
-    private Border AddFieldMenu(Panel content, WrapPanel fields, FormattedEditor text, Dictionary<string, TemplateField> custom)
+    private Border AddFieldMenu(Panel content, WrapPanel fields, FormattedEditor text, Dictionary<string, TemplateField> custom, bool shared)
     {
         var add = new Button { Content = "＋ " + L["AddField"] };
         fields.Children.Add(add);
@@ -153,7 +153,7 @@ public partial class MainWindow
             foreach (var field in custom.Values)
                 Item("＋ " + field.Label, () => Insert(field.Marker));
             menu.Items.Add(new Separator());
-            foreach (var key in ShortcutTemplate.Fields)
+            foreach (var key in ShortcutTemplate.Fields.Where(k=>!shared || k!="clipboard"))
                 Item(L["Template_" + key], () => Insert("⟦" + key + "⟧"));
             if (custom.Count > 0) menu.Items.Add(new Separator());
             foreach (var field in custom.Values)
