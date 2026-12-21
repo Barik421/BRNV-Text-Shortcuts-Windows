@@ -1,5 +1,11 @@
 # Roadmap
 
+## Website and support — required before public launch
+
+- [ ] Create one dedicated project mailbox for support and partnerships when the website domain is ready. Verify inbound delivery and replies before publishing the address.
+- [ ] Publish the same address on the website and enable the Windows Support menu next to Profile. The menu is prepared but hidden until the address is confirmed.
+- [ ] Check composing an email and copying the address without a configured mail client. Never attach account details, logs or shortcut content automatically.
+
 ## Product split for launch
 
 - Windows is the full desktop editor and the intended paid product. Keep all features available in the current development build pending pricing and licensing decisions.

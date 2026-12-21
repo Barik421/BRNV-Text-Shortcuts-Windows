@@ -452,6 +452,21 @@ internal static class Program
                     actions[3] is not ProfileChange.Reply {Action:"accept"} reply || reply.Id!=incoming.Id)
                     throw new InvalidOperationException("Invitation controls");
                 page.Children.Clear();
+                var pilot=dashboard with { Subscription=new("Pro","trial",DateTimeOffset.UtcNow.AddDays(3)),
+                    Preview=new(1,"Pro","monthly",0,DateTimeOffset.UtcNow.AddDays(30)) };
+                window.BuildRates(page,pilot,actions.Add);
+                Click("Business");
+                var quantity=Descendants(page).OfType<TextBox>().Single();
+                quantity.Text="99";
+                Click(string.Format(l["SwitchTo"],"Business"));
+                Click(l["Cancel"]);
+                if (actions.Count!=4) throw new InvalidOperationException("Canceled transition");
+                Click(l["PerYear"]);
+                Click(string.Format(l["SwitchTo"],"Business"));
+                Click(l["Confirm"]);
+                if (actions.Last() is not ProfileChange.Switch {Seats:99,Period:"yearly",Plan:"Business",Revision:1})
+                    throw new InvalidOperationException("Business transition");
+                page.Children.Clear();
                 var member=Guid.NewGuid();
                 var staffed=dashboard with { Team=new(5,null,[new(1,member,true,"staff@example.org","Олена 🐱"),
                     new(2,Guid.NewGuid(),true,"other@example.org")]) };

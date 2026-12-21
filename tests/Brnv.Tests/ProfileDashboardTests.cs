@@ -24,6 +24,21 @@ public sealed class ProfileDashboardTests
         Assert.Equal(0,new OwnedTeam(0,null,[]).FirstVacancy());
     }
 
+    [Fact]
+    public void ChangesRequirePreviewAndRespectReservedSlots()
+    {
+        var profile=new ProfileDashboard(Guid.NewGuid(),new("Pro","trial",null),
+            new(20,null,[new(8,Guid.NewGuid(),true)]),new(new(399,3499,14),Rates),false,false);
+        Assert.Null(profile.PrepareSwitch("Business",20,false));
+        profile=profile with {Preview=new(3,"Business","yearly",20,DateTimeOffset.UtcNow.AddDays(1)),
+            Invitations=new([new(Guid.NewGuid(),"test@example.org",123,12)],[])};
+        Assert.Null(profile.PrepareSwitch("Business",20,true));
+        Assert.Null(profile.PrepareSwitch("Business",11,false));
+        Assert.Null(profile.PrepareSwitch("Pro",1,false));
+        Assert.Equal(10930L,profile.PrepareSwitch("Business",20,false)!.TotalCents);
+        Assert.Null((profile with { Invitations=null }).PrepareSwitch("Business",7,false));
+    }
+
     private sealed class Handler : HttpMessageHandler
     {
         public readonly List<string> Calls=[];

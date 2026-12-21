@@ -50,14 +50,37 @@ public sealed record PriceList(PersonalRate Pro, TeamRates Business, string Curr
         _ => $"{amount:N2} {Currency}"
     };
 }
+public sealed record PlanPreview(int Revision, string? Plan, string? Period, int Seats, DateTimeOffset ExpiresAt);
 public sealed record ProfileDashboard(Guid AccountId, AccountPlan Subscription, OwnedTeam Team,
     PriceList Catalog, bool CanTryPro, bool CanTryBusiness, string? Email = null, Invitations? Invitations = null,
     bool MailReady = false, DesktopGrant? Desktop = null, string? DisplayName = null,
-    string? Avatar = null, string? GooglePicture = null);
+    string? Avatar = null, string? GooglePicture = null, PlanPreview? Preview = null)
+{
+    public int LastReservedSeat => Team.Members.Select(m=>m.Slot)
+        .Concat(Invitations?.Sent.Select(i=>i.Slot) ?? []).DefaultIfEmpty().Max();
+
+    public ProfileChange.Switch? PrepareSwitch(string plan, int seats, bool yearly)
+    {
+        if (Preview is not {} p || plan is not ("Free" or "Pro" or "Business")) return null;
+        bool team = plan=="Business";
+        if ((team && seats<Catalog.Business.MinimumSeats) || (team ? seats : 0)<LastReservedSeat) return null;
+        var period = yearly && plan!="Free" ? "yearly" : "monthly";
+        if (plan==(p.Plan ?? Subscription.Plan) && (plan=="Free" ||
+            (p.Period==period && (!team || p.Seats==seats)))) return null;
+        var cents = plan switch {
+            "Business" => checked((long)(Catalog.Business.Total(seats,yearly)*100)),
+            "Pro" => yearly ? Catalog.Pro.Yearly : Catalog.Pro.Monthly,
+            _ => 0L
+        };
+        return new(AccountId,p.Revision,plan,period,team ? seats : 1,Catalog.Currency,cents);
+    }
+}
 
 public abstract record ProfileChange
 {
     private ProfileChange() {}
+    public sealed record Switch(Guid AccountId, int Revision, string Plan, string Period,
+        int Seats, string Currency, long TotalCents) : ProfileChange;
     public sealed record Photo(Guid AccountId, string? Avatar) : ProfileChange;
     public sealed record Rename(Guid AccountId, string DisplayName) : ProfileChange;
     public sealed record Trial(bool Business) : ProfileChange;
@@ -76,7 +99,7 @@ public sealed class ProfileService(HttpClient http, string? market = null)
         {
             using var request = new HttpRequestMessage(method, AccountClient.Origin + path) { Content = body };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            if (path == "/v1/profile" && market?.Length==2)
+            if ((path == "/v1/profile" || path == "/v1/profile/plan") && market?.Length==2)
                 request.Headers.Add("X-BRNV-Market", market);
             return await http.SendAsync(request, ct);
         }
@@ -86,6 +109,7 @@ public sealed class ProfileService(HttpClient http, string? market = null)
             var language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
             using var result = change switch
             {
+                ProfileChange.Switch choice => await Send(HttpMethod.Put, "/v1/profile/plan",JsonContent.Create(choice)),
                 ProfileChange.Photo photo => await Send(HttpMethod.Put, "/v1/profile/avatar",
                     JsonContent.Create(new {photo.AccountId,photo.Avatar},options:new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
                     { Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })),

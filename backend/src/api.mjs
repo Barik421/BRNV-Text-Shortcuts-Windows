@@ -1,5 +1,6 @@
 import {createRemoteJWKSet, errors, jwtVerify} from "jose";
 import {desktopAccess, subscription} from "./subscriptions.mjs";
+import {preview,switchPlan} from "./preview.mjs";
 import {catalogFor, quote} from "./plans.mjs";
 import {changeSeat, startTrial, team} from "./teams.mjs";
 import {invite, invitations, normalizeEmail, respond} from "./invitations.mjs";
@@ -109,6 +110,7 @@ export function createApi(keys=googleKeys) {
       const price = /^[1-9]\d*$/.test(count) && quote(params.get("plan"),params.get("period"),Number(count),prices());
       return price ? json(price) : json({error:"invalid_quote"},400);
     }
+    const transition = route === "PUT /v1/profile/plan";
     const avatar = route === "PUT /v1/profile/avatar";
     const rename = route === "PUT /v1/profile/name";
     const chromeLogin = route === "POST /v1/chrome";
@@ -117,10 +119,10 @@ export function createApi(keys=googleKeys) {
     const invitation = ["POST /v1/team/invite","POST /v1/team/respond","POST /v1/team/retry"].includes(route);
     const trial = /^POST \/v1\/trials\/(Pro|Business)$/.exec(route)?.[1];
     const library = route==="GET /v1/shared" || route==="POST /v1/shared";
-    if (!avatar && !rename && !library && !register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
+    if (!transition && !avatar && !rename && !library && !register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
       return json({error:"not_found"},404);
     // Workers may expose an empty stream for a POST with Content-Length: 0.
-    if (url.search || (!avatar && !rename && !update && !invitation && route!=="POST /v1/shared" && request.body !== null && request.headers.get("content-length") !== "0"))
+    if (url.search || (!transition && !avatar && !rename && !update && !invitation && route!=="POST /v1/shared" && request.body !== null && request.headers.get("content-length") !== "0"))
       return json({error:"unexpected_input"},400);
     const clients=(env.GOOGLE_CLIENT_IDS??"").split(",").map(x=>x.trim()).filter(Boolean);
     if (!clients.length || !env.DB) return json({error:"not_configured"},503);
@@ -143,6 +145,10 @@ export function createApi(keys=googleKeys) {
         await db.prepare("UPDATE accounts SET display_name=? WHERE id=? AND display_name IS NULL")
           .bind(identity.googleName,account.id).run();
         account=await find();
+      }
+      if (transition) {
+        const ok=await switchPlan(db,account.id,await seatInput(request,1024),prices());
+        return ok ? json({ok:true}) : json({error:"plan_conflict"},409);
       }
       if (avatar) {
         const input=await seatInput(request,68000);
@@ -197,7 +203,7 @@ export function createApi(keys=googleKeys) {
           UNION SELECT plan FROM subscription_events WHERE account_id=?
         `).bind(account.id,account.id).all();
         const used = new Set(history.results.map(row => row.plan));
-        return json({...profile, displayName:account.display_name, avatar:account.avatar, googlePicture:account.avatar ? null : identity.picture, desktop:await desktopAccess(db,account.id,profile.subscription), catalog:prices(), team:await team(db,account.id),email,mailReady:mailReady(env),
+        return json({...profile, preview:await preview(db,account.id), displayName:account.display_name, avatar:account.avatar, googlePicture:account.avatar ? null : identity.picture, desktop:await desktopAccess(db,account.id,profile.subscription), catalog:prices(), team:await team(db,account.id),email,mailReady:mailReady(env),
           invitations:await invitations(db,account.id,email),
           canTryPro:!used.has("Pro") && profile.subscription.plan==="Free",
           canTryBusiness:!used.has("Business")});

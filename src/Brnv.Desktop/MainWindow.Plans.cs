@@ -74,8 +74,8 @@ public partial class MainWindow
                 BuildInbox(details,data,Apply);
                 BuildShared(details,data);
                 _ = app.SyncShared();
-                if (data.Team.Capacity>0 || data.Team.Members.Length>0) BuildRoster(details,data,Apply);
                 BuildRates(details,data,Apply);
+                if (data.Team.Capacity>0 || data.Team.Members.Length>0) BuildRoster(details,data,Apply);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -91,7 +91,7 @@ public partial class MainWindow
                 identity.Visibility = Visibility.Visible;
                 status.Visibility = Visibility.Visible;
                 status.Text = L[ex is HttpRequestException { StatusCode: HttpStatusCode.Conflict }
-                    ? change is ProfileChange.Trial ? "TrialUsed" : "SeatConflict" : "AccountOffline"];
+                    ? change is ProfileChange.Switch ? "PlanConflict" : change is ProfileChange.Trial ? "TrialUsed" : "SeatConflict" : "AccountOffline"];
                 var row = new WrapPanel();
                 body.Children.Add(row);
                 ProfileButton(row,L["RefreshProfile"],()=>ShowPage("Account"));
@@ -332,7 +332,7 @@ public partial class MainWindow
         var rates = data.Catalog;
         var business = rates.Business;
         var selected = data.Subscription.Plan == "Business" || data.Team.Capacity>0 ? "Business" : "Pro";
-        bool yearly = false;
+        bool yearly = data.Preview?.Period=="yearly";
         var heading = new DockPanel { Margin = new Thickness(0,22,0,12) };
         root.Children.Add(heading);
         var periods = new WrapPanel();
@@ -407,6 +407,11 @@ public partial class MainWindow
                     button.SetResourceReference(BorderBrushProperty,"AccentBrush");
                 }
             }
+            if (data.Preview is {} preview)
+            {
+                BuildSwitch(detail,data,selected,yearly,count,n=>count=n,apply,Draw);
+                return;
+            }
             if (selected=="Free") return;
             bool team = selected=="Business";
             if (team)
@@ -432,7 +437,7 @@ public partial class MainWindow
             }
             if (!(team ? data.CanTryBusiness : data.CanTryPro))
             {
-                if (selected!=data.Subscription.Plan && !(team && data.Team.Capacity>0)) SettingsHint(detail,"TrialUsed");
+                if (selected!=data.Subscription.Plan || team) SettingsHint(detail,"NoCheckout");
                 return;
             }
             var lineText = string.Format(L[team ? "TrialTeam" : "TrialPro"],team ? business.TrialDays : rates.Pro.TrialDays,business.TrialSeats);

@@ -62,6 +62,8 @@ before(async()=>{
     await db.prepare(statement).run();
   await db.prepare((await readFile("migrations/0006_display_name.sql","utf8")).trim()).run();
   await db.prepare((await readFile("migrations/0007_avatar.sql","utf8")).trim()).run();
+  const preview=await readFile("migrations/0008_plan_preview.sql","utf8");
+  for (const statement of preview.split(";").filter(s=>s.trim())) await db.prepare(statement).run();
   const shared=await readFile("migrations/0005_shared.sql","utf8");
   for(const statement of shared.split(/;\s*(?=CREATE )/)) await db.prepare(statement).run();
 });
@@ -124,6 +126,51 @@ async function account(sub){
   assert.equal(res.status,200);
   return res.data.accountId;
 }
+
+test("operator preview switches plans, protects assignments and expires without changing trials",async()=>{
+  const id=await account("switch-owner"), staff=await account("switch-staff");
+  const auth=await token("switch-owner"), outsider=await token("switch-staff");
+  const read=async()=> (await call("/v1/profile",auth)).data;
+  const put=async(plan,revision,seats=1,period="monthly",extra={},who=auth)=>{
+    const {currency,totalCents}=quote(plan,period,seats)??{};
+    return (await call("/v1/profile/plan",who,"PUT",
+      JSON.stringify({accountId:id,plan,period,seats,revision,currency,totalCents,...extra}))).status;
+  };
+  await startTrial(db,id,"Pro");
+  assert.equal(await put("Business",0,5),409);
+  const end=Date.now()+86400000;
+  await db.prepare("INSERT INTO plan_previews(account_id,expires_at) VALUES (?,?)").bind(id,end).run();
+  assert.equal((await read()).subscription.plan,"Pro");
+  assert.equal(await put("Business",0,5,"monthly",{},outsider),409);
+  assert.equal(await put("Business",0,4),409);
+  assert.equal(await put("Business",0,5,"monthly",{totalCents:0}),409);
+  assert.equal(await put("Business",0,5),200);
+  assert.equal((await read()).desktop.plan,"Business");
+  assert.equal(await put("Pro",0),409);
+  assert.equal(await put("Business",1,99,"yearly"),200);
+  const updated=await read();
+  assert.equal(updated.team.capacity,99);
+  assert.equal(updated.team.period,"yearly");
+  assert.equal(updated.preview.expiresAt,new Date(end).toISOString());
+  await changeSeat(db,id,{slot:99,previous:null,memberId:staff});
+  assert.equal((await subscription(db,staff)).plan,"Business");
+  assert.equal(await put("Business",2,5),409);
+  assert.equal(await put("Free",2),409);
+  await changeSeat(db,id,{slot:99,previous:staff,memberId:null});
+  await db.prepare("INSERT INTO team_invitations(id,owner_id,slot,sender,recipient,expires_at) VALUES (?,?,7,?,?,?)")
+    .bind(crypto.randomUUID(),id,"owner@example.org","staff@example.org",end).run();
+  assert.equal(await put("Business",2,5),409);
+  await db.prepare("DELETE FROM team_invitations WHERE owner_id=?").bind(id).run();
+  assert.equal(await put("Business",2,5),200);
+  assert.equal(await put("Pro",3),200);
+  assert.equal((await read()).team.capacity,0);
+  assert.equal(await put("Free",4),200);
+  assert.equal((await read()).desktop.plan,"Free");
+  await db.prepare("UPDATE plan_previews SET expires_at=1 WHERE account_id=?").bind(id).run();
+  assert.equal(await put("Pro",5),409);
+  assert.equal((await read()).preview,null);
+  assert.equal((await read()).desktop.plan,"Pro");
+});
 
 test("verified Google name initializes an empty profile and never replaces an alias",async()=>{
   const sub="profile-default";

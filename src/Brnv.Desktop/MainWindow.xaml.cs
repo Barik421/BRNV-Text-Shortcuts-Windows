@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel vm, Repository repository, App app)
     {
         InitializeComponent(); this.vm = vm; this.repository = repository; this.app = app; DataContext = vm;
+        if (SupportAddress.Length>0) SupportLink.Visibility=Visibility.Visible;
         StartDriveTimer();
         // WPF work-area dimensions are device-independent units, like Width/Height.
         Width = Math.Max(MinWidth, Math.Min(Width, SystemParameters.WorkArea.Width));
@@ -170,6 +171,27 @@ public partial class MainWindow : Window
     }
     public void CreateShortcut() => Edit(new Shortcut { CategoryId = vm.Section is "Folder" or "All" or "Favorites" ? vm.CategoryFilter : null });
     private void NewShortcut(object sender, RoutedEventArgs e) => CreateShortcut();
+    // Only enable this contact once the project owns the mailbox.
+    private const string SupportAddress = "";
+
+    private void OpenSupport(object sender, RoutedEventArgs e)
+    {
+        if (SupportAddress.Length==0) return;
+        var menu=new ContextMenu { PlacementTarget=SupportLink,
+            Placement=System.Windows.Controls.Primitives.PlacementMode.Right };
+        var write=new MenuItem { Header=L["WriteEmail"], Icon=Brnv.Desktop.Icon.Create("Mail",18) };
+        var copy=new MenuItem { Header=L["CopyEmail"], Icon=Brnv.Desktop.Icon.Create("Copy",18) };
+        write.Click+=(_,_)=>Run(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "mailto:"+SupportAddress+"?subject="+Uri.EscapeDataString(Title)) { UseShellExecute=true }));
+        copy.Click+=(_,_)=>Run(()=>Clipboard.SetText(SupportAddress));
+        menu.Items.Add(new MenuItem { Header=SupportAddress, IsEnabled=false });
+        menu.Items.Add(new Separator());
+        menu.Items.Add(write);
+        menu.Items.Add(copy);
+        menu.Opened+=(_,_)=>write.Focus();
+        menu.IsOpen=true;
+    }
+
     private void OpenExtension(object sender, RoutedEventArgs e) => Run(App.OpenExtension);
     private void OpenQuickMenu(object sender, RoutedEventArgs e) => app.ShowQuickMenu((FrameworkElement)sender);
     private void EditShortcut(object sender, RoutedEventArgs e) { if (vm.Selected != null) Edit(vm.Selected with { }); }
