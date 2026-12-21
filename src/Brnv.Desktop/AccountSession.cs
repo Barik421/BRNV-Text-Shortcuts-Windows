@@ -136,7 +136,7 @@ internal static class AccountSession
         cachedToken=idToken;
         expires=tokens.ExpiresAt.AddMinutes(-5);
         var current=generation;
-        var dashboard=await new ProfileService(Http).FetchAsync(idToken, change, ct);
+        var dashboard=await new ProfileService(Http,Localization.SystemRegion).FetchAsync(idToken, change, ct);
         if (current!=generation) throw new OperationCanceledException();
         Business=dashboard.Subscription.Plan=="Business" || dashboard.Team.Capacity>0;
         // Older Workers return only the authenticated subscription.

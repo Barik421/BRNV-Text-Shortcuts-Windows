@@ -13,6 +13,8 @@ public sealed class Localization : INotifyPropertyChanged
         ["en"] = "English", ["uk"] = "Українська", ["de"] = "Deutsch", ["pl"] = "Polski", ["es"] = "Español",
         ["fr"] = "Français", ["pt"] = "Português", ["it"] = "Italiano", ["ja"] = "日本語", ["ko"] = "한국어", ["zh-Hans"] = "简体中文"
     };
+    // Capture the system region before the user selects an interface language.
+    internal static readonly string SystemRegion = RegionInfo.CurrentRegion.TwoLetterISORegionName;
     private static readonly string SystemLanguage = CultureInfo.CurrentUICulture.Name;
     public event PropertyChangedEventHandler? PropertyChanged;
     public string this[string key] => strings.GetValueOrDefault(key, key);

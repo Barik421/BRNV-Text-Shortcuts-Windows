@@ -42,7 +42,7 @@ public partial class MainWindow
             ProfileText(editor,$"#{slot}   ·   "+(remove ? L["ReleaseSeat"] : "Email"));
             var id = new TextBox { Padding=new Thickness(10,6,10,6), MaxLength=254 };
             System.Windows.Automation.AutomationProperties.SetName(id,"Email");
-            if (remove) ProfileText(editor,roster.Members.First(m=>m.Slot==slot).Email ?? previous.ToString()!);
+            if (remove) ProfileText(editor,roster.Members.First(m=>m.Slot==slot).Label(previous==data.AccountId ? data.Email : null));
             else { editor.Children.Add(id); id.Focus(); }
             var row=new WrapPanel();
             editor.Children.Add(row);
@@ -80,7 +80,7 @@ public partial class MainWindow
         {
             var row=new WrapPanel();
             panel.Children.Add(row);
-            ProfileText(row,$"#{m.Slot}   ·   {m.Email ?? (m.MemberId==data.AccountId ? data.Email : null) ?? m.MemberId.ToString()}   "+(m.Active ? "" : "○"),12);
+            ProfileText(row,$"#{m.Slot}   ·   {m.Label(m.MemberId==data.AccountId ? data.Email : null)}   "+(m.Active ? "" : "○"),12);
             if (pending.Any(i=>i.Slot==m.Slot)) continue;
             if(m.Active) ProfileButton(row,L["TransferSeat"],()=>Edit(m.Slot,m.MemberId,false));
             ProfileButton(row,L["ReleaseSeat"],()=>Edit(m.Slot,m.MemberId,true));

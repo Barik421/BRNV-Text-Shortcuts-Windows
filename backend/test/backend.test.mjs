@@ -26,6 +26,14 @@ before(async()=>{
   },dev:{
     unsafeRegisterWorker:false,
     outboundService:{type:"fetcher",handler:async request=>{
+      if(request.url==="https://oauth2.googleapis.com/tokeninfo"){
+        assert.equal(request.method,"POST");
+        const id="438456051592-dmvm744jkdq1ivilq9pae7ou5ocp3ijr.apps.googleusercontent.com";
+        const value=request.headers.get("authorization");
+        return Response.json({aud:value==="Bearer wrong"?"other":id,sub:"cross-platform",azp:id,
+          expires_in:value==="Bearer expired"?0:3600,scope:value==="Bearer drive"?"openid drive.file":"openid email",
+          email:"fixture@example.org",email_verified:"true"});
+      }
       if(request.url==="https://api.brevo.com/v3/smtp/email"){
         assert.equal(request.headers.get("api-key"),"fixture");
         const mail=await request.json();
@@ -52,6 +60,8 @@ before(async()=>{
   const mail=await readFile("migrations/0004_invite_mail.sql","utf8");
   for(const statement of mail.split(";").filter(s=>s.trim()))
     await db.prepare(statement).run();
+  await db.prepare((await readFile("migrations/0006_display_name.sql","utf8")).trim()).run();
+  await db.prepare((await readFile("migrations/0007_avatar.sql","utf8")).trim()).run();
   const shared=await readFile("migrations/0005_shared.sql","utf8");
   for(const statement of shared.split(/;\s*(?=CREATE )/)) await db.prepare(statement).run();
 });
@@ -114,6 +124,80 @@ async function account(sub){
   assert.equal(res.status,200);
   return res.data.accountId;
 }
+
+test("verified Google name initializes an empty profile and never replaces an alias",async()=>{
+  const sub="profile-default";
+  const accountId=await account(sub);
+  const auth=await token(sub,{name:"  Олена Тест  "});
+  const later=await token(sub,{name:"New Google Name"});
+  const profile=async bearer=>(await call("/v1/profile",bearer)).data;
+  const save=async displayName=>call("/v1/profile/name",later,"PUT",JSON.stringify({accountId,displayName}));
+  assert.equal((await profile(auth)).displayName,"Олена Тест");
+  assert.equal((await save("  Luna 🎧 ")).status,200);
+  assert.equal((await call("/v1/account",later,"POST")).status,200);
+  assert.equal((await profile(later)).displayName,"Luna 🎧");
+  assert.equal((await profile(auth)).displayName,"Luna 🎧");
+  assert.equal((await save("")).status,200);
+  assert.equal((await profile(later)).displayName,"New Google Name");
+  await account("fallback-name");
+  const fallback=await token("fallback-name",{name:"bad\u202ename",given_name:"A".repeat(39)+"🎧"});
+  assert.equal((await profile(fallback)).displayName,"A".repeat(39));
+});
+
+test("Chrome gets the same account, trial and seat without team or billing authority",async()=>{
+  const read=async()=> (await call("/v1/chrome","valid","POST")).data;
+  for (const bad of [null,"wrong","expired","drive"])
+    assert.equal((await call("/v1/chrome",bad,"POST")).status,401);
+  const chrome=await read();
+  assert.equal(chrome.grant.limits.activeShortcuts,30);
+  const id=await account("cross-platform");
+  assert.equal(chrome.accountId,id);
+  const picture="https://lh3.googleusercontent.com/fixture";
+  const auth=await token("cross-platform",{picture});
+  const photo=(avatar,accountId=id)=>call("/v1/profile/avatar",auth,"PUT",JSON.stringify({accountId,avatar}));
+  const image=await readFile("test/thumbnail.base64","utf8");
+  assert.equal((await photo("invalid")).status,400);
+  assert.equal((await photo(image,"wrong")).status,400);
+  assert.equal((await photo(image)).status,200);
+  assert.equal((await read()).avatar,image);
+  assert.equal((await call("/v1/profile",auth)).data.googlePicture,null);
+  assert.equal((await photo(null)).status,200);
+  assert.equal((await call("/v1/profile",auth)).data.googlePicture,picture);
+  const rename=(displayName,accountId=id)=>call("/v1/profile/name",auth,"PUT",JSON.stringify({displayName,accountId}));
+  assert.equal((await rename("  Max 🎧  ")).status,200);
+  assert.equal((await rename("x".repeat(41))).status,400);
+  assert.equal((await rename("other","wrong")).status,400);
+  assert.equal((await read()).displayName,"Max 🎧");
+  const ua=path=>call(path,auth,"GET",undefined,{"X-BRNV-Market":"UA"});
+  const profile=(await ua("/v1/profile")).data;
+  assert.equal(profile.displayName,"Max 🎧");
+  assert.equal(profile.catalog.currency,"UAH");
+  assert.equal(profile.catalog.Pro.monthly,18000);
+  assert.equal((await ua("/v1/plans")).data.Pro.yearly,150000);
+  assert.equal((await ua("/v1/quote?plan=Business&period=monthly&seats=20")).data.totalCents,19*25000+22500);
+  assert.equal((await call("/v1/plans")).data.Pro.monthly,399);
+  assert.equal(profile.catalog.Business.tiers[0].yearly,229900);
+  for(const [region,currency] of [["DE","EUR"],["BG","EUR"],["PL","USD"],["US","USD"]]){
+    const plans=(await call("/v1/plans",auth,"GET",undefined,{"X-BRNV-Market":region})).data;
+    assert.equal(plans.currency,currency);
+    assert.equal(plans.Pro.monthly,399);
+    assert.equal(plans.Business.tiers[0].yearly,4999);
+  }
+  assert.equal((await call("/v1/trials/Pro","valid","POST")).status,401);
+  await startTrial(db,id,"Pro");
+  assert.equal((await read()).grant.plan,"Pro");
+  const owner=await account("chrome-team");
+  await startTrial(db,owner,"Business");
+  await changeSeat(db,owner,{slot:1,previous:null,memberId:id});
+  assert.equal((await read()).grant.plan,"Business");
+  const member=(await team(db,owner)).members[0];
+  assert.equal(member.displayName,"Max 🎧");
+  assert.equal(member.avatar,undefined);
+  assert.equal((await rename("")).status,200);
+  assert.equal((await read()).displayName,null);
+  await changeSeat(db,owner,{slot:1,previous:id,memberId:null});
+  assert.equal((await read()).grant.plan,"Pro");
+});
 
 test("team templates round trip with safe UTF-16 formatting and legacy isolation",async()=>{
   const owner=await account("format-owner"),staff=await account("format-staff");

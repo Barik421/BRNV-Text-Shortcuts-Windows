@@ -13,6 +13,10 @@ public sealed class ProfileDashboardTests
     [Fact]
     public void QuotesAndVacancies()
     {
+        var local = new PriceList(new(9900,99000,14),Rates,"UAH");
+        Assert.Equal("99 ₴",local.Format(99));
+        Assert.StartsWith("$ ",(local with {Currency="USD"}).Format(99));
+        Assert.EndsWith(" €",(local with {Currency="EUR"}).Format(99));
         Assert.Equal(109.30m,Rates.Total(20,false));
         Assert.Equal(2339.50m,Rates.Total(50,true));
         Assert.Throws<ArgumentOutOfRangeException>(()=>Rates.Total(4,true));

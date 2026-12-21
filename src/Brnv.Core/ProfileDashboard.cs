@@ -3,7 +3,14 @@ using System.Net.Http.Json;
 
 namespace Brnv.Core;
 
-public sealed record TeamMember(int Slot, Guid MemberId, bool Active, string? Email = null);
+public sealed record TeamMember(int Slot, Guid MemberId, bool Active, string? Email = null, string? DisplayName = null)
+{
+    public string Label(string? fallbackEmail = null)
+    {
+        var email = Email ?? fallbackEmail;
+        return DisplayName is null ? email ?? MemberId.ToString() : $"{DisplayName} · {email ?? MemberId.ToString()[..8]}";
+    }
+}
 public sealed record TeamInvitation(Guid Id, string Email, long Expires, int Slot = 0, string MailStatus = "pending");
 public sealed record Invitations(TeamInvitation[] Sent, TeamInvitation[] Inbox);
 public sealed record OwnedTeam(int Capacity, DateTimeOffset? ValidUntil, TeamMember[] Members)
@@ -33,14 +40,26 @@ public sealed record TeamRates(int MinimumSeats, int TrialDays, int TrialSeats, 
         return cents / 100;
     }
 }
-public sealed record PriceList(PersonalRate Pro, TeamRates Business);
+public sealed record PriceList(PersonalRate Pro, TeamRates Business, string Currency = "USD")
+{
+    public string Format(decimal amount) => Currency switch
+    {
+        "USD" => $"$ {amount:N2}",
+        "EUR" => $"{amount:N2} €",
+        "UAH" => $"{amount:#,0.##} ₴",
+        _ => $"{amount:N2} {Currency}"
+    };
+}
 public sealed record ProfileDashboard(Guid AccountId, AccountPlan Subscription, OwnedTeam Team,
     PriceList Catalog, bool CanTryPro, bool CanTryBusiness, string? Email = null, Invitations? Invitations = null,
-    bool MailReady = false, DesktopGrant? Desktop = null);
+    bool MailReady = false, DesktopGrant? Desktop = null, string? DisplayName = null,
+    string? Avatar = null, string? GooglePicture = null);
 
 public abstract record ProfileChange
 {
     private ProfileChange() {}
+    public sealed record Photo(Guid AccountId, string? Avatar) : ProfileChange;
+    public sealed record Rename(Guid AccountId, string DisplayName) : ProfileChange;
     public sealed record Trial(bool Business) : ProfileChange;
     public sealed record Seat(int Slot, Guid? Previous, Guid? MemberId) : ProfileChange;
     public sealed record Invite(int Slot, Guid? Previous, string Email) : ProfileChange;
@@ -48,7 +67,7 @@ public abstract record ProfileChange
     public sealed record Reply(Guid Id, string Action) : ProfileChange;
 }
 
-public sealed class ProfileService(HttpClient http)
+public sealed class ProfileService(HttpClient http, string? market = null)
 {
     public async Task<ProfileDashboard> FetchAsync(string token, ProfileChange? change, CancellationToken ct)
     {
@@ -57,6 +76,8 @@ public sealed class ProfileService(HttpClient http)
         {
             using var request = new HttpRequestMessage(method, AccountClient.Origin + path) { Content = body };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (path == "/v1/profile" && market?.Length==2)
+                request.Headers.Add("X-BRNV-Market", market);
             return await http.SendAsync(request, ct);
         }
 
@@ -65,6 +86,11 @@ public sealed class ProfileService(HttpClient http)
             var language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
             using var result = change switch
             {
+                ProfileChange.Photo photo => await Send(HttpMethod.Put, "/v1/profile/avatar",
+                    JsonContent.Create(new {photo.AccountId,photo.Avatar},options:new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+                    { Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })),
+                ProfileChange.Rename name => await Send(HttpMethod.Put, "/v1/profile/name",
+                    JsonContent.Create(new {name.AccountId,name.DisplayName})),
                 ProfileChange.Trial trial => await Send(HttpMethod.Post, trial.Business ? "/v1/trials/Business" : "/v1/trials/Pro"),
                 ProfileChange.Seat seat => await Send(HttpMethod.Put, "/v1/team/seat",
                     JsonContent.Create(new {seat.Slot,seat.Previous,seat.MemberId})),

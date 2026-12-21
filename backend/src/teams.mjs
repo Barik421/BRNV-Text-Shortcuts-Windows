@@ -22,7 +22,7 @@ export async function team(db, owner, now = Date.now()) {
     db.prepare(`SELECT seats,period,status,valid_until FROM access_terms
       WHERE account_id=? AND plan='Business' AND valid_until>? AND seats IS NOT NULL
       ORDER BY seats DESC, valid_until DESC LIMIT 1`).bind(owner,now),
-    db.prepare("SELECT slot,member_id AS memberId,invited_email AS email FROM team_seats WHERE owner_id=? ORDER BY slot").bind(owner)
+    db.prepare("SELECT s.slot,s.member_id AS memberId,s.invited_email AS email,a.display_name AS displayName FROM team_seats s JOIN accounts a ON a.id=s.member_id WHERE s.owner_id=? ORDER BY s.slot").bind(owner)
   ]);
   const term = terms.results[0];
   const capacity = term?.seats ?? 0;

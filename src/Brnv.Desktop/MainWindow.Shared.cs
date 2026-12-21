@@ -135,7 +135,7 @@ public partial class MainWindow
                 foreach (var m in profile.Team.Members.Where(m=>m.Active && m.MemberId!=accountId))
                 {
                     var row=Row();
-                    var label=ProfileText(row,m.Email ?? "#"+m.Slot);
+                    var label=ProfileText(row,m.Label());
                     label.Margin=new Thickness(0,10,14,0);
                     var current=folder.Grants.GetValueOrDefault(m.MemberId,"none");
                     foreach (var (role,key) in new[]{("none","SharedNone"),("use","SharedUse"),("edit","SharedEdit")})

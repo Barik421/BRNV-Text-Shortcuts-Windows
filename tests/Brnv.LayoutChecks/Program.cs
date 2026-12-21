@@ -349,6 +349,14 @@ internal static class Program
             }
             if (args.Contains("--profile"))
             {
+                var sourcePhoto=new PngBitmapEncoder();
+                sourcePhoto.Frames.Add(BitmapFrame.Create(new WriteableBitmap(300,200,96,96,PixelFormats.Bgr32,null)));
+                using var buffer=new MemoryStream();
+                sourcePhoto.Save(buffer);
+                var thumb=MainWindow.EncodePhoto(MainWindow.DecodePhoto(buffer.ToArray()));
+                var bytes=Convert.FromBase64String(thumb);
+                var decoded=MainWindow.DecodePhoto(bytes);
+                if (decoded.PixelWidth!=160 || decoded.PixelHeight!=160) throw new InvalidDataException();
                 var window = new MainWindow(vm, repository, app) { Width=980, Height=760 };
                 window.ShowPage("Statistics");
                 vm.Section="Account";
@@ -362,7 +370,8 @@ internal static class Program
                 var actions=new List<ProfileChange>();
                 var identity = new StackPanel();
                 page.Children.Add(MainWindow.ProfileSurface(identity));
-                window.BuildIdentity(identity,dashboard,()=>{},()=>{},()=>{},()=>{});
+                string? editedName=null;
+                window.BuildIdentity(identity,dashboard,()=>{},()=>{},()=>{},()=>{},value=>editedName=value,actions.Add);
                 for(int i=0;i<30;i++)
                     repository.Save(new Shortcut { Name=$"Basic {i}", Trigger=$";s{i:00}", Text="Test" });
                 for(int i=0;i<6;i++) repository.CreateFolder($"Folder {i}",[]);
@@ -391,11 +400,21 @@ internal static class Program
                 void Click(string text)
                 {
                     window.UpdateLayout();
-                    var button=Descendants(page).OfType<Button>().Single(b=>
+                    var button=Descendants(page).OfType<Button>().Single(b=>b.IsVisible &&
                         Descendants(b).OfType<TextBlock>().Any(label=>label.Text==text));
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 var l=Localization.Current;
+                var editName=Descendants(identity).OfType<Button>().Single(b=>Equals(b.ToolTip,l["DisplayName"]));
+                editName.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.UpdateLayout();
+                var inputName=Descendants(identity).OfType<TextBox>().Single();
+                inputName.Text="  Max 🎧  ";
+                var saveName=Descendants(identity).OfType<Button>().Single(b=>
+                    Descendants(b).OfType<TextBlock>().Any(label=>label.Text==l["Save"]));
+                saveName.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (editedName!="Max 🎧") throw new InvalidOperationException("Profile name");
+                editName.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Click(l["SelectShortcuts"]);
                 window.UpdateLayout();
                 var options=Descendants(page).OfType<CheckBox>().Where(box=>box.Content is string title && title.Contains(";")).ToList();
@@ -434,7 +453,16 @@ internal static class Program
                     throw new InvalidOperationException("Invitation controls");
                 page.Children.Clear();
                 var member=Guid.NewGuid();
-                window.BuildShared(page,dashboard with { Team=new(5,null,[new(1,member,true,"staff@example.org")]) });
+                var staffed=dashboard with { Team=new(5,null,[new(1,member,true,"staff@example.org","Олена 🐱"),
+                    new(2,Guid.NewGuid(),true,"other@example.org")]) };
+                window.BuildRoster(page,staffed,actions.Add);
+                window.UpdateLayout();
+                const string employee="Олена 🐱 · staff@example.org";
+                if (!Descendants(page).OfType<TextBlock>().Any(x=>x.IsVisible && x.Text.Contains(employee)) ||
+                    !Descendants(page).OfType<TextBlock>().Any(x=>x.IsVisible && x.Text.Contains("other@example.org")))
+                    throw new InvalidOperationException("Roster name or email fallback missing");
+                page.Children.Clear();
+                window.BuildShared(page,staffed);
                 window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
                 var teamFolder=new SharedFolder(Guid.NewGuid(),"Support",1,"owner",
                     [new(Guid.NewGuid(),"Welcome",";hi","Hello")], new() { [member]="use" });
@@ -442,7 +470,7 @@ internal static class Program
                 Click("Support · 1");
                 window.UpdateLayout();
                 bool Shows(string label) => Descendants(page).OfType<TextBlock>().Any(x=>x.Text==label);
-                if (!Shows("staff@example.org") || !Shows(l["Edit"])) throw new InvalidOperationException("Sharing owner");
+                if (!Shows(employee) || !Shows("other@example.org") || !Shows(l["Edit"])) throw new InvalidOperationException("Sharing owner");
                 var formatted=teamFolder.Items[0] with {Version=2,Text="Hello ⟦?Status|!s|OK=Approved⟧",
                     Formatting=[new(0,5,Emphasis.Bold,Alignment.Left)]};
                 app.ApplyShared(new(dashboard.AccountId,[teamFolder with {Role="edit",Revision=2,Items=[formatted]}]));
