@@ -40,14 +40,27 @@ public partial class MainWindow
         var details = new StackPanel();
         panel.Children.Add(details);
         var lifetime = new CancellationTokenSource();
-        panel.Unloaded += (_,_) => { lifetime.Cancel(); lifetime.Dispose(); };
         bool busy = false;
+        var sessions = new StackPanel();
+        AccountPlan? displayedPlan = null;
+        Guid? displayedAccount = null;
+        void ResumeProfile(object? sender, EventArgs e)
+        {
+            if (panel.IsVisible && vm.Section=="Account" && AccountSession.Connected)
+                _ = Update(resuming:true);
+        }
+        Activated += ResumeProfile;
+        panel.Unloaded += (_,_) => { Activated -= ResumeProfile; lifetime.Cancel(); lifetime.Dispose(); };
         void Logout() => _ = EndSession(null,"current");
         async Task EndSession(Guid? account,string target)
         {
             if (busy || lifetime.IsCancellationRequested) return;
-            if (target!="current" && !Confirm(target=="all"?"DevicesConfirmAll":"DevicesConfirm")) return;
             busy=true;
+            if (target!="current" && !Confirm(target=="all"?"DevicesConfirmAll":"DevicesConfirm"))
+            {
+                busy=false;
+                return;
+            }
             panel.IsEnabled=false;
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
@@ -67,19 +80,30 @@ public partial class MainWindow
             finally { panel.IsEnabled=true; busy=false; }
             if (!lifetime.IsCancellationRequested && AccountSession.Connected) await Update();
         }
-        async Task Update(bool login = false, ProfileChange? change = null)
+        async Task Update(bool login = false, ProfileChange? change = null, bool resuming = false)
         {
             if (busy || lifetime.IsCancellationRequested) return;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             timeout.CancelAfter(TimeSpan.FromMinutes(login ? 3 : 1));
             busy = true;
             panel.IsEnabled = false;
-            status.Text = L["ProfileLoading"];
-            status.Visibility = Visibility.Visible;
+            if (!resuming)
+            {
+                status.Text = L["ProfileLoading"];
+                status.Visibility = Visibility.Visible;
+            }
             try
             {
                 var data = await AccountSession.LoadAsync(client!, login, timeout.Token, change);
                 if (lifetime.IsCancellationRequested) return;
+                // Keep drafts, scroll position and seat selection when only sessions changed.
+                sessions.Children.Clear();
+                BuildDevices(sessions,data,target=>_ = EndSession(data.AccountId,target));
+                if (resuming && displayedAccount==data.AccountId && displayedPlan==data.Subscription
+                    && details.Children.Contains(sessions))
+                    return;
+                displayedAccount=data.AccountId;
+                displayedPlan=data.Subscription;
                 body.Children.Clear();
                 details.Children.Clear();
                 status.Visibility = Visibility.Collapsed;
@@ -90,7 +114,7 @@ public partial class MainWindow
                     status.Visibility=Visibility.Visible;
                 },name=>Apply(new ProfileChange.Rename(data.AccountId,name)),Apply);
                 void Apply(ProfileChange c) => _ = Update(change:c);
-                BuildDevices(details,data,target=>_ = EndSession(data.AccountId,target));
+                details.Children.Add(sessions);
                 BuildUsage(details);
                 BuildInbox(details,data,Apply);
                 BuildShared(details,data);
@@ -101,6 +125,7 @@ public partial class MainWindow
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 if (lifetime.IsCancellationRequested) return;
+                if (resuming && AccountSession.Connected && details.Children.Contains(sessions)) return;
                 if (ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests })
                 {
                     status.Text=L["MailLimit"];

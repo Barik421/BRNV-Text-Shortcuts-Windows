@@ -773,6 +773,8 @@ test("devices are isolated by account and platform, revoked sessions cannot rene
   assert.equal((await call("/v1/account",auth,"POST",undefined,{"X-BRNV-Device":""})).status,410);
 });
 test("Chrome background refresh cannot recreate a deleted session",async()=>{
+  await account("cross-platform");
+  assert.equal((await call("/v1/chrome","valid","POST")).status,200);
   const auth=await token("cross-platform");
   const row=(await call("/v1/profile",auth)).data;
   const target=row.devices.find(d=>d.platform==="chrome").id;
