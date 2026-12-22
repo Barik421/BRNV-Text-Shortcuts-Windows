@@ -414,8 +414,8 @@ public partial class MainWindow : Window
         Field(statistics, "TypingSpeed", s, nameof(s.CharactersPerMinute));
         SettingsHint(statistics, "StatsNote");
         var privacy = SettingsCard("Privacy", "Shield");
-        var consent = SettingSwitch(privacy,"Chart","Analytics",s,nameof(s.AnalyticsConsent),"AnalyticsNote");
-        consent.Unchecked += (_, _) => { s.AnalyticsConsent = false; vm.Preferences.AnalyticsConsent = false; app.Analytics.SetConsent(false); Run(() => repository.SaveSettings(vm.Preferences)); };
+        var consent = SettingSwitch(privacy,"Chart","Analytics",s,nameof(s.ShareDailyActivity),"AnalyticsNote");
+        consent.Unchecked += (_, _) => { s.ShareDailyActivity = false; vm.Preferences.ShareDailyActivity = false; app.StopActivity(); Run(() => repository.SaveSettings(vm.Preferences)); };
         SettingsHint(privacy, "PrivacyNote");
 
         var backups = SettingsCard("AutomaticBackups", "Folder");

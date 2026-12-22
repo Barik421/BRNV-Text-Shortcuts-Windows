@@ -8,7 +8,7 @@ export async function startTrial(db, id, plan, now = Date.now()) {
     SELECT ?,?,?,?,? WHERE NOT EXISTS (
       SELECT 1 FROM subscription_events WHERE account_id=? AND plan=?
     ) AND NOT EXISTS (
-      SELECT 1 FROM team_seats s JOIN effective_terms t ON t.account_id=s.owner_id
+      SELECT 1 FROM team_seats s JOIN service_terms t ON t.account_id=s.owner_id
       WHERE ?='Pro' AND s.member_id=? AND t.plan='Business'
         AND s.slot<=t.seats AND t.valid_until>?
     ) ON CONFLICT(account_id,plan) DO NOTHING
@@ -19,7 +19,7 @@ export async function startTrial(db, id, plan, now = Date.now()) {
 // Multiple Business purchases do not stack. Use the largest active allowance.
 export async function team(db, owner, now = Date.now()) {
   const [terms, members] = await db.batch([
-    db.prepare(`SELECT seats,period,status,valid_until FROM effective_terms
+    db.prepare(`SELECT seats,period,status,valid_until FROM service_terms
       WHERE account_id=? AND plan='Business' AND valid_until>? AND seats IS NOT NULL
       ORDER BY seats DESC, valid_until DESC LIMIT 1`).bind(owner,now),
     db.prepare("SELECT s.slot,s.member_id AS memberId,s.invited_email AS email,a.display_name AS displayName FROM team_seats s JOIN accounts a ON a.id=s.member_id WHERE s.owner_id=? ORDER BY s.slot").bind(owner)
@@ -54,7 +54,7 @@ export async function changeSeat(db, owner, input, now = Date.now()) {
     : await db.prepare(`
         INSERT INTO team_seats(owner_id,slot,member_id)
         SELECT ?1,?2,?3 WHERE EXISTS (SELECT 1 FROM accounts WHERE id=?3)
-          AND EXISTS (SELECT 1 FROM effective_terms
+          AND EXISTS (SELECT 1 FROM service_terms
             WHERE account_id=?1 AND plan='Business' AND valid_until>?4 AND seats>=?2)
           AND NOT EXISTS (SELECT 1 FROM team_seats WHERE owner_id=?1 AND member_id=?3)
           AND (SELECT member_id FROM team_seats WHERE owner_id=?1 AND slot=?2) IS ?5

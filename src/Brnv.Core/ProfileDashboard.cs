@@ -54,7 +54,7 @@ public sealed record PlanPreview(int Revision, string? Plan, string? Period, int
 public sealed record ProfileDashboard(Guid AccountId, AccountPlan Subscription, OwnedTeam Team,
     PriceList Catalog, bool CanTryPro, bool CanTryBusiness, string? Email = null, Invitations? Invitations = null,
     bool MailReady = false, DesktopGrant? Desktop = null, string? DisplayName = null,
-    string? Avatar = null, string? GooglePicture = null, PlanPreview? Preview = null)
+    string? Avatar = null, string? GooglePicture = null, PlanPreview? Preview = null, string? AdminRole = null)
 {
     public int LastReservedSeat => Team.Members.Select(m=>m.Slot)
         .Concat(Invitations?.Sent.Select(i=>i.Slot) ?? []).DefaultIfEmpty().Max();

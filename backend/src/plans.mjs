@@ -36,6 +36,26 @@ export function catalogFor(region) {
   if (region==="UA") return ukraine;
   return euroArea.has(region) ? {...catalog,currency:"EUR"} : catalog;
 }
+// Overrides only replace prices. Plan capabilities and volume boundaries stay server-owned.
+export function priceRows(catalog) {
+  return [catalog.Pro,...catalog.Business.tiers].map(t=>[t.monthly,t.yearly]);
+}
+export function validRates(rows) {
+  return Array.isArray(rows) && rows.length===5 && rows.every((r,i)=>
+    Array.isArray(r) && r.length===2 && r.every(n=>Number.isSafeInteger(n) && n>0 && n<=100000000)
+    && r[1]>=r[0] && r[1]<=12*r[0] && (i<2 || r.every((n,j)=>n<=rows[i-1][j])));
+}
+export async function published(db,region) {
+  const base=catalogFor(region);
+  const row=await db.prepare("SELECT rates FROM price_overrides WHERE currency=?").bind(base.currency).first();
+  if (!row) return base;
+  const rates=JSON.parse(row.rates);
+  if (!validRates(rates)) throw Error("invalid_catalog");
+  const apply=(item,i)=>({...item,monthly:rates[i][0],yearly:rates[i][1]});
+  return {...base,Pro:apply(base.Pro,0),Business:{...base.Business,
+    tiers:base.Business.tiers.map((t,i)=>apply(t,i+1))}};
+}
+
 export function quote(plan, period, seats = 1, prices = catalog) {
   if (!validPeriod(period)) return null;
   const lines = [];

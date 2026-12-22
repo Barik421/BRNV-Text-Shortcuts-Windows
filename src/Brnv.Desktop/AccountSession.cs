@@ -68,6 +68,25 @@ internal static class AccountSession
         AllowAutoRedirect=false, UseCookies=false
     }) { Timeout=TimeSpan.FromSeconds(15), MaxResponseContentBufferSize=16*1024*1024 };
 
+    internal static async Task OpenAdminAsync(string configPath, Guid expectedAccount, CancellationToken ct)
+    {
+        var session=generation;
+        if (!Connected) throw new InvalidOperationException();
+        var profile=await LoadAsync(configPath,false,ct);
+        if (session!=generation || cachedToken==null || profile.AccountId!=expectedAccount || profile.AdminRole==null)
+            throw new InvalidOperationException();
+        using var request=new HttpRequestMessage(HttpMethod.Post,AccountClient.Origin+"/v1/admin-ticket");
+        request.Headers.Authorization=new("Bearer",cachedToken);
+        using var response=await Http.SendAsync(request,ct);
+        response.EnsureSuccessStatusCode();
+        var result=await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var code=result.GetProperty("code").GetString();
+        if (code?.Length!=72 || code.Any(c=>c!='-' && !char.IsAsciiHexDigit(c)) || session!=generation)
+            throw new InvalidDataException();
+        ct.ThrowIfCancellationRequested();
+        Process.Start(new ProcessStartInfo(AccountClient.Origin+"/admin#"+code) {UseShellExecute=true})?.Dispose();
+    }
+
     public static async Task<SharedLibrary> SharedAsync(string configPath, object? command, CancellationToken ct)
     {
         var session = generation;

@@ -250,7 +250,7 @@ public sealed partial class Repository : IDisposable
         Backup(Path.Combine(recovery, $"before-restore-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.brnvbackup"));
         source.BackupDatabase(connection);
         using (var migration = connection.BeginTransaction()) { Execute(TrashMigration, migration); PurgeExpired(migration); migration.Commit(); }
-        var restoredSettings = LoadSettings(); restoredSettings.WelcomePending = currentSettings.WelcomePending; restoredSettings.DeviceId = device; restoredSettings.InstallationId = currentSettings.InstallationId; restoredSettings.AnalyticsConsent = false; SaveSettings(restoredSettings);
+        var restoredSettings = LoadSettings(); restoredSettings.WelcomePending = currentSettings.WelcomePending; restoredSettings.DeviceId = device; restoredSettings.InstallationId = currentSettings.InstallationId; restoredSettings.AnalyticsConsent = false; restoredSettings.ShareDailyActivity = false; restoredSettings.ActivitySentDay = currentSettings.ActivitySentDay; SaveSettings(restoredSettings);
     }
     public void Dispose() => connection.Dispose();
 }

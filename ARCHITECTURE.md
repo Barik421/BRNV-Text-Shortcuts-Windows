@@ -68,3 +68,11 @@ Future macOS work should reuse Brnv.Core template parsing, formatting spans, tri
 ## Optional account authority
 
 The [Cloudflare Worker and D1 service](backend/README.md) resolves Google identities to BRNV IDs and calculates Free, Pro or Business access from private subscription snapshots. The desktop free provider remains active. Drive sync has no dependency on this service.
+
+### Daily activity
+
+DailyActivity uses a dedicated cookie-free HTTP client and never sends the general event stream. The Chrome worker uses a separate local opt-in ID. Both report successful expansion days only. The original optional analytics abstraction remains dormant. See PRIVACY.md.
+
+### Desktop portability
+
+A verified Google subject identifies one account across Windows and future macOS clients. OAuth audiences distinguish desktop platforms without separate subscription or team records. The owner dashboard uses independent opt-in installation reports, never account login as a proxy for activity. See backend/README.md for the macOS activation checklist.

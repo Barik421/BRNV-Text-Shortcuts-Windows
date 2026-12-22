@@ -4,7 +4,7 @@
 
 The application stores shortcut names, triggers, replacement text, categories, favorites, enabled state, creation/modification timestamps, revisions, deletion markers and local use totals in a per-user SQLite database. Windows retains deleted shortcuts and folder membership locally for 30 days from local deletion or receipt of a synced deletion. Expired entries are removed on database open or Trash refresh. Backups can retain older copies. Deletion is not secure erasure. Local usage records contain device identifier, local-calendar day, expansion count and estimated characters saved. Settings include random device and installation identifiers; neither represents a unique person.
 
-Local expansion works offline without an account. In the local Drive preview, enabling sync authorizes the transfer of shortcut and folder data to the selected Google account. Developer analytics delivery remains disabled.
+Local expansion works offline without an account. In the local Drive preview, enabling sync authorizes the transfer of shortcut and folder data to the selected Google account. Daily activity reporting is off by default and opt-in per installation.
 
 ## Optional Business folders
 
@@ -34,11 +34,11 @@ Pause from the tray or Ctrl+Alt+F8 by default, exclude applications, disable sho
 
 The database, exports, backups and recovery copy are not encrypted at rest. Windows user-profile access controls are the main local boundary; they do not protect against software running as the same user. Keep backups private. Unpackaged builds do not automatically remove the data directory when their executable is deleted. Remove the per-user BRNV folder manually only after exiting and backing up anything needed. Future MSIX data retention and uninstall behavior require package testing.
 
-## Future optional analytics
+## Optional daily activity
 
-The current provider is a no-op, even when consent is selected. Event names are explicitly allowlisted; only numeric `count` and `duration_ms` properties are currently accepted. Error strings, paths, names, triggers, replacement text, keyboard input, clipboard contents, passwords, titles, email addresses and Google identifiers are not allowed. The application stores no analytics queue.
+Windows and Chrome have separate opt-in switches in Settings. Existing consent for future analytics does not enable them. After a successful expansion the client attempts one report per UTC day to the BRNV Cloudflare Worker. A later successful expansion can retry a failed report after 15 minutes. No account is needed. Turning the switch off stops further reports and cancels pending requests. No offline events are queued. Already received records expire through scheduled cleanup after 90 days.
 
-A future PostHog EU provider needs a configurable HTTPS endpoint, public ingestion token and explicit consent. Configuration alone will not enable it. Installation-level DAU/MAU/retention must not be described as unique people. High-frequency activity must be summarized daily. Withdrawal must cancel in-flight/queued work and discard pending data; tests must establish those guarantees before adding transport. Analytics failures must never block local features. Session recording and automatic content capture must stay off.
+The report contains only a random installation ID and platform. Cloudflare sees the network address and derives country. The activity table stores the UTC day, platform, country code and a platform-specific SHA-256 digest of the random ID. No IP, account, shortcut, keystroke, clipboard or text is stored in this table. The owner sees aggregate reports only, with at least three installations per displayed country. Several clients used by one person count separately. Registration, team and subscription counts are calculated separately from service records.
 
 ## Optional Drive sync in local test builds
 
@@ -63,3 +63,7 @@ When email delivery is configured, inviting an employee sends their address and 
 When enabled, the extension sends an identity-only Google access token to the BRNV accounts service over HTTPS. The service validates it with Google and links the Google subject to the same BRNV account used on Windows. The extension remembers the account ID locally and holds the verified profile in browser session storage. Signing out of BRNV clears that association. Drive sync is separate. Personal shortcuts, keyboard input and Drive credentials are excluded from profile requests.
 
 An optional display name (up to 40 UTF-16 units) is stored with your account in Cloudflare D1. When the Windows profile has no name, it is filled from the signed Google profile if available. A saved nickname replaces that name and survives future sign-ins. Saving a blank nickname restores the Google name when available. Chrome reads the name on profile refresh. Windows sends the two-letter system region with the profile request for currency display. The server uses fixed prices without contacting an exchange rate provider. Team owners can see the names of assigned members. Windows requests the Google profile scope for the optional photo and loads it from Google when available. Choosing a custom photo stores a 160 × 160 JPEG thumbnail in D1 for your account. Removing it clears the custom thumbnail and restores the Google photo if available. Team rosters do not include photos.
+
+### Administrative access
+
+Authorized staff can see profile IDs, display names, creation dates, plan and suspension status, team membership and seat reservations. Moderators may suspend access to the accounts service. The owner manages staff roles, manual access, trials, seats and pricing. These administrative endpoints do not expose Google credentials, photos, email addresses, personal usage statistics or shortcut content. The service records staff actions with actor and target identifiers, change details and timestamps. There is currently no automatic expiry for the action log. The browser session cookie lasts 30 minutes. Signing out of the admin panel ends that browser session.

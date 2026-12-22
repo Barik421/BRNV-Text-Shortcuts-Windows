@@ -6,7 +6,7 @@
   "preview_urls": false,
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": false },
-  "vars": { "GOOGLE_CLIENT_IDS": "" },
+  "vars": { "GOOGLE_CLIENT_IDS": "", "MACOS_GOOGLE_CLIENT_ID": "" },
   "d1_databases": [
     {
       "binding": "DB",

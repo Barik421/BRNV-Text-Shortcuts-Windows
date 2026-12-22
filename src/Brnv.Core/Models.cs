@@ -40,7 +40,9 @@ public sealed class Settings
     public string SearchKey { get; set; } = "Ctrl+Alt+Space";
     public string PauseKey { get; set; } = "F8";
     public bool ClipboardInsertion { get; set; }
-    public bool AnalyticsConsent { get; set; }
+    public bool AnalyticsConsent { get; set; } // Legacy placeholder. Never authorizes network traffic.
+    public bool ShareDailyActivity { get; set; }
+    public DateOnly ActivitySentDay { get; set; }
     public bool AutomaticBackups { get; set; } = true;
     public Guid[] FreeShortcuts { get; set; } = [];
     public Guid[] FreeFolders { get; set; } = [];
@@ -55,6 +57,7 @@ public sealed class Settings
         IgnoreTriggerCase = value.IgnoreTriggerCase;
         Startup = value.Startup; Enabled = value.Enabled; DelimiterMode = value.DelimiterMode; Delimiters = value.Delimiters;
         ExcludedApps = value.ExcludedApps; PauseKey = value.PauseKey; SearchKey = value.SearchKey; ClipboardInsertion = value.ClipboardInsertion;
+        ShareDailyActivity = value.ShareDailyActivity;
         AnalyticsConsent = value.AnalyticsConsent; CharactersPerMinute = value.CharactersPerMinute;
         AutomaticBackups = value.AutomaticBackups;
         NumberShortcuts = value.NumberShortcuts;

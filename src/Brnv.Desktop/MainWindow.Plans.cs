@@ -319,6 +319,25 @@ public partial class MainWindow
         content.Children.Add(symbol);
         content.Children.Add(id);
         copy.Content=content;
+        if (data.AdminRole is "owner" or "staff" or "moderator")
+        {
+            var launch=new WrapPanel();
+            body.Children.Add(launch);
+            var warning=ProfileText(body,L["AdminError"],13);
+            warning.Visibility=Visibility.Collapsed;
+            var open=new Button { Content=L["AdminPanel"],Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,8,0,0) };
+            launch.Children.Add(open);
+            open.Click+=async (_,_)=>{
+                open.IsEnabled=false;
+                warning.Visibility=Visibility.Collapsed;
+                using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                RoutedEventHandler cancel=(_,_)=>stop.Cancel();
+                open.Unloaded+=cancel;
+                try { await AccountSession.OpenAdminAsync(DriveClient!,data.AccountId,stop.Token); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { warning.Visibility=Visibility.Visible; }
+                finally { open.Unloaded-=cancel; open.IsEnabled=true; }
+            };
+        }
         if (data.Email == null)
         {
             var verify=new StackPanel { Margin=new Thickness(0,14,0,0) };

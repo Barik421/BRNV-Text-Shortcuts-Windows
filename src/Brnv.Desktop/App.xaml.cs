@@ -33,7 +33,18 @@ public partial class App : System.Windows.Application
         try { settings.Theme = theme; repository!.SaveSettings(settings); ApplyTheme(); }
         catch { settings.Theme = previous; throw; }
     }
-    public IAnalyticsService Analytics { get; } = new PrivateAnalytics();
+    private static readonly System.Net.Http.HttpClient ActivityClient=new(new System.Net.Http.HttpClientHandler
+    {
+        UseCookies=false, AllowAutoRedirect=false
+    }) { Timeout=TimeSpan.FromSeconds(6), MaxResponseContentBufferSize=1024 };
+    private readonly DailyActivity activity=new(ActivityClient);
+    internal void StopActivity() => activity.Stop();
+    private async Task ReportActivity()
+    {
+        if (!await activity.ExpandedAsync() || !settings.ShareDailyActivity || Exiting) return;
+        settings.ActivitySentDay=activity.SentDay;
+        try { repository?.SaveSettings(settings); } catch { /* The server also deduplicates. */ }
+    }
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e); Motion.Initialize(); Localization.Current.SetLanguage("System");
@@ -61,12 +72,12 @@ public partial class App : System.Windows.Application
             ApplyTheme();
             var registered = RegisterBindings();
             engine = new WindowsExpansionEngine(settings, Dispatcher); ReloadEngine(); vm.Changed += ReloadEngine;
-            engine.Expanded += (id, trigger) => { if (IsSharedActive(id)) return; try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now, trigger); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
+            engine.Expanded += (id, trigger) => { _ = ReportActivity(); if (IsSharedActive(id)) return; try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now, trigger); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
             AccountSession.AccessChanged += RefreshPlan;
             StartShared();
             engine.Failed += () => Notify("InsertFailed");
             engine.ClipboardUnavailable += () => Notify("ClipboardUnavailable");
-            Analytics.SetConsent(settings.AnalyticsConsent); UpdateTray();
+            activity.Configure(settings.ShareDailyActivity,settings.InstallationId,settings.ActivitySentDay); UpdateTray();
             if (!registered) Notify("HotkeyFailed");
             SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
             if (settings.WelcomePending)
@@ -118,7 +129,7 @@ public partial class App : System.Windows.Application
         try { repository?.SaveSettings(settings); } catch { Notify("Error"); }
         UpdateTray(); vm?.Notify(nameof(MainViewModel.Status));
     }
-    public void PauseForRestore() { settings.Enabled = false; engine?.Reset(); UpdateTray(); }
+    public void PauseForRestore() { activity.Stop(); settings.ShareDailyActivity=false; settings.Enabled = false; engine?.Reset(); UpdateTray(); }
     public void SaveSettings(Settings proposed)
     {
         var previous = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(settings))!;
@@ -134,10 +145,10 @@ public partial class App : System.Windows.Application
             if (settings.Startup) run.SetValue("BRNV Text Shortcuts", "\"" + Environment.ProcessPath + "\" --startup"); else run.DeleteValue("BRNV Text Shortcuts", false);
         }
         catch { throw new ValidationException("StartupFailed"); }
-        repository!.SaveSettings(settings); Analytics.SetConsent(settings.AnalyticsConsent);
+        repository!.SaveSettings(settings); activity.Configure(settings.ShareDailyActivity,settings.InstallationId,settings.ActivitySentDay);
         Localization.Current.SetLanguage(settings.Language); ApplyTheme(); ReloadEngine(); UpdateTray(); vm!.Refresh(); _ = CheckBackupsAsync();
         }
-        catch { settings.CopyFrom(previous); RegisterBindings(); throw; }
+        catch { settings.CopyFrom(previous); activity.Configure(settings.ShareDailyActivity,settings.InstallationId,settings.ActivitySentDay); RegisterBindings(); throw; }
     }
     private bool RegisterBindings()
     {
@@ -270,7 +281,7 @@ public partial class App : System.Windows.Application
     public async void ExitApplication() { if (Exiting) return; Exiting = true; sharedTimer.Stop(); sharedStop.Cancel(); backupTimer?.Stop(); engine?.Dispose(); if (backupJob != null) await backupJob; Shutdown(); }
     protected override void OnExit(ExitEventArgs e)
     {
-        Exiting = true; activation?.Dispose(); SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
+        Exiting = true; activity.Stop(); activation?.Dispose(); SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
         engine?.Dispose(); if (source != null) { UnregisterHotKey(source.Handle, 1); UnregisterHotKey(source.Handle, 2); source.RemoveHook(WindowMessage); }
         if (trayMenu != null) trayMenu.IsOpen = false;
         tray?.ContextMenuStrip?.Dispose(); tray?.Dispose(); repository?.Dispose(); if (ownsMutex) mutex?.ReleaseMutex(); mutex?.Dispose(); base.OnExit(e);

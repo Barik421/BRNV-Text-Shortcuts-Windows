@@ -1,3 +1,5 @@
+import {desktopClients} from "../src/api.mjs";
+import {collect,overview} from "../src/analytics.mjs";
 import test, {before,after} from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
@@ -21,7 +23,7 @@ before(async()=>{
   runtime=new Miniflare({workers:[{config:{
     name:"accounts",compatibilityDate:"2026-01-15",
     manifest:{mainModule:"worker.js",modules:{"worker.js":{type:"esm",contents}}},
-    env:{DB:{type:"d1",id:"test"},GOOGLE_CLIENT_IDS:{type:"text",value:"windows,mac"},
+    env:{DB:{type:"d1",id:"test"},GOOGLE_CLIENT_IDS:{type:"text",value:"windows"},MACOS_GOOGLE_CLIENT_ID:{type:"text",value:"mac"},
       INVITE_FROM:{type:"text",value:"invite@example.org"},BREVO_API_KEY:{type:"text",value:"fixture"}}
   },dev:{
     unsafeRegisterWorker:false,
@@ -64,6 +66,16 @@ before(async()=>{
   await db.prepare((await readFile("migrations/0007_avatar.sql","utf8")).trim()).run();
   const preview=await readFile("migrations/0008_plan_preview.sql","utf8");
   for (const statement of preview.split(";").filter(s=>s.trim())) await db.prepare(statement).run();
+  const admin=await readFile("migrations/0009_admin.sql","utf8");
+  for (const statement of admin.split(";").filter(s=>s.trim())) await db.prepare(statement).run();
+  const analytics=await readFile("migrations/0010_analytics.sql","utf8");
+  for (const statement of analytics.split(";").filter(s=>s.trim())) await db.prepare(statement).run();
+  await db.prepare("INSERT INTO daily_activity VALUES (1,'windows','a','UA'),(1,'chrome','b','DE')").run();
+  const previous=await db.prepare("SELECT * FROM daily_activity ORDER BY platform").all();
+  const migration=await readFile("migrations/0011_macos.sql","utf8");
+  await db.batch(migration.split(";").filter(s=>s.trim()).map(s=>db.prepare(s)));
+  assert.deepEqual((await db.prepare("SELECT * FROM daily_activity ORDER BY platform").all()).results,previous.results);
+  await db.prepare("DELETE FROM daily_activity WHERE day=1").run();
   const shared=await readFile("migrations/0005_shared.sql","utf8");
   for(const statement of shared.split(/;\s*(?=CREATE )/)) await db.prepare(statement).run();
 });
@@ -126,6 +138,126 @@ async function account(sub){
   assert.equal(res.status,200);
   return res.data.accountId;
 }
+
+test("admin sessions, delegation, access grants, team seats, pricing and revocation",async()=>{
+  const manager=await account("admin-owner"), helper=await account("admin-helper"), target=await account("admin-target");
+  const ticket=async sub=>call("/v1/admin-ticket",await token(sub),"POST");
+  assert.equal((await ticket("admin-owner")).status,403);
+  await db.prepare("INSERT INTO admin_roles VALUES (?,'owner')").bind(manager).run();
+  const post=async(path,data,cookie="",origin="https://brnv.test")=>runtime.dispatchFetch("https://brnv.test/admin/"+path,
+    {method:"POST",headers:{origin,cookie,"Content-Type":"application/json","X-BRNV-Admin":"1"},body:JSON.stringify(data)});
+  const login=async sub=>{
+    const {code}=(await ticket(sub)).data;
+    const r=await post("login",{code});
+    assert.equal(r.status,200);
+    assert.equal((await post("login",{code})).status,403);
+    return r.headers.get("set-cookie").split(";")[0];
+  };
+  const cookie=await login("admin-owner");
+  const read=async(page="users",session=cookie)=> (await post("read",{page},session)).json();
+  assert.equal((await post("read",{page:"users"})).status,403);
+  assert.equal((await post("read",{page:"users"},cookie,"https://other.invalid")).status,403);
+  const state=await read();
+  assert.equal(state.role,"owner");
+  const change=async(body,session=cookie,version)=>
+    (await post("change",{id:target,...body,version:version??(await read()).version},session)).status;
+  assert.equal(await change({action:"role",id:manager,role:"none"}),403);
+  assert.equal(await change({action:"role",id:helper,role:"owner"}),403);
+  assert.equal(await change({action:"role",id:helper,role:"staff"}),200);
+  const staff=await login("admin-helper");
+  const payload={page:"analytics",days:30};
+  assert.equal((await post("read",payload,staff)).status,403);
+  assert.equal((await post("read",payload)).status,403);
+  assert.equal((await post("read",{...payload,days:365},cookie)).status,400);
+  const metrics=(await (await post("read",payload,cookie)).json()).metrics;
+  assert.equal(metrics.macLoginConfigured,true);
+  assert.equal(metrics.daily.length,30);
+  assert.equal(metrics.daily[0].active,null);
+  assert.deepEqual(metrics.revenue,[]);
+  assert.equal((await read("teams",staff)).role,"staff");
+  assert.equal(await change({action:"block",blocked:true},staff),403);
+  assert.equal(await change({action:"role",id:helper,role:"moderator"}),200);
+  assert.equal((await post("read",{page:"users"},staff)).status,403);
+  const mod=await login("admin-helper");
+  assert.equal(await change({action:"block",id:manager,blocked:true},mod),403);
+  assert.equal(await change({action:"block",blocked:true},mod),200);
+  assert.equal((await call("/v1/profile",await token("admin-target"))).status,403);
+  assert.equal(await change({action:"block",blocked:false},mod),200);
+  const grant={action:"grant",plan:"Pro",days:7,seats:1};
+  assert.equal(await change(grant,mod),403);
+  assert.equal(await change(grant,cookie,state.version),409);
+  assert.equal(await change(grant),200);
+  assert.equal((await subscription(db,target)).plan,"Pro");
+  assert.equal(await change({...grant,plan:"Business",seats:8}),200);
+  assert.equal((await team(db,target)).capacity,8);
+  await changeSeat(db,target,{slot:7,previous:null,memberId:helper});
+  assert.equal(await change({action:"revoke"}),409);
+  const beforeRelease=(await read()).version;
+  assert.equal(await change({action:"release",slot:7,member:manager}),409);
+  assert.equal((await read()).version,beforeRelease);
+  assert.equal(await change({action:"release",slot:7,member:helper}),200);
+  assert.equal(await change({action:"revoke"}),200);
+  assert.equal((await team(db,target)).capacity,0);
+  assert.equal(await change({action:"role",id:helper,role:"none"}),200);
+  assert.equal((await post("read",{page:"users"},mod)).status,403);
+  await startTrial(db,target,"Pro");
+  const original=Date.parse((await subscription(db,target)).validUntil);
+  assert.equal(await change({action:"extend",plan:"Pro",days:7}),200);
+  assert.equal(Date.parse((await subscription(db,target)).validUntil),original+7*86400000);
+  const rates=(await read("prices")).rates.EUR;
+  rates[0]=[425,4000];
+  assert.equal(await change({action:"prices",currency:"EUR",rates}),200);
+  assert.equal((await call("/v1/plans","x","GET",undefined,{"X-BRNV-Market":"DE"})).data.Pro.monthly,425);
+  await db.prepare("DELETE FROM price_overrides").run();
+  assert.ok((await read("audit")).rows.length>5);
+  assert.equal((await post("logout",{},cookie)).status,200);
+  assert.equal((await post("read",{page:"users"},cookie)).status,403);
+});
+
+if (process.env.BRNV_ADMIN_UI==="1") test("admin dashboard in isolated Chrome",async()=>{
+  const {createRequire}=await import("node:module");
+  const {chromium}=createRequire(import.meta.url)("playwright");
+  const auth=await token("admin-owner");
+  const code=(await call("/v1/admin-ticket",auth,"POST")).data.code;
+  const browser=await chromium.launch({channel:"chrome",headless:true});
+  try {
+    const page=await browser.newPage({viewport:{width:1280,height:830}});
+    page.setDefaultTimeout(5000);
+    page.on("pageerror",err=>console.error(err.name));
+    await page.route("**/*",async route=>{
+      const req=route.request();
+      if(!req.url().startsWith("https://brnv.test/admin"))return route.abort();
+      const res=await runtime.dispatchFetch(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()});
+      await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
+    });
+    await page.goto("https://brnv.test/admin#"+code);
+    await page.getByRole("heading",{name:"Аналітика"}).waitFor();
+    await page.locator("svg.trend").first().waitFor();
+    await page.getByText("macOS",{exact:true}).waitFor();
+    if(process.env.BRNV_ADMIN_SCREENSHOT==="1") await page.screenshot({path:"../artifacts/admin-analytics.png",fullPage:true});
+    for(const period of [7,90]){
+      await page.setViewportSize({width:390,height:844});
+      await page.getByText(period+" днів",{exact:true}).click();
+      await page.locator(".chosen").getByText(period+" днів",{exact:true}).or(page.locator("button.chosen",{hasText:period+" днів"})).first().waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.setViewportSize({width:1280,height:830});
+    await page.getByText("Користувачі",{exact:true}).first().click();
+    await page.getByRole("heading",{name:"Користувачі"}).waitFor();
+    assert.equal(page.url(),"https://brnv.test/admin");
+    if(process.env.BRNV_ADMIN_SCREENSHOT==="1") await page.screenshot({path:"../artifacts/admin-users.png"});
+    await page.getByText("Відкрити →").first().click();
+    await page.getByText("Надати доступ").click();
+    await page.getByText("Скасувати",{exact:true}).click();
+    await page.getByText("Тарифи",{exact:true}).click();
+    await page.getByText("Зберегти ціни").waitFor();
+    if(process.env.BRNV_ADMIN_SCREENSHOT==="1") await page.screenshot({path:"../artifacts/admin-prices.png"});
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.getByText("Вийти",{exact:true}).click();
+    await page.getByText("Увійдіть через програму для комп’ютера").waitFor();
+  } finally {await browser.close()}
+});
 
 test("operator preview switches plans, protects assignments and expires without changing trials",async()=>{
   const id=await account("switch-owner"), staff=await account("switch-staff");
@@ -296,7 +428,7 @@ test("login is idempotent and isolates identities across clients",async()=>{
 test("wrong audience, issuer, signature, presenter, missing or expired identity fail closed",async()=>{
   const wrong=(await generateKeyPair("RS256")).privateKey;
   for(const bearer of [null,"invalid",await token("a",{},wrong),await token("a",{iss:"elsewhere"}),
-    await token("a",{aud:"other"}),await token("a",{azp:"other"}),await token("a",{exp:now-1}),await token("")])
+    await token("a",{aud:"mac",azp:"windows"}),await token("a",{aud:"other"}),await token("a",{azp:"other"}),await token("a",{exp:now-1}),await token("")])
     assert.equal((await call("/v1/account",bearer,"POST")).status,401);
 });
 
@@ -520,4 +652,80 @@ test("automatic delivery is single-use, bounded, and independent from the inbox"
   assert.equal((await invite(2,"reject@example.org")).data.mail,"failed");
   assert.equal((await read())[1].mailStatus,"failed");
   assert.equal((await call("/v1/team/retry",await token("other"),"POST",JSON.stringify({id:reservation.id}))).status,409);
+});
+
+test("public activity accepts only minimal reports and counts distinct installations",async()=>{
+  const send=body=>runtime.dispatchFetch("https://brnv.test/v1/activity",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const input={platform:"windows",installation:crypto.randomUUID().replaceAll("-","")};
+  assert.equal((await send({...input,text:"private"})).status,400);
+  assert.equal((await send({...input,installation:"bad"})).status,400);
+  assert.equal((await send(input)).status,200);
+  assert.equal((await send(input)).status,200);
+  const time=Date.now();
+  await collect(db,{},input,time-86400000);
+  const chrome=()=>collect(db,{cf:{country:"UA"}},{platform:"chrome",installation:crypto.randomUUID().replaceAll("-","")},time);
+  await chrome();await chrome();
+  assert.deepEqual((await overview(db,7,time)).regions,[]);
+  await chrome();
+  const data=await overview(db,7,time);
+  const buyer=await account("analytics-customer");
+  await db.prepare("INSERT INTO settled_payments VALUES ('test','sale',?,'Pro',?,'UAH',15000),('test','credit',?,'Pro',?,'UAH',-500)")
+    .bind(buyer,time,buyer,time).run();
+  const receipts=await overview(db,30,time);
+  assert.equal(receipts.converted,1);
+  assert.equal(receipts.revenue[0].month,14500);
+  assert.equal(receipts.revenue[0].year,14500);
+  assert.equal(data.today,4);
+  assert.equal(data.week,4);
+  assert.equal(data.month,4);
+  assert.equal(data.windows,1);
+  assert.equal(data.chrome,3);
+  assert.equal(data.regions[0].n,3);
+  assert.equal((await send({...input,platform:"ios"})).status,400);
+  const mac={...input,platform:"macos"};
+  assert.equal((await send(mac)).status,200);
+  assert.equal((await send(mac)).status,200);
+  const withMac=await overview(db,7);
+  assert.equal(withMac.macos,1);
+  assert.equal(withMac.active,5);
+  assert.equal(withMac.active,withMac.windows+withMac.chrome+withMac.macos);
+  assert.ok(!JSON.stringify(data).includes(input.installation));
+  assert.notEqual((await db.prepare("SELECT installation FROM daily_activity WHERE platform='windows'").first()).installation,input.installation);
+});
+
+test("Windows and macOS share a trial, paid Pro, and one revocable Business seat",async()=>{
+  const id=await account("cross-device");
+  const win=await token("cross-device"),mac=await token("cross-device",{aud:"mac",azp:"mac"});
+  const check=async plan=>{
+    const a=(await call("/v1/profile",win)).data;
+    const b=(await call("/v1/profile",mac)).data;
+    assert.equal(a.platform,"windows");
+    assert.equal(b.platform,"macos");
+    assert.equal(b.accountId,id);
+    assert.deepEqual(a.desktop,b.desktop);
+    assert.deepEqual(b.desktop.desktopPlatforms,["windows","macos"]);
+    assert.equal(b.desktop.plan,plan);
+  };
+  await check("Free");
+  assert.equal((await call("/v1/trials/Pro",mac,"POST")).status,200);
+  assert.equal((await call("/v1/trials/Pro",win,"POST")).status,409);
+  await check("Pro");
+  await recordSubscription(db,snapshot(id,800,{subscriptionId:"cross",validUntil:Date.now()+30*86400000}));
+  await check("Pro");
+  assert.equal((await call("/v1/profile",mac)).data.desktop.status,"active");
+  const owner=await account("mac-team");
+  await startTrial(db,owner,"Business");
+  assert.equal(await changeSeat(db,owner,{slot:1,previous:null,memberId:id}),"updated");
+  await check("Business");
+  assert.equal(await db.prepare("SELECT count(*) FROM team_seats WHERE member_id=?").bind(id).first("count(*)"),1);
+  assert.equal(await changeSeat(db,owner,{slot:1,previous:id,memberId:null}),"updated");
+  await check("Pro");
+});
+
+test("macOS login stays off without a dedicated OAuth client",()=>{
+  for (const value of [undefined,"","windows","mac,other"]) {
+    const clients=desktopClients({GOOGLE_CLIENT_IDS:"windows",MACOS_GOOGLE_CLIENT_ID:value});
+    assert.deepEqual([...clients],[["windows","windows"]]);
+  }
 });

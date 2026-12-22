@@ -372,6 +372,12 @@ internal static class Program
                 page.Children.Add(MainWindow.ProfileSurface(identity));
                 string? editedName=null;
                 window.BuildIdentity(identity,dashboard,()=>{},()=>{},()=>{},()=>{},value=>editedName=value,actions.Add);
+                if (Descendants(identity).OfType<Button>().Any(b=>Equals(b.Content,Localization.Current["AdminPanel"])))
+                    throw new InvalidOperationException("Admin button exposed");
+                var adminCard=new StackPanel();
+                window.BuildIdentity(adminCard,dashboard with {AdminRole="owner"},()=>{},()=>{},()=>{},()=>{});
+                if (!Descendants(adminCard).OfType<Button>().Any(b=>Equals(b.Content,Localization.Current["AdminPanel"])))
+                    throw new InvalidOperationException("Admin button missing");
                 for(int i=0;i<30;i++)
                     repository.Save(new Shortcut { Name=$"Basic {i}", Trigger=$";s{i:00}", Text="Test" });
                 for(int i=0;i<6;i++) repository.CreateFolder($"Folder {i}",[]);

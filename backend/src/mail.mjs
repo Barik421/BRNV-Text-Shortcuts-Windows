@@ -43,7 +43,7 @@ export async function notify(env, owner, sender, id, language, now=Date.now()) {
   const [reservation]=await db.batch([
     db.prepare(`INSERT INTO invite_mail_attempts(id,owner_id,recipient_hash,attempted_at)
       SELECT ?1,?2,?3,?4 WHERE EXISTS (
-        SELECT 1 FROM team_invitations i JOIN effective_terms a ON i.owner_id=a.account_id
+        SELECT 1 FROM team_invitations i JOIN service_terms a ON i.owner_id=a.account_id
         WHERE i.id=?5 AND i.owner_id=?2 AND i.expires_at>?4
           AND a.plan='Business' AND a.valid_until>?4 AND a.seats>=i.slot
           AND (i.mail_status IN ('pending','failed') OR

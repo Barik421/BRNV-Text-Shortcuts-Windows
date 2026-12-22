@@ -133,3 +133,8 @@ Windows plan limits and trials are implemented. Payment integration remains pend
 
 - [x] Windows plan comparison, explicit trial activation, seat assignment, transfer and release by BRNV ID.
 - [x] Verified-email invitations, in-app acceptance, revocation and automatic notification support.
+
+### macOS
+
+- [x] Prepare the Worker, portable desktop entitlements, shared seat checks and owner analytics for macOS.
+- [ ] Provision dedicated OAuth credentials, implement the native app, and verify Mac sign-in, Drive interoperability, team changes and insertion on hardware.

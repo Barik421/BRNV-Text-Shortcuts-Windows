@@ -44,19 +44,19 @@ export async function desktopAccess(db, accountId, current, now = Date.now()) {
       validUntil = new Date(term.expiry + grace).toISOString();
     }
   }
-  return {plan,status,validUntil,limits:catalog[plan].limits};
+  return {plan,status,validUntil,limits:catalog[plan].limits,desktopPlatforms:["windows","macos"]};
 }
 
 export async function subscription(db, accountId, now = Date.now()) {
   const row = await db.prepare(`
     WITH grants AS (
-      SELECT plan,status,valid_until,period FROM effective_terms
+      SELECT plan,status,valid_until,period FROM service_terms
       WHERE account_id=? AND plan='Pro'
       UNION ALL
       SELECT plan,'trial',expires_at,period FROM active_previews WHERE account_id=? AND plan='Business'
       UNION ALL
       SELECT t.plan,t.status,t.valid_until,t.period FROM team_seats s
-      JOIN effective_terms t ON t.account_id=s.owner_id
+      JOIN service_terms t ON t.account_id=s.owner_id
       WHERE s.member_id=? AND t.plan='Business' AND s.slot<=t.seats
     )
     SELECT * FROM grants WHERE valid_until>?

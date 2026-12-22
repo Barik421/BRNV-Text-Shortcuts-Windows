@@ -95,3 +95,28 @@ Apply migrations/0006_display_name.sql before deploying. PUT /v1/profile/name ta
 Apply migration 0008 before deploying. Only an operator may enroll a test account in plan_previews with a fixed UTC expiry in milliseconds. Enrollment alone does not change rights. GET /v1/profile reports preview eligibility and revision. PUT /v1/profile/plan requires a desktop identity, matching accountId, revision, plan, period, seats, currency and totalCents. The server verifies the price, reserved slots and revision in the change flow. Never accept enrollment, credit, deadline or paid events from clients.
 
 This is a non-billing simulation. Month and year select price examples only. No charges, renewal, proration or monetary credit. Business grants the preview owner access in addition to the selected staff seats. External team memberships remain independent. Staff assignments, invitations and shared data are real, and persist after expiry. Remove test assignments before expiry to avoid their reuse under an underlying or future Business term. Expiry restores any remaining original terms, without pausing their clocks. Any provider history disables the preview. Chrome sees updated access on its next profile refresh.
+
+## Browser administration
+
+Apply 0009_admin.sql after 0008 and before deploying this Worker. No owner is created by migrations. Verify the signed-in desktop account ID independently before inserting that one ID and role owner into admin_roles through a trusted D1 operator session. Never bootstrap by display name, email prefix, first login or a public endpoint. A partial unique index restricts ownership to one account. Recovery and ownership transfers require a trusted database operator and deletion of outstanding sessions.
+
+Launch from Profile in Windows. The desktop uses its existing Google identity to request a single-use ticket lasting 60 seconds. The browser removes the fragment and exchanges it for a 30-minute Secure, HttpOnly, SameSite=Strict cookie. D1 stores only digests. Do not copy launch links or share a signed-in Windows account. The browser has separate logout. Never log the launch URL, tokens, cookies or request bodies. The public /admin shell contains no account data. All reads and mutations require a same-origin POST and a current staff role. Removing or changing a role invalidates existing sessions and pending tickets.
+
+- Staff may read the directory, entitlements and team rosters.
+- Moderators may also suspend or resume ordinary accounts on this Worker. This does not erase data, disable offline editing, invalidate cached offline grants immediately or disable personal Google Drive.
+- The owner can manage staff, grant or withdraw one complimentary term per account, extend an existing trial, release team seats, cancel invitations and edit regional list prices. Complimentary Business terms provide seats, not an automatic personal seat. Manual access is separate from billing, trial and preview records. Prices are hundredths of the selected currency. Prices do not charge anyone.
+- The audit page shows the latest 100 actions. Audit data currently has no scheduled deletion. Establish a retention policy before public release.
+
+Run npm test for local D1 integration tests. To include a browser smoke test, provide Playwright and Chrome and set BRNV_ADMIN_UI=1. The test routes all dashboard requests to the isolated Worker and uses synthetic accounts.
+
+### Owner analytics
+
+Apply 0010_analytics.sql after 0009 before deploying the Worker. Keep scheduled cleanup enabled. The owner dashboard reads aggregate D1 results through the existing authenticated admin route. Windows and Chrome POST /v1/activity without login, cookies or authorization. The Worker validates the two allowed fields, derives country and UTC day, and deduplicates installations. These public, self-reported counts are estimates, can be spoofed, and must never drive billing. Monitor Worker and D1 usage and rate-limit abusive traffic before public rollout. Days before migration have no coverage. The settlement ledger is reserved for verified transactions and has no public write endpoint. No payment processing is connected.
+
+### macOS readiness
+
+Apply 0011_macos.sql as one migration after 0010. It widens the activity platform constraint and retains the original days, digests and country codes. The owner dashboard displays macOS separately. Public activity labels never grant access.
+
+Keep GOOGLE_CLIENT_IDS for the current Windows desktop audiences. Leave MACOS_GOOGLE_CLIENT_ID unset until a dedicated desktop OAuth client is provisioned. Set it to one distinct Google client ID in the live Worker configuration when ready. Do not put that ID in the Windows list. The Worker verifies the audience and checks that any presenter belongs to the same desktop platform. Chrome keeps its separate login route.
+
+A future Mac client uses POST /v1/account and GET /v1/profile with its Google ID token. The profile returns platform from the verified audience and desktop.desktopPlatforms for plan portability. Reuse the same Google subject, trial history, billing records, limits, and Business seat across desktop clients. Never grant a new trial or create a seat per device. Use the existing shared library API with X-BRNV-Shared-Version 2. Daily activity is separately opt-in with a fresh installation UUID per device and platform macos. No Mac client is shipped. Test real OAuth, Drive file sharing and revocation before enabling the client.

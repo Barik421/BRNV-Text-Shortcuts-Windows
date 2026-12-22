@@ -1,5 +1,5 @@
 const valid = (s,max) => typeof s === "string" && s.trim().length > 0 && s.length <= max && !s.includes("\0");
-const active = "SELECT 1 FROM effective_terms WHERE account_id=?1 AND plan='Business' AND valid_until>unixepoch('subsec')*1000 AND seats";
+const active = "SELECT 1 FROM service_terms WHERE account_id=?1 AND plan='Business' AND valid_until>unixepoch('subsec')*1000 AND seats";
 
 // Match Windows' displayed template. Format ranges count UTF-16 units, excluding packed field definitions.
 function sharedBody(text, formatting) {

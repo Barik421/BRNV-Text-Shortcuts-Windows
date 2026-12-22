@@ -32,7 +32,7 @@ export async function invite(db,owner,sender,input,now=Date.now()) {
     db.prepare(`
       INSERT INTO team_invitations(id,owner_id,slot,previous,sender,recipient,expires_at)
       SELECT ?1,?2,?3,?4,?5,?6,?7
-      WHERE EXISTS (SELECT 1 FROM effective_terms WHERE account_id=?2 AND plan='Business'
+      WHERE EXISTS (SELECT 1 FROM service_terms WHERE account_id=?2 AND plan='Business'
         AND seats>=?3 AND valid_until>?8)
       AND (SELECT member_id FROM team_seats WHERE owner_id=?2 AND slot=?3) IS ?4
       AND NOT EXISTS (SELECT 1 FROM team_seats WHERE owner_id=?2 AND invited_email=?6)
@@ -59,7 +59,7 @@ export async function respond(db,account,email,input,now=Date.now()) {
       INSERT INTO team_seats(owner_id,slot,member_id,invited_email)
       SELECT i.owner_id,i.slot,?1,i.recipient FROM team_invitations i
       WHERE i.id=?2 AND i.recipient=?3 AND i.expires_at>?4 AND i.owner_id<>?1
-        AND EXISTS (SELECT 1 FROM effective_terms WHERE account_id=i.owner_id
+        AND EXISTS (SELECT 1 FROM service_terms WHERE account_id=i.owner_id
           AND plan='Business' AND valid_until>?4 AND seats>=i.slot)
         AND (SELECT member_id FROM team_seats WHERE owner_id=i.owner_id AND slot=i.slot) IS i.previous
         AND NOT EXISTS (SELECT 1 FROM team_seats WHERE owner_id=i.owner_id AND member_id=?1)

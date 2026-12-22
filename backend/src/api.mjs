@@ -1,7 +1,9 @@
 import {createRemoteJWKSet, errors, jwtVerify} from "jose";
 import {desktopAccess, subscription} from "./subscriptions.mjs";
 import {preview,switchPlan} from "./preview.mjs";
-import {catalogFor, quote} from "./plans.mjs";
+import {collect} from "./analytics.mjs";
+import {adminRequest,issueTicket,roleFor} from "./admin.mjs";
+import {published, quote} from "./plans.mjs";
 import {changeSeat, startTrial, team} from "./teams.mjs";
 import {invite, invitations, normalizeEmail, respond} from "./invitations.mjs";
 import {mailReady, notify} from "./mail.mjs";
@@ -56,19 +58,28 @@ function googleName(payload) {
   return null;
 }
 
-async function authenticate(header, audiences, keys) {
+// Bind the desktop platform to a verified OAuth audience, never a request header.
+export function desktopClients(env) {
+  const windows=(env.GOOGLE_CLIENT_IDS??"").split(",").map(x=>x.trim()).filter(x=>x && x!==chromeClient);
+  const mac=(env.MACOS_GOOGLE_CLIENT_ID??"").trim();
+  const clients=new Map(windows.map(id=>[id,"windows"]));
+  if (mac && !/[\s,]/.test(mac) && mac!==chromeClient && !clients.has(mac)) clients.set(mac,"macos");
+  return clients;
+}
+
+async function authenticate(header, clients, keys) {
   if (!header || header.length > 8192 || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/i.test(header)) return null;
   try {
     const {payload} = await jwtVerify(header.slice(7), keys, {
       issuer:["https://accounts.google.com","accounts.google.com"],
-      audience:audiences, algorithms:["RS256"], requiredClaims:["sub","exp","iat"],
+      audience:[...clients.keys()], algorithms:["RS256"], requiredClaims:["sub","exp","iat"],
       maxTokenAge:"1h"
     });
     if (typeof payload.aud !== "string" ||
-        (payload.azp !== undefined && !audiences.includes(payload.azp)) ||
+        (payload.azp !== undefined && clients.get(payload.azp)!==clients.get(payload.aud)) ||
         typeof payload.sub !== "string" || !/^[\x21-\x7e]{1,255}$/.test(payload.sub)) return null;
     const picture=typeof payload.picture==="string" && /^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(payload.picture) ? payload.picture : null;
-    return {subject:payload.sub,picture,googleName:googleName(payload),email:payload.email_verified===true ? normalizeEmail(payload.email) : null};
+    return {platform:clients.get(payload.aud),subject:payload.sub,picture,googleName:googleName(payload),email:payload.email_verified===true ? normalizeEmail(payload.email) : null};
   } catch (error) {
     if (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout)) return null;
     throw error;
@@ -102,14 +113,28 @@ export function createApi(keys=googleKeys) {
       return json({error:"https_required"},400);
     if (request.method==="GET" && url.pathname==="/health") return json({ok:true});
     const route = request.method + " " + url.pathname;
-    const prices=()=>catalogFor(request.headers.get("X-BRNV-Market"));
-    if (route === "GET /v1/plans") return json(prices());
+    if (route==="POST /v1/activity") {
+      if (url.search || request.headers.has("Authorization") || request.headers.has("Cookie"))
+        return json({error:"invalid"},400);
+      try {
+        return await collect(env.DB,request,await seatInput(request,128)) ? json({ok:true}) : json({error:"invalid"},400);
+      } catch { return json({error:"unavailable"},503); }
+    }
+    if (url.pathname==="/admin" || url.pathname.startsWith("/admin/")) {
+      try { return await adminRequest(request,env.DB,seatInput,[...desktopClients(env).values()].includes('macos')); }
+      catch { return json({error:"unavailable"},503); }
+    }
+    const prices=()=>published(env.DB,request.headers.get("X-BRNV-Market"));
+    try {
+    if (route === "GET /v1/plans") return json(await prices());
     if (route === "GET /v1/quote") {
       const params = url.searchParams;
       const count = params.get("seats") ?? "1";
-      const price = /^[1-9]\d*$/.test(count) && quote(params.get("plan"),params.get("period"),Number(count),prices());
+      const price = /^[1-9]\d*$/.test(count) && quote(params.get("plan"),params.get("period"),Number(count),await prices());
       return price ? json(price) : json({error:"invalid_quote"},400);
     }
+    } catch { return json({error:"unavailable"},503); }
+    const ticket=route==="POST /v1/admin-ticket";
     const transition = route === "PUT /v1/profile/plan";
     const avatar = route === "PUT /v1/profile/avatar";
     const rename = route === "PUT /v1/profile/name";
@@ -119,13 +144,13 @@ export function createApi(keys=googleKeys) {
     const invitation = ["POST /v1/team/invite","POST /v1/team/respond","POST /v1/team/retry"].includes(route);
     const trial = /^POST \/v1\/trials\/(Pro|Business)$/.exec(route)?.[1];
     const library = route==="GET /v1/shared" || route==="POST /v1/shared";
-    if (!transition && !avatar && !rename && !library && !register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
+    if (!ticket && !transition && !avatar && !rename && !library && !register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
       return json({error:"not_found"},404);
     // Workers may expose an empty stream for a POST with Content-Length: 0.
     if (url.search || (!transition && !avatar && !rename && !update && !invitation && route!=="POST /v1/shared" && request.body !== null && request.headers.get("content-length") !== "0"))
       return json({error:"unexpected_input"},400);
-    const clients=(env.GOOGLE_CLIENT_IDS??"").split(",").map(x=>x.trim()).filter(Boolean);
-    if (!clients.length || !env.DB) return json({error:"not_configured"},503);
+    const clients=desktopClients(env);
+    if (!clients.size || !env.DB) return json({error:"not_configured"},503);
     try {
       const identity=chromeLogin ? await chromeIdentity(request.headers.get("Authorization")) : await authenticate(request.headers.get("Authorization"),clients,keys);
       if (!identity) return unauthorized();
@@ -140,6 +165,9 @@ export function createApi(keys=googleKeys) {
         account=await find();
       }
       if (!account) return json({error:"account_missing"},404);
+      if (await db.prepare("SELECT 1 FROM cloud_blocks WHERE account_id=?").bind(account.id).first())
+        return json({error:"suspended"},403);
+      if (ticket) return issueTicket(db,account.id,json);
       // A concurrent nickname save must win even if this request read an empty profile.
       if (route==="GET /v1/profile" && account.display_name===null && identity.googleName) {
         await db.prepare("UPDATE accounts SET display_name=? WHERE id=? AND display_name IS NULL")
@@ -147,7 +175,7 @@ export function createApi(keys=googleKeys) {
         account=await find();
       }
       if (transition) {
-        const ok=await switchPlan(db,account.id,await seatInput(request,1024),prices());
+        const ok=await switchPlan(db,account.id,await seatInput(request,1024),await prices());
         return ok ? json({ok:true}) : json({error:"plan_conflict"},409);
       }
       if (avatar) {
@@ -203,7 +231,7 @@ export function createApi(keys=googleKeys) {
           UNION SELECT plan FROM subscription_events WHERE account_id=?
         `).bind(account.id,account.id).all();
         const used = new Set(history.results.map(row => row.plan));
-        return json({...profile, preview:await preview(db,account.id), displayName:account.display_name, avatar:account.avatar, googlePicture:account.avatar ? null : identity.picture, desktop:await desktopAccess(db,account.id,profile.subscription), catalog:prices(), team:await team(db,account.id),email,mailReady:mailReady(env),
+        return json({...profile, platform:identity.platform, adminRole:await roleFor(db,account.id), preview:await preview(db,account.id), displayName:account.display_name, avatar:account.avatar, googlePicture:account.avatar ? null : identity.picture, desktop:await desktopAccess(db,account.id,profile.subscription), catalog:await prices(), team:await team(db,account.id),email,mailReady:mailReady(env),
           invitations:await invitations(db,account.id,email),
           canTryPro:!used.has("Pro") && profile.subscription.plan==="Free",
           canTryBusiness:!used.has("Business")});
