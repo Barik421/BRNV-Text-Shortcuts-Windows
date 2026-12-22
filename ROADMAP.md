@@ -138,3 +138,8 @@ Windows plan limits and trials are implemented. Payment integration remains pend
 
 - [x] Prepare the Worker, portable desktop entitlements, shared seat checks and owner analytics for macOS.
 - [ ] Provision dedicated OAuth credentials, implement the native app, and verify Mac sign-in, Drive interoperability, team changes and insertion on hardware.
+
+### Device sessions
+
+- [x] List Windows and Chrome sign-ins, show last server contact and revoke one or all sessions.
+- [ ] Verify on separate physical devices with real Google authentication, including offline reconnection and account switching.

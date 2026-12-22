@@ -4,7 +4,7 @@
 
 | Plan | Windows library |
 | --- | --- |
-| Free | 30 enabled plain shortcuts, five writable folders, unlimited expansions, basic statistics, personal sync, search, import, export and backups |
+| Free | 40 enabled plain shortcuts, five writable folders, unlimited expansions, basic statistics, personal sync, search, import, export and backups |
 | Pro | Unlimited personal shortcuts and folders, rich formatting, dynamic fields, aliases and activity charts |
 | Business | Pro for assigned seats plus team folders with server-side permissions. Owners can manage seats without assigning themselves one. |
 

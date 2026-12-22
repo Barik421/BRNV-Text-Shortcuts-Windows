@@ -76,6 +76,8 @@ before(async()=>{
   await db.batch(migration.split(";").filter(s=>s.trim()).map(s=>db.prepare(s)));
   assert.deepEqual((await db.prepare("SELECT * FROM daily_activity ORDER BY platform").all()).results,previous.results);
   await db.prepare("DELETE FROM daily_activity WHERE day=1").run();
+  const deviceSql=await readFile("migrations/0012_devices.sql","utf8");
+  await db.batch(deviceSql.split(";").filter(s=>s.trim()).map(s=>db.prepare(s)));
   const shared=await readFile("migrations/0005_shared.sql","utf8");
   for(const statement of shared.split(/;\s*(?=CREATE )/)) await db.prepare(statement).run();
 });
@@ -126,7 +128,13 @@ test("shared folders isolate members, guard revisions and revoke access on seat 
   assert.deepEqual(await read("staff"),[]);
   assert.equal(await write("org",{...edit,revision:8}),409);
 });
+const handles=new Map();
+const newHandle=()=>crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
 async function call(path,bearer,method="GET",body,headers={}) {
+  const identity=bearer?.split(".").length===3 ? JSON.parse(Buffer.from(bearer.split(".")[1],"base64url")) : {};
+  const key=identity.sub+":"+identity.aud;
+  if(!handles.has(key))handles.set(key,newHandle());
+  headers={"X-BRNV-Device":handles.get(key),...(["/v1/account","/v1/chrome"].includes(path)?{"X-BRNV-Login":"1"}:{}),...headers};
   const res=await runtime.dispatchFetch("https://brnv.test"+path,{
     method,body,headers:bearer?{Authorization:"Bearer "+bearer,"Content-Type":"application/json",...headers}:{}
   });
@@ -210,6 +218,16 @@ test("admin sessions, delegation, access grants, team seats, pricing and revocat
   assert.equal((await call("/v1/plans","x","GET",undefined,{"X-BRNV-Market":"DE"})).data.Pro.monthly,425);
   await db.prepare("DELETE FROM price_overrides").run();
   assert.ok((await read("audit")).rows.length>5);
+  const alternate={"X-BRNV-Device":newHandle()};
+  const adminToken=await token("admin-owner");
+  await call("/v1/account",adminToken,"POST",undefined,alternate);
+  const extra=(await call("/v1/admin-ticket",adminToken,"POST",undefined,alternate)).data;
+  const session=(await post("login",extra)).headers.get("set-cookie").split(";")[0];
+  const info=(await call("/v1/profile",adminToken)).data;
+  assert.equal((await call("/v1/devices/revoke",adminToken,"POST",JSON.stringify({
+    accountId:info.accountId,target:info.devices.find(d=>!d.current).id}))).status,200);
+  assert.equal((await post("read",{page:"users"},session)).status,403);
+  assert.equal((await post("read",{page:"users"},cookie)).status,200);
   assert.equal((await post("logout",{},cookie)).status,200);
   assert.equal((await post("read",{page:"users"},cookie)).status,403);
 });
@@ -328,7 +346,7 @@ test("Chrome gets the same account, trial and seat without team or billing autho
   for (const bad of [null,"wrong","expired","drive"])
     assert.equal((await call("/v1/chrome",bad,"POST")).status,401);
   const chrome=await read();
-  assert.equal(chrome.grant.limits.activeShortcuts,30);
+  assert.equal(chrome.grant.limits.activeShortcuts,40);
   const id=await account("cross-platform");
   assert.equal(chrome.accountId,id);
   const picture="https://lh3.googleusercontent.com/fixture";
@@ -480,7 +498,7 @@ test("Business takes precedence until its term ends",async()=>{
 test("public quotes use marginal cents for each period",async()=>{
   const plans = (await call("/v1/plans")).data;
   assert.equal(plans.Business.minimumSeats,5);
-  assert.deepEqual(plans.Free.limits,{activeShortcuts:30,folders:5,expansions:null,advanced:false});
+  assert.deepEqual(plans.Free.limits,{activeShortcuts:40,folders:5,expansions:null,advanced:false});
   assert.equal(plans.Pro.limits.activeShortcuts,null);
   assert.deepEqual(plans.Business.limits,plans.Pro.limits);
   assert.equal(quote("Pro","monthly").totalCents,399);
@@ -570,7 +588,7 @@ test("profile separates personal access, owned seats and remaining trials",async
   const read=async()=> (await call("/v1/profile",auth)).data;
   const initial=await read();
   assert.equal(initial.accountId,owner);
-  assert.equal(initial.desktop.limits.activeShortcuts,30);
+  assert.equal(initial.desktop.limits.activeShortcuts,40);
   assert.equal(initial.desktop.limits.folders,5);
   assert.equal(initial.canTryPro,true);
   assert.equal(initial.canTryBusiness,true);
@@ -697,6 +715,7 @@ test("public activity accepts only minimal reports and counts distinct installat
 test("Windows and macOS share a trial, paid Pro, and one revocable Business seat",async()=>{
   const id=await account("cross-device");
   const win=await token("cross-device"),mac=await token("cross-device",{aud:"mac",azp:"mac"});
+  assert.equal((await call("/v1/account",mac,"POST")).status,200);
   const check=async plan=>{
     const a=(await call("/v1/profile",win)).data;
     const b=(await call("/v1/profile",mac)).data;
@@ -728,4 +747,43 @@ test("macOS login stays off without a dedicated OAuth client",()=>{
     const clients=desktopClients({GOOGLE_CLIENT_IDS:"windows",MACOS_GOOGLE_CLIENT_ID:value});
     assert.deepEqual([...clients],[["windows","windows"]]);
   }
+});
+
+test("devices are isolated by account and platform, revoked sessions cannot renew",async()=>{
+  const sub="devices", id=await account(sub),auth=await token(sub);
+  const laptop={"X-BRNV-Device":newHandle()};
+  const profile=async headers=>(await call("/v1/profile",auth,"GET",undefined,headers)).data;
+  const revoke=(target,headers)=>call("/v1/devices/revoke",auth,"POST",JSON.stringify({accountId:id,target}),headers);
+  assert.equal((await call("/v1/account",auth,"POST",undefined,laptop)).status,200);
+  const rows=(await profile()).devices;
+  assert.equal(rows.length,2);
+  assert.ok(rows[0].current && !rows[1].current && rows[0].seen>=rows[0].started);
+  assert.ok(!JSON.stringify(rows).includes(laptop["X-BRNV-Device"]));
+  assert.equal((await profile(laptop)).devices[0].id,rows[1].id);
+  await account("foreign");
+  const other=(await call("/v1/profile",await token("foreign"))).data.devices[0];
+  assert.equal((await revoke(other.id)).status,409);
+  assert.equal((await call("/v1/profile",await token(sub,{aud:"mac"}),"GET",undefined,laptop)).status,410);
+  assert.equal((await revoke(rows[1].id)).status,200);
+  assert.equal((await call("/v1/shared",auth,"GET",undefined,laptop)).status,410);
+  assert.equal((await profile()).devices.length,1);
+  assert.equal((await revoke("all")).status,200);
+  assert.equal((await call("/v1/profile",auth)).status,410);
+  assert.equal((await call("/v1/profile",await token("foreign"))).status,200);
+  assert.equal((await call("/v1/account",auth,"POST",undefined,{"X-BRNV-Device":""})).status,410);
+});
+test("Chrome background refresh cannot recreate a deleted session",async()=>{
+  const auth=await token("cross-platform");
+  const row=(await call("/v1/profile",auth)).data;
+  const target=row.devices.find(d=>d.platform==="chrome").id;
+  const extra={"X-BRNV-Device":newHandle()};
+  await call("/v1/account",auth,"POST",undefined,extra);
+  const additional=(await call("/v1/profile",auth,"GET",undefined,extra)).data.devices[0];
+  const chromeEnd=account=>call("/v1/chrome","valid","POST",undefined,{
+    "X-BRNV-Account":account,"X-BRNV-Login":"0","X-BRNV-Logout":additional.id});
+  assert.equal((await chromeEnd("mismatch")).status,400);
+  assert.equal((await chromeEnd(row.accountId)).status,200);
+  assert.equal((await call("/v1/profile",auth,"GET",undefined,extra)).status,410);
+  assert.equal((await call("/v1/devices/revoke",auth,"POST",JSON.stringify({accountId:row.accountId,target}))).status,200);
+  assert.equal((await call("/v1/chrome","valid","POST",undefined,{"X-BRNV-Login":"0"})).status,410);
 });

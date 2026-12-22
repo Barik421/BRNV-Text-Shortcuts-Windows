@@ -67,3 +67,9 @@ An optional display name (up to 40 UTF-16 units) is stored with your account in 
 ### Administrative access
 
 Authorized staff can see profile IDs, display names, creation dates, plan and suspension status, team membership and seat reservations. Moderators may suspend access to the accounts service. The owner manages staff roles, manual access, trials, seats and pricing. These administrative endpoints do not expose Google credentials, photos, email addresses, personal usage statistics or shortcut content. The service records staff actions with actor and target identifiers, change details and timestamps. There is currently no automatic expiry for the action log. The browser session cookie lasts 30 minutes. Signing out of the admin panel ends that browser session.
+
+### Signed-in devices
+
+Profile sign-in creates a session per client. The service stores an account reference, random session ID, a digest of a separate login handle, the verified platform, sign-in time and last contact (UTC, updated at most once per minute). Background refresh counts as contact. No machine name, fingerprint, IP address or shortcut usage is required for this list. This is separate from optional activity reporting. Inactive sessions expire after 90 days and are cleaned up daily.
+
+Sign out one session or all from Profile. Revocation deletes the server session and linked admin sessions. Clients clear cached profile access on their next server check. Offline local data and separately authorized Google Drive connections remain. A local sign-out while offline may leave a stale entry until removed from another client or expired. A fresh Google login can start a new session.

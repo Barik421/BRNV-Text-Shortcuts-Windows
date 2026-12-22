@@ -19,7 +19,7 @@ public sealed record DesktopGrant(string Plan, string Status, DateTimeOffset? Va
 // Free selection is device-local. Never change Enabled or delete data during a plan change.
 public sealed class LibraryAccess
 {
-    public const int ShortcutLimit = 30, FolderLimit = 5;
+    public const int ShortcutLimit = 40, FolderLimit = 5;
     public bool Advanced { get; }
     public IReadOnlySet<Guid> Active { get; }
     public IReadOnlySet<Guid> Folders { get; }

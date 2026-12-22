@@ -74,6 +74,11 @@ public partial class App : System.Windows.Application
             engine = new WindowsExpansionEngine(settings, Dispatcher); ReloadEngine(); vm.Changed += ReloadEngine;
             engine.Expanded += (id, trigger) => { _ = ReportActivity(); if (IsSharedActive(id)) return; try { repository.RecordUsage(id, settings.DeviceId, DateTimeOffset.Now, trigger); vm.Refresh(); window.RefreshStatistics(); } catch { Notify("Error"); } };
             AccountSession.AccessChanged += RefreshPlan;
+            AccountSession.SignedOut += () => {
+                if (Exiting) return;
+                ForgetShared();
+                if (vm.Section=="Account") window.ShowPage("Account");
+            };
             StartShared();
             engine.Failed += () => Notify("InsertFailed");
             engine.ClipboardUnavailable += () => Notify("ClipboardUnavailable");

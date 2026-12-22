@@ -1,6 +1,6 @@
 # BRNV Text Shortcuts for Windows
 
-A free, offline-first Windows text expansion application. Create `;hello`, give it a replacement, and type the trigger at the start of a field or after whitespace. Free works offline without an account and supports 30 active plain shortcuts, five writable folders and unlimited expansions. See [plan rules](docs/MONETIZATION.md).
+A free, offline-first Windows text expansion application. Create `;hello`, give it a replacement, and type the trigger at the start of a field or after whitespace. Free works offline without an account and supports 40 active plain shortcuts, five writable folders and unlimited expansions. See [plan rules](docs/MONETIZATION.md).
 
 ## Current implementation
 

@@ -119,7 +119,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         var selectedId = Selected?.Id;
         var markedIds = MarkedIds.ToHashSet();
         Items = new(selected.Select((s, index) => new ShortcutRow(s, s.CategoryId is Guid id ? folderNames.GetValueOrDefault(id, L["None"]) : L["None"], Preferences.NumberShortcuts ? index + 1 : 0,
-            Access.Advanced || Access.Active.Contains(s.Id) ? "" : LibraryAccess.NeedsPro(s) ? "  ·  Pro" : s.Enabled ? "  ·  Free 30/30" : "")));
+            Access.Advanced || Access.Active.Contains(s.Id) ? "" : LibraryAccess.NeedsPro(s) ? "  ·  Pro" : s.Enabled ? $"  ·  Free {LibraryAccess.ShortcutLimit}/{LibraryAccess.ShortcutLimit}" : "")));
         foreach (var row in Items) { row.Marked = markedIds.Contains(row.Model.Id); row.PropertyChanged += (_, _) => SelectionChanged(); }
         SelectedRow = Items.FirstOrDefault(x => x.Model.Id == selectedId);
         Notify(nameof(Items)); Notify(nameof(SelectedRow));

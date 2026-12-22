@@ -13,6 +13,25 @@ public sealed class AccountClientTests
             => Task.FromResult(respond(request));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BrowserReplyRemovesQueryAndDoesNotReflectCode(bool accepted)
+    {
+        var flow=GoogleAuthorization.Start("client",new Uri("http://127.0.0.1:23456/"),accountOnly:true);
+        using var buffer=new MemoryStream();
+        var uri=new Uri(flow.RedirectUri,"?state="+(accepted?flow.State:"wrong")+"&code=privateFixture");
+        var result=LoginCallback.CompleteAsync(flow,uri,buffer,default);
+        if(accepted) Assert.Equal("privateFixture",await result);
+        else await Assert.ThrowsAsync<InvalidOperationException>(()=>result);
+        var html=System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+        Assert.Contains("history.replaceState",html);
+        Assert.Contains("Cache-Control: no-store",html);
+        Assert.Contains(accepted?"if(true)":"if(false)",html);
+        Assert.DoesNotContain(flow.State,html);
+        Assert.DoesNotContain("privateFixture",html);
+    }
+
     [Fact]
     public void ProfileDoesNotAskForDrive()
     {

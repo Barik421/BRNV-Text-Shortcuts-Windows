@@ -12,12 +12,12 @@ async function hash(value) {
 export async function roleFor(db,id) {
   return (await db.prepare("SELECT role FROM admin_roles WHERE account_id=?").bind(id).first())?.role??null;
 }
-export async function issueTicket(db,id,json) {
+export async function issueTicket(db,id,json,device) {
   if (!await roleFor(db,id)) return json({error:"forbidden"},403);
   const code=random();
   await db.batch([
     db.prepare("DELETE FROM admin_sessions WHERE account_id=? AND kind='ticket'").bind(id),
-    db.prepare("INSERT INTO admin_sessions VALUES (?,?,'ticket',?)").bind(await hash(code),id,Date.now()+60000)
+    db.prepare("INSERT INTO admin_sessions(digest,account_id,kind,expires,device_id) VALUES (?,?,'ticket',?,?)").bind(await hash(code),id,Date.now()+60000,device)
   ]);
   return json({code});
 }
@@ -31,7 +31,7 @@ const invalid=()=>reply({error:"invalid"},400);
 const conflict=()=>reply({error:"conflict"},409);
 const setCookie=(value,seconds)=>({"Set-Cookie":cookie+"="+value+"; Max-Age="+seconds+"; Path=/; Secure; HttpOnly; SameSite=Strict"});
 const roleSQL=`SELECT r.account_id AS id,r.role,s.expires FROM admin_sessions s JOIN admin_roles r ON r.account_id=s.account_id
- WHERE s.digest=? AND s.kind='session' AND s.expires>unixepoch('subsec')*1000
+ WHERE s.device_id IS NOT NULL AND s.digest=? AND s.kind='session' AND s.expires>unixepoch('subsec')*1000
  AND NOT EXISTS(SELECT 1 FROM cloud_blocks b WHERE b.account_id=r.account_id)`;
 
 export async function adminRequest(req,db,read,macLoginConfigured=false) {
@@ -50,7 +50,7 @@ export async function adminRequest(req,db,read,macLoginConfigured=false) {
     if (typeof body.code!=="string" || body.code.length!==72) return denied();
     const session=random();
     const result=await db.prepare(`UPDATE admin_sessions SET digest=?,kind='session',expires=?
-      WHERE digest=? AND kind='ticket' AND expires>? AND account_id IN (SELECT account_id FROM admin_roles)`)
+      WHERE device_id IS NOT NULL AND digest=? AND kind='ticket' AND expires>? AND account_id IN (SELECT account_id FROM admin_roles)`)
       .bind(await hash(session),Date.now()+1800000,await hash(body.code),Date.now()).run();
     return result.meta.changes===1?reply({ok:true},200,setCookie(session,1800)):denied();
   }

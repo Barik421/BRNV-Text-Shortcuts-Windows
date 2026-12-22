@@ -2,7 +2,7 @@
 const personal = { activeShortcuts:null, folders:null, expansions:null, advanced:true };
 export const catalog = {
   currency: "USD",
-  Free: { limits:{activeShortcuts:30, folders:5, expansions:null, advanced:false}, monthly: 0, yearly: 0 },
+  Free: { limits:{activeShortcuts:40, folders:5, expansions:null, advanced:false}, monthly: 0, yearly: 0 },
   Pro: { limits:personal, monthly: 399, yearly: 3499, trialDays: 14 },
   Business: {
     limits:personal, minimumSeats: 5, trialDays: 30, trialSeats: 5,

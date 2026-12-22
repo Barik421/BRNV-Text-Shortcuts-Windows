@@ -15,15 +15,15 @@ public sealed class SelectionTests : IDisposable
         using var db = Open();
         var settings = new Settings();
         var vm = new MainViewModel(db,settings,ProductPlan.Pro);
-        for (int i=0;i<31;i++) db.Save(Sample("Basic", $";b{i:00}") with { UsageCount=100000 });
+        for (int i=0;i<41;i++) db.Save(Sample("Basic", $";b{i:00}") with { UsageCount=100000 });
         var rich=Sample("Rich",";rich") with { Formatting=[new(0,3,Emphasis.Bold,Alignment.Left)] };
         db.Save(rich);
         db.Save(Sample("Dynamic",";dynamic") with { Text=ShortcutTemplate.ClipboardToken });
         db.Save(Sample("Aliases",";alias") with { Aliases=[";extra"] });
         db.Save(Sample("Disabled",";off") with { Enabled=false });
         vm.SetPlan(ProductPlan.Free);
-        Assert.Equal(35,vm.Items.Count);
-        Assert.Equal(30,vm.Items.Count(x=>x.Enabled));
+        Assert.Equal(45,vm.Items.Count);
+        Assert.Equal(40,vm.Items.Count(x=>x.Enabled));
         Assert.DoesNotContain(rich.Id,vm.Access.Active);
         Assert.Throws<ValidationException>(()=>vm.Save(Sample("New",";new")));
         Assert.Throws<ValidationException>(()=>vm.Save(rich));
@@ -32,10 +32,10 @@ public sealed class SelectionTests : IDisposable
         db.SaveSettings(settings);
         vm.Reload();
         Assert.Contains(overflow.Model.Id,vm.Access.Active);
-        Assert.Equal(30,vm.Access.Active.Count);
+        Assert.Equal(40,vm.Access.Active.Count);
         Assert.Contains(overflow.Model.Id,new MainViewModel(db,db.LoadSettings()).Access.Active);
         vm.SetPlan(ProductPlan.Business);
-        Assert.Equal(34,vm.Access.Active.Count);
+        Assert.Equal(44,vm.Access.Active.Count);
         Assert.Equal(rich.Formatting,db.Shortcuts().Single(x=>x.Id==rich.Id).Formatting);
     }
 

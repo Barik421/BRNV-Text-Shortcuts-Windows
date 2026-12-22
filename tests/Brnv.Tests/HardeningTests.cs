@@ -42,9 +42,9 @@ public sealed class HardeningTests(ITestOutputHelper output) : IDisposable
         vm.Search = ""; vm.Section = "Favorites"; vm.Refresh(false); Assert.Equal(100, vm.Items.Count);
         vm.Section = "All"; vm.CategoryFilter = folders[0].Id; Assert.Equal(50, vm.Items.Count);
         vm.CategoryFilter = null; vm.Filter = 2;
-        Assert.Equal(270, vm.Items.Count); // 30 disabled + 240 outside the Free selection
+        Assert.Equal(260, vm.Items.Count); // 30 disabled + 230 outside the Free selection
         vm.SetPlan(ProductPlan.Pro);
-        Assert.Equal(30, vm.Items.Count);
+        Assert.Equal(values.Count(s=>!s.Enabled), vm.Items.Count);
         vm.Filter = 0; vm.Sort = 1; Assert.Equal(300, vm.Items.Count);
         Assert.All(vm.Items, row => Assert.True(row.Text.Length <= 241));
 

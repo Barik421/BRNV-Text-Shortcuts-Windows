@@ -1,6 +1,7 @@
 import {createRemoteJWKSet, errors, jwtVerify} from "jose";
 import {desktopAccess, subscription} from "./subscriptions.mjs";
 import {preview,switchPlan} from "./preview.mjs";
+import {deviceSession,devices,revokeDevice} from "./devices.mjs";
 import {collect} from "./analytics.mjs";
 import {adminRequest,issueTicket,roleFor} from "./admin.mjs";
 import {published, quote} from "./plans.mjs";
@@ -139,15 +140,16 @@ export function createApi(keys=googleKeys) {
     const avatar = route === "PUT /v1/profile/avatar";
     const rename = route === "PUT /v1/profile/name";
     const chromeLogin = route === "POST /v1/chrome";
+    const revoke=route==="POST /v1/devices/revoke";
     const register = chromeLogin || route === "POST /v1/account";
     const update = route === "PUT /v1/team/seat";
     const invitation = ["POST /v1/team/invite","POST /v1/team/respond","POST /v1/team/retry"].includes(route);
     const trial = /^POST \/v1\/trials\/(Pro|Business)$/.exec(route)?.[1];
     const library = route==="GET /v1/shared" || route==="POST /v1/shared";
-    if (!ticket && !transition && !avatar && !rename && !library && !register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
+    if (!revoke && !ticket && !transition && !avatar && !rename && !library && !register && !trial && !update && !invitation && route !== "GET /v1/team" && route !== "GET /v1/me" && route !== "GET /v1/profile")
       return json({error:"not_found"},404);
     // Workers may expose an empty stream for a POST with Content-Length: 0.
-    if (url.search || (!transition && !avatar && !rename && !update && !invitation && route!=="POST /v1/shared" && request.body !== null && request.headers.get("content-length") !== "0"))
+    if (url.search || (!revoke && !transition && !avatar && !rename && !update && !invitation && route!=="POST /v1/shared" && request.body !== null && request.headers.get("content-length") !== "0"))
       return json({error:"unexpected_input"},400);
     const clients=desktopClients(env);
     if (!clients.size || !env.DB) return json({error:"not_configured"},503);
@@ -155,11 +157,16 @@ export function createApi(keys=googleKeys) {
       const identity=chromeLogin ? await chromeIdentity(request.headers.get("Authorization")) : await authenticate(request.headers.get("Authorization"),clients,keys);
       if (!identity) return unauthorized();
       const {subject,email}=identity;
+      const handle=request.headers.get("X-BRNV-Device")??"";
+      const login=register && request.headers.get("X-BRNV-Login")==="1";
+      const ended=()=>json({error:"sign_in_required"},410);
+      if(!/^[0-9a-f]{64}$/.test(handle))return ended();
       const db=env.DB;
       const fields=chromeLogin || route==="GET /v1/profile" ? "id,created_at,display_name,avatar" : "id,created_at";
       const find=()=>db.prepare("SELECT "+fields+" FROM accounts WHERE google_subject=?").bind(subject).first();
       let account=await find();
-      if (!account && register) {
+      if (!account && register && !login) return ended();
+      if (!account && login) {
         await db.prepare("INSERT INTO accounts (id,google_subject,created_at) VALUES (?,?,?) ON CONFLICT(google_subject) DO NOTHING")
           .bind(crypto.randomUUID(),subject,Date.now()).run();
         account=await find();
@@ -167,7 +174,22 @@ export function createApi(keys=googleKeys) {
       if (!account) return json({error:"account_missing"},404);
       if (await db.prepare("SELECT 1 FROM cloud_blocks WHERE account_id=?").bind(account.id).first())
         return json({error:"suspended"},403);
-      if (ticket) return issueTicket(db,account.id,json);
+      const current=await deviceSession(db,account.id,chromeLogin?"chrome":identity.platform,handle,login);
+      if (!current) return ended();
+      if (ticket) return issueTicket(db,account.id,json,current);
+      if (revoke) {
+        const input=await seatInput(request,256);
+        if (!input || (input.target!=="current" && input.accountId!==account.id)) return json({error:"invalid"},400);
+        return await revokeDevice(db,account.id,input.target==="current"?current:input.target)
+          ? json({ok:true}) : json({error:"session_missing"},409);
+      }
+      const logout=chromeLogin && request.headers.get("X-BRNV-Logout");
+      if(logout){
+        if(login || request.headers.get("X-BRNV-Account")!==account.id) return json({error:"invalid"},400);
+        if(!await revokeDevice(db,account.id,logout==="current"?current:logout))
+          return json({error:"session_missing"},409);
+        if(logout==="all" || logout==="current" || logout===current)return json({signedOut:true});
+      }
       // A concurrent nickname save must win even if this request read an empty profile.
       if (route==="GET /v1/profile" && account.display_name===null && identity.googleName) {
         await db.prepare("UPDATE accounts SET display_name=? WHERE id=? AND display_name IS NULL")
@@ -196,7 +218,7 @@ export function createApi(keys=googleKeys) {
       }
       if (chromeLogin) {
         const grant=await desktopAccess(db,account.id,await subscription(db,account.id));
-        return json({accountId:account.id,displayName:account.display_name,avatar:account.avatar,email,grant});
+        return json({devices:await devices(db,account.id,current),accountId:account.id,displayName:account.display_name,avatar:account.avatar,email,grant});
       }
       if (library) return await shared(db,account.id,request.method==="GET" ? undefined : await seatInput(request,512000),
         json,request.headers.get("X-BRNV-Shared-Version")==="2");
@@ -231,7 +253,7 @@ export function createApi(keys=googleKeys) {
           UNION SELECT plan FROM subscription_events WHERE account_id=?
         `).bind(account.id,account.id).all();
         const used = new Set(history.results.map(row => row.plan));
-        return json({...profile, platform:identity.platform, adminRole:await roleFor(db,account.id), preview:await preview(db,account.id), displayName:account.display_name, avatar:account.avatar, googlePicture:account.avatar ? null : identity.picture, desktop:await desktopAccess(db,account.id,profile.subscription), catalog:await prices(), team:await team(db,account.id),email,mailReady:mailReady(env),
+        return json({...profile, devices:await devices(db,account.id,current), platform:identity.platform, adminRole:await roleFor(db,account.id), preview:await preview(db,account.id), displayName:account.display_name, avatar:account.avatar, googlePicture:account.avatar ? null : identity.picture, desktop:await desktopAccess(db,account.id,profile.subscription), catalog:await prices(), team:await team(db,account.id),email,mailReady:mailReady(env),
           invitations:await invitations(db,account.id,email),
           canTryPro:!used.has("Pro") && profile.subscription.plan==="Free",
           canTryBusiness:!used.has("Business")});

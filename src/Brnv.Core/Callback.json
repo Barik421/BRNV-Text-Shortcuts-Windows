@@ -1,0 +1,68 @@
+{
+  "uk": [
+    "Поверніться до Text Shortcuts",
+    "Відповідь Google отримано. Завершіть вхід у програмі.",
+    "Вхід не завершено. Спробуйте ще раз у програмі.",
+    "Цю вкладку можна закрити."
+  ],
+  "en": [
+    "Return to Text Shortcuts",
+    "Google responded. Finish signing in in the app.",
+    "Sign-in incomplete. Try again in the app.",
+    "You can close this tab."
+  ],
+  "de": [
+    "Zurück zu Text Shortcuts",
+    "Google hat geantwortet. Schließen Sie die Anmeldung in der App ab.",
+    "Anmeldung fehlgeschlagen. Versuchen Sie es erneut.",
+    "Sie können diesen Tab schließen."
+  ],
+  "pl": [
+    "Wróć do Text Shortcuts",
+    "Otrzymano odpowiedź Google. Dokończ logowanie w aplikacji.",
+    "Spróbuj zalogować się ponownie w aplikacji.",
+    "Możesz zamknąć tę kartę."
+  ],
+  "fr": [
+    "Retour à Text Shortcuts",
+    "Réponse de Google reçue. Terminez la connexion dans l’application.",
+    "Réessayez de vous connecter dans l’application.",
+    "Vous pouvez fermer cet onglet."
+  ],
+  "es": [
+    "Vuelve a Text Shortcuts",
+    "Respuesta de Google recibida. Completa el acceso en la aplicación.",
+    "Vuelve a iniciar sesión desde la aplicación.",
+    "Puedes cerrar esta pestaña."
+  ],
+  "it": [
+    "Torna a Text Shortcuts",
+    "Risposta di Google ricevuta. Completa l’accesso nell’app.",
+    "Riprova ad accedere dall’app.",
+    "Puoi chiudere questa scheda."
+  ],
+  "pt": [
+    "Volte ao Text Shortcuts",
+    "Resposta do Google recebida. Conclua o login no aplicativo.",
+    "Tente entrar novamente no aplicativo.",
+    "Você pode fechar esta guia."
+  ],
+  "ja": [
+    "Text Shortcuts に戻る",
+    "Google から応答を受け取りました。アプリでログインを完了してください。",
+    "アプリからログインし直してください。",
+    "このタブを閉じてください。"
+  ],
+  "ko": [
+    "Text Shortcuts로 돌아가기",
+    "Google 응답을 받았습니다. 앱에서 로그인을 완료하세요.",
+    "앱에서 다시 로그인하세요.",
+    "이 탭을 닫아도 됩니다."
+  ],
+  "zh": [
+    "返回 Text Shortcuts",
+    "已收到 Google 的回复。请在应用中完成登录。",
+    "请在应用中重新登录。",
+    "可以关闭此标签页。"
+  ]
+}

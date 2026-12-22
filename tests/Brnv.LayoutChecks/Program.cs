@@ -374,11 +374,25 @@ internal static class Program
                 window.BuildIdentity(identity,dashboard,()=>{},()=>{},()=>{},()=>{},value=>editedName=value,actions.Add);
                 if (Descendants(identity).OfType<Button>().Any(b=>Equals(b.Content,Localization.Current["AdminPanel"])))
                     throw new InvalidOperationException("Admin button exposed");
+                var devices=new StackPanel();
+                var remote=Guid.NewGuid();
+                string? target=null;
+                window.BuildDevices(devices,dashboard with { Devices=[
+                    new(Guid.NewGuid(),"windows",0,1000,true),new(remote,"chrome",0,2000,false)
+                ]},value=>target=value);
+                var deviceButtons=LogicalTreeHelper.GetChildren(devices).OfType<Border>().Single();
+                var rows=(StackPanel)deviceButtons.Child;
+                var buttons=rows.Children.OfType<DockPanel>().SelectMany(row=>row.Children.OfType<Button>()).ToArray();
+                if (buttons.Length!=2) throw new InvalidOperationException("Device controls");
+                buttons[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (target!=remote.ToString()) throw new InvalidOperationException("Wrong session");
+                buttons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (target!="all") throw new InvalidOperationException("Sign out everywhere");
                 var adminCard=new StackPanel();
                 window.BuildIdentity(adminCard,dashboard with {AdminRole="owner"},()=>{},()=>{},()=>{},()=>{});
                 if (!Descendants(adminCard).OfType<Button>().Any(b=>Equals(b.Content,Localization.Current["AdminPanel"])))
                     throw new InvalidOperationException("Admin button missing");
-                for(int i=0;i<30;i++)
+                for(int i=0;i<40;i++)
                     repository.Save(new Shortcut { Name=$"Basic {i}", Trigger=$";s{i:00}", Text="Test" });
                 for(int i=0;i<6;i++) repository.CreateFolder($"Folder {i}",[]);
                 vm.SetPlan(ProductPlan.Free);
@@ -424,7 +438,7 @@ internal static class Program
                 Click(l["SelectShortcuts"]);
                 window.UpdateLayout();
                 var options=Descendants(page).OfType<CheckBox>().Where(box=>box.Content is string title && title.Contains(";")).ToList();
-                if (options.Count!=31 || options.Count(o=>o.IsChecked==true)!=30) throw new InvalidOperationException("Free selection");
+                if (options.Count!=41 || options.Count(o=>o.IsChecked==true)!=40) throw new InvalidOperationException("Free selection");
                 var swap=options.Single(o=>o.IsChecked==false);
                 var remove=options.First(o=>o.IsChecked==true);
                 remove.IsChecked=false;
@@ -432,7 +446,7 @@ internal static class Program
                 swap.IsChecked=true;
                 swap.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Click(l["Save"]);
-                if (repository.LoadSettings().FreeShortcuts.Length!=30 || vm.Access.Folders.Count!=5)
+                if (repository.LoadSettings().FreeShortcuts.Length!=40 || vm.Access.Folders.Count!=5)
                     throw new InvalidOperationException("Free usage persistence");
                 Click(l["PerYear"]);
                 Click("Pro");

@@ -54,6 +54,35 @@ internal static class AccountSession
         AccessChanged?.Invoke();
     }
 
+    // DPAPI randomizes every interactive login. Domain-separate this handle from
+    // the local receipt binding. It is never a substitute for Google authentication.
+    private static string Device(byte[] encrypted) =>
+        Convert.ToHexStringLower(SHA256.HashData([.."brnv-session-v1"u8, ..encrypted]));
+    private static string Device() => Device(File.ReadAllBytes(SessionPath));
+    internal static event Action? SignedOut;
+    private static void End(int expected)
+    {
+        if (generation!=expected) return;
+        Disconnect();
+        SignedOut?.Invoke();
+    }
+
+    internal static async Task RevokeAsync(string configPath, Guid? accountId, string target, CancellationToken ct)
+    {
+        var session=generation;
+        if (cachedToken==null || expires<=DateTimeOffset.UtcNow)
+            await LoadAsync(configPath,false,ct);
+        if (generation!=session || cachedToken==null) throw new OperationCanceledException();
+        using var request=new HttpRequestMessage(HttpMethod.Post,AccountClient.Origin+"/v1/devices/revoke");
+        request.Headers.Authorization=new("Bearer",cachedToken);
+        request.Headers.Add("X-BRNV-Device",Device());
+        request.Content=JsonContent.Create(new {accountId,target});
+        using var response=await Http.SendAsync(request,ct);
+        if (response.StatusCode==HttpStatusCode.Gone) { End(session); return; }
+        response.EnsureSuccessStatusCode();
+        if (target is "current" or "all") End(session);
+    }
+
     public static void Disconnect()
     {
         File.Delete(SessionPath);
@@ -77,7 +106,9 @@ internal static class AccountSession
             throw new InvalidOperationException();
         using var request=new HttpRequestMessage(HttpMethod.Post,AccountClient.Origin+"/v1/admin-ticket");
         request.Headers.Authorization=new("Bearer",cachedToken);
+        request.Headers.Add("X-BRNV-Device",Device());
         using var response=await Http.SendAsync(request,ct);
+        if(response.StatusCode==HttpStatusCode.Gone) End(session);
         response.EnsureSuccessStatusCode();
         var result=await response.Content.ReadFromJsonAsync<JsonElement>(ct);
         var code=result.GetProperty("code").GetString();
@@ -97,9 +128,11 @@ internal static class AccountSession
             if (session!=generation || !Connected || cachedToken==null) throw new OperationCanceledException();
             using var request=new HttpRequestMessage(body==null ? HttpMethod.Get : HttpMethod.Post, AccountClient.Origin+"/v1/shared");
             request.Headers.Add("X-BRNV-Shared-Version","2");
+            request.Headers.Add("X-BRNV-Device",Device());
             request.Headers.Authorization=new("Bearer",cachedToken);
             if (body!=null) request.Content=JsonContent.Create(body);
             var response=await LibraryHttp.SendAsync(request,ct);
+            if (response.StatusCode==HttpStatusCode.Gone) End(session);
             if (response.StatusCode==HttpStatusCode.Unauthorized && session==generation) cachedToken=null;
             if (response.IsSuccessStatusCode) return response;
             response.Dispose();
@@ -144,9 +177,10 @@ internal static class AccountSession
         var idToken = tokens.IdToken ?? throw new InvalidDataException();
         if (connect)
         {
-            await new AccountClient(Http).LoadAsync(idToken, true, ct);
             var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(tokens.RefreshToken!), null, DataProtectionScope.CurrentUser);
+            await new AccountClient(Http,Device(encrypted)).LoadAsync(idToken,true,ct);
             ct.ThrowIfCancellationRequested();
+            if(session!=generation) throw new OperationCanceledException();
             File.WriteAllBytes(SessionPath, encrypted);
             generation++;
             SetAccess(null);
@@ -155,7 +189,9 @@ internal static class AccountSession
         cachedToken=idToken;
         expires=tokens.ExpiresAt.AddMinutes(-5);
         var current=generation;
-        var dashboard=await new ProfileService(Http,Localization.SystemRegion).FetchAsync(idToken, change, ct);
+        ProfileDashboard dashboard;
+        try { dashboard=await new ProfileService(Http,Localization.SystemRegion,Device()).FetchAsync(idToken, change, ct); }
+        catch(HttpRequestException ex) when (ex.StatusCode==HttpStatusCode.Gone) { End(current); throw; }
         if (current!=generation) throw new OperationCanceledException();
         Business=dashboard.Subscription.Plan=="Business" || dashboard.Team.Capacity>0;
         // Older Workers return only the authenticated subscription.
@@ -181,7 +217,6 @@ internal static class AccountSession
         var line = Encoding.ASCII.GetString(buffer, 0, length).Split("\r\n", 2)[0].Split(' ');
         if (line.Length != 3 || line[0] != "GET" || !line[1].StartsWith("/?", StringComparison.Ordinal))
             throw new InvalidDataException();
-        await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nBRNV Text Shortcuts"u8.ToArray(), ct);
-        return flow.VerifyCallback(new Uri(flow.RedirectUri, line[1]));
+        return await LoginCallback.CompleteAsync(flow,new Uri(flow.RedirectUri,line[1]),stream,ct);
     }
 }

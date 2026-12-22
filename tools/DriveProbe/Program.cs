@@ -83,8 +83,7 @@ try
         var line = Encoding.ASCII.GetString(buffer, 0, length).Split("\r\n", 2)[0].Split(' ');
         if (line.Length != 3 || line[0] != "GET" || !line[1].StartsWith("/?", StringComparison.Ordinal))
             throw new InvalidDataException();
-        code = flow.VerifyCallback(new Uri(flow.RedirectUri, line[1]));
-        await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nReturn to BRNV."u8.ToArray(), ct);
+        code = await LoginCallback.CompleteAsync(flow,new Uri(flow.RedirectUri,line[1]),stream,ct);
     }
     listener.Stop();
     if (simulated != null)

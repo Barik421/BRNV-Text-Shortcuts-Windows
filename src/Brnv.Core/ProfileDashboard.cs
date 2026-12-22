@@ -51,10 +51,12 @@ public sealed record PriceList(PersonalRate Pro, TeamRates Business, string Curr
     };
 }
 public sealed record PlanPreview(int Revision, string? Plan, string? Period, int Seats, DateTimeOffset ExpiresAt);
+public sealed record DeviceSession(Guid Id, string Platform, long Started, long Seen, bool Current);
+
 public sealed record ProfileDashboard(Guid AccountId, AccountPlan Subscription, OwnedTeam Team,
     PriceList Catalog, bool CanTryPro, bool CanTryBusiness, string? Email = null, Invitations? Invitations = null,
     bool MailReady = false, DesktopGrant? Desktop = null, string? DisplayName = null,
-    string? Avatar = null, string? GooglePicture = null, PlanPreview? Preview = null, string? AdminRole = null)
+    string? Avatar = null, string? GooglePicture = null, PlanPreview? Preview = null, string? AdminRole = null, DeviceSession[]? Devices = null)
 {
     public int LastReservedSeat => Team.Members.Select(m=>m.Slot)
         .Concat(Invitations?.Sent.Select(i=>i.Slot) ?? []).DefaultIfEmpty().Max();
@@ -90,7 +92,7 @@ public abstract record ProfileChange
     public sealed record Reply(Guid Id, string Action) : ProfileChange;
 }
 
-public sealed class ProfileService(HttpClient http, string? market = null)
+public sealed class ProfileService(HttpClient http, string? market = null, string? device = null)
 {
     public async Task<ProfileDashboard> FetchAsync(string token, ProfileChange? change, CancellationToken ct)
     {
@@ -99,6 +101,7 @@ public sealed class ProfileService(HttpClient http, string? market = null)
         {
             using var request = new HttpRequestMessage(method, AccountClient.Origin + path) { Content = body };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (device != null) request.Headers.Add("X-BRNV-Device",device);
             if ((path == "/v1/profile" || path == "/v1/profile/plan") && market?.Length==2)
                 request.Headers.Add("X-BRNV-Market", market);
             return await http.SendAsync(request, ct);

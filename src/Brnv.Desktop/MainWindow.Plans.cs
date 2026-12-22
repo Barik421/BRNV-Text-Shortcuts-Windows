@@ -42,10 +42,30 @@ public partial class MainWindow
         var lifetime = new CancellationTokenSource();
         panel.Unloaded += (_,_) => { lifetime.Cancel(); lifetime.Dispose(); };
         bool busy = false;
-        void Logout()
+        void Logout() => _ = EndSession(null,"current");
+        async Task EndSession(Guid? account,string target)
         {
-            try { AccountSession.Disconnect(); app.ForgetShared(); ShowPage("Account"); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { status.Text = L["Error"]; }
+            if (busy || lifetime.IsCancellationRequested) return;
+            if (target!="current" && !Confirm(target=="all"?"DevicesConfirmAll":"DevicesConfirm")) return;
+            busy=true;
+            panel.IsEnabled=false;
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            try { await AccountSession.RevokeAsync(client!,account,target,timeout.Token); }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                if (lifetime.IsCancellationRequested) return;
+                if (target=="current")
+                {
+                    try { AccountSession.Disconnect(); app.ForgetShared(); ShowPage("Account"); return; }
+                    catch (Exception err) when (err is IOException or UnauthorizedAccessException) { }
+                }
+                status.Text=L["DeviceError"];
+                status.Visibility=Visibility.Visible;
+                return;
+            }
+            finally { panel.IsEnabled=true; busy=false; }
+            if (!lifetime.IsCancellationRequested && AccountSession.Connected) await Update();
         }
         async Task Update(bool login = false, ProfileChange? change = null)
         {
@@ -70,6 +90,7 @@ public partial class MainWindow
                     status.Visibility=Visibility.Visible;
                 },name=>Apply(new ProfileChange.Rename(data.AccountId,name)),Apply);
                 void Apply(ProfileChange c) => _ = Update(change:c);
+                BuildDevices(details,data,target=>_ = EndSession(data.AccountId,target));
                 BuildUsage(details);
                 BuildInbox(details,data,Apply);
                 BuildShared(details,data);
@@ -106,6 +127,42 @@ public partial class MainWindow
             status.Text=L[File.Exists(client) ? "FreeProfile" : "ProfileUnavailable"];
             if (File.Exists(client)) ProfileButton(details,L["AccountLogin"],()=> _ = Update(true),true);
             BuildUsage(details);
+        }
+    }
+
+    internal void BuildDevices(StackPanel root, ProfileDashboard data, Action<string> revoke)
+    {
+        if (data.Devices is not {Length:>0} devices) return;
+        var panel=new StackPanel();
+        var surface=ProfileSurface(panel);
+        surface.Margin=new Thickness(0,12,0,0);
+        root.Children.Add(surface);
+        var head=new DockPanel();
+        panel.Children.Add(head);
+        var all=ProfileButton(head,L["DevicesAll"],()=>revoke("all"));
+        DockPanel.SetDock(all,Dock.Right);
+        all.VerticalAlignment=VerticalAlignment.Center;
+        ProfileText(head,L["Devices"],18).VerticalAlignment=VerticalAlignment.Center;
+        SettingsHint(panel,"DevicesHint");
+        foreach(var device in devices)
+        {
+            var row=new DockPanel { Margin=new Thickness(0,12,0,0) };
+            panel.Children.Add(row);
+            if(!device.Current)
+            {
+                var end=ProfileButton(row,L["AccountLogout"],()=>revoke(device.Id.ToString()));
+                DockPanel.SetDock(end,Dock.Right);
+                end.VerticalAlignment=VerticalAlignment.Center;
+            }
+            var detail=new StackPanel();
+            row.Children.Add(detail);
+            var platform=device.Platform switch {"windows"=>"Windows","macos"=>"macOS","chrome"=>"Chrome",_=>device.Platform};
+            var code=device.Id.ToString("N")[..6].ToUpperInvariant();
+            ProfileText(detail,platform+"  ·  "+code+(device.Current?"  ·  "+L["DeviceHere"]:""));
+            static string Local(long ms)=>DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("g");
+            var time=ProfileText(detail,L["DeviceSeen"]+"  "+Local(device.Seen)+"    ·    "+L["DeviceSince"]+"  "+Local(device.Started),13);
+            time.FontWeight=FontWeights.Normal;
+            time.SetResourceReference(TextBlock.ForegroundProperty,"SecondaryBrush");
         }
     }
 
